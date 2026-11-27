@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
-	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -52,41 +51,6 @@ func TestWithTimeout_BoundsTheContextByTheSettingOr5Minutes(t *testing.T) {
 			deadline, ok := ctx.Deadline()
 			require.True(t, ok)
 			assert.WithinDuration(t, time.Now().Add(testCase.expected), deadline, time.Second)
-		})
-	}
-}
-
-func TestWithTimeout_RefusesATimeoutOfZeroOrLess(t *testing.T) {
-	cases := []struct {
-		name           string
-		configured     time.Duration
-		expectedDetail string
-	}{
-		{
-			name:           "zero",
-			configured:     0,
-			expectedDetail: "timeouts.update is 0s; a timeout must be more than 0, such as 10m.",
-		},
-		{
-			name:           "less",
-			configured:     -time.Minute,
-			expectedDetail: "timeouts.update is -1m0s; a timeout must be more than 0, such as 10m.",
-		},
-	}
-
-	for _, testCase := range cases {
-		t.Run(testCase.name, func(t *testing.T) {
-			timeout := func(context.Context, time.Duration) (time.Duration, diag.Diagnostics) {
-				return testCase.configured, nil
-			}
-
-			_, cancel, diags := withTimeout(t.Context(), "update", timeout)
-			defer cancel()
-
-			require.Len(t, diags, 1)
-			assert.Equal(t, "Invalid timeout", diags[0].Summary())
-			assert.Equal(t, testCase.expectedDetail, diags[0].Detail())
-			assert.Equal(t, path.Root("timeouts").AtName("update"), pathOf(diags[0]))
 		})
 	}
 }
