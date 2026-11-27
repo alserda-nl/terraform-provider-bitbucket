@@ -1,0 +1,262 @@
+package provider
+
+import (
+	"context"
+	"fmt"
+	"regexp"
+	"testing"
+
+	"github.com/hashicorp/terraform-plugin-framework/diag"
+	fwresource "github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/terraform"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+var _ fwresource.ResourceWithImportState = (*objectResource)(nil)
+
+// branchImportID is a form whose last part keeps the rest of the id, as a branch's name needs.
+func branchImportID() importID {
+	return importID{
+		resourceType: "bitbucket_branch",
+		parts:        []importPart{{attribute: "workspace"}, {attribute: "repository"}, {attribute: "name", rest: true}},
+	}
+}
+
+func TestImportID_String(t *testing.T) {
+	cases := []struct {
+		name     string
+		id       importID
+		expected string
+	}{
+		{
+			name: "a UUID in braces",
+			id: importID{
+				resourceType: "bitbucket_repository_variable",
+				parts:        []importPart{{attribute: "workspace"}, {attribute: "repository"}, {attribute: "uuid", uuid: true}},
+			},
+			expected: "workspace/repository/{uuid}",
+		},
+		{
+			name:     "a last part that keeps the rest of the id",
+			id:       branchImportID(),
+			expected: "workspace/repository/name",
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			assert.Equal(t, testCase.expected, testCase.id.String())
+		})
+	}
+}
+
+func TestImportID_Parse(t *testing.T) {
+	id := objectImportID()
+
+	cases := []struct {
+		name          string
+		value         string
+		expected      []string
+		expectedError string
+	}{
+		{
+			name:     "a slug and a braced UUID",
+			value:    "acme/{0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}",
+			expected: []string{"acme", "{0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}"},
+		},
+		{
+			name:     "a UUID in capitals",
+			value:    "acme/{0B9E1B2D-6B4C-4C5F-9F4E-1A2B3C4D5E6F}",
+			expected: []string{"acme", "{0B9E1B2D-6B4C-4C5F-9F4E-1A2B3C4D5E6F}"},
+		},
+		{
+			name:          "a part too few",
+			value:         "acme",
+			expectedError: `"acme" does not have the form workspace/{uuid}: it has fewer parts`,
+		},
+		{
+			name:          "a part too many",
+			value:         "acme/website/{0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}",
+			expectedError: `"acme/website/{0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}" does not have the form workspace/{uuid}: it has more parts`,
+		},
+		{
+			name:          "an empty part",
+			value:         "/{0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}",
+			expectedError: `"/{0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}" does not have the form workspace/{uuid}: its workspace is empty`,
+		},
+		{
+			name:          "a UUID without its braces",
+			value:         "acme/0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f",
+			expectedError: `"acme/0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f" does not have the form workspace/{uuid}: its uuid, 0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f, is not a UUID in braces`,
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			actual, err := id.parse(testCase.value)
+
+			if testCase.expectedError != "" {
+				assert.EqualError(t, err, testCase.expectedError)
+				return
+			}
+
+			require.NoError(t, err)
+			assert.Equal(t, testCase.expected, actual)
+		})
+	}
+}
+
+func TestImportID_ParseKeepsTheRestOfTheIDInTheLastPart(t *testing.T) {
+	cases := []struct {
+		name          string
+		value         string
+		expected      []string
+		expectedError string
+	}{
+		{
+			name:     "a branch name with a slash",
+			value:    "acme/website/feature/login",
+			expected: []string{"acme", "website", "feature/login"},
+		},
+		{
+			name:     "a branch name without one",
+			value:    "acme/website/main",
+			expected: []string{"acme", "website", "main"},
+		},
+		{
+			name:          "a part too few",
+			value:         "acme/website",
+			expectedError: `"acme/website" does not have the form workspace/repository/name: it has fewer parts`,
+		},
+		{
+			name:          "an empty last part",
+			value:         "acme/website/",
+			expectedError: `"acme/website/" does not have the form workspace/repository/name: its name is empty`,
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			actual, err := branchImportID().parse(testCase.value)
+
+			if testCase.expectedError != "" {
+				assert.EqualError(t, err, testCase.expectedError)
+				return
+			}
+
+			require.NoError(t, err)
+			assert.Equal(t, testCase.expected, actual)
+		})
+	}
+}
+
+func TestImportID_OfIsTheInverseOfParse(t *testing.T) {
+	cases := []struct {
+		name   string
+		id     importID
+		values []string
+	}{
+		{
+			name:   "a slug and a braced UUID",
+			id:     objectImportID(),
+			values: []string{"acme", "{0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}"},
+		},
+		{
+			name:   "a branch name with a slash",
+			id:     branchImportID(),
+			values: []string{"acme", "website", "feature/login"},
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			actual := testCase.id.of(testCase.values...)
+
+			parsed, err := testCase.id.parse(actual)
+			require.NoError(t, err)
+			assert.Equal(t, testCase.values, parsed)
+		})
+	}
+}
+
+func TestImportID_AlreadyThereNamesTheImportID(t *testing.T) {
+	actual := objectImportID().alreadyThere("object deploy", "acme", "{0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}")
+
+	assert.Equal(t, diag.SeverityError, actual.Severity())
+	assert.Equal(t, "Bitbucket already has the object deploy", actual.Summary())
+	assert.Equal(
+		t,
+		"Import it instead of creating it, by its import id acme/{0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}:\n\n"+
+			"  terraform import 'bitbucket_test_object.<name>' 'acme/{0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}'\n\n"+
+			"or with an import block in the configuration:\n\n"+
+			"  import {\n"+
+			"    to = bitbucket_test_object.<name>\n"+
+			"    id = \"acme/{0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}\"\n"+
+			"  }",
+		actual.Detail(),
+	)
+}
+
+// objectImportID is bitbucket_test_object's import id form: workspace/{uuid}.
+func objectImportID() importID {
+	return importID{
+		resourceType: "bitbucket_test_object",
+		parts:        []importPart{{attribute: "workspace"}, {attribute: "uuid", uuid: true}},
+	}
+}
+
+func (r *objectResource) ImportState(ctx context.Context, req fwresource.ImportStateRequest, resp *fwresource.ImportStateResponse) {
+	objectImportID().importState(ctx, req, resp)
+}
+
+func TestImportID_ImportsByTheID(t *testing.T) {
+	t.Parallel()
+	const config = `
+resource "bitbucket_test_object" "test" {
+  workspace = "acme"
+  name      = "deploy"
+}
+`
+
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testFactories(newObjectStore()),
+		Steps: []resource.TestStep{
+			{
+				Config: testProviderBlock() + config,
+			},
+			{
+				Config:        testProviderBlock() + config,
+				ResourceName:  "bitbucket_test_object.test",
+				ImportState:   true,
+				ImportStateId: "acme/{00000000-0000-4000-8000-000000000001}",
+				ImportStateCheck: func(states []*terraform.InstanceState) error {
+					if len(states) != 1 {
+						return fmt.Errorf("the import gave %d objects, not 1", len(states))
+					}
+
+					expected := map[string]string{
+						"workspace": "acme",
+						"uuid":      "{00000000-0000-4000-8000-000000000001}",
+						"name":      "deploy",
+					}
+					for attribute, value := range expected {
+						if actual := states[0].Attributes[attribute]; actual != value {
+							return fmt.Errorf("the import gave %s %q, not %q", attribute, actual, value)
+						}
+					}
+
+					return nil
+				},
+			},
+			{
+				Config:        testProviderBlock() + config,
+				ResourceName:  "bitbucket_test_object.test",
+				ImportState:   true,
+				ImportStateId: "acme/00000000-0000-4000-8000-000000000001",
+				ExpectError:   regexp.MustCompile(`Invalid import id for bitbucket_test_object`),
+			},
+		},
+	})
+}
