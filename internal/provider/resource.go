@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"slices"
 
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
@@ -94,16 +95,23 @@ func resourceVerifyAttribute() schema.Attribute {
 	}
 }
 
-// timeoutsAttribute is a resource's `timeouts = { create, update, delete }`.
+// timeoutsAttribute is a resource's `timeouts = { create, update, delete }`, each more than 0.
 func timeoutsAttribute(ctx context.Context) schema.Attribute {
 	byDefault := fmt.Sprintf("%g minutes by default. %s", defaultTimeout.Minutes(), timeoutFormat)
 
-	return timeouts.Attributes(ctx, timeouts.Opts{
+	attribute := timeouts.Attributes(ctx, timeouts.Opts{
 		Create:            true,
 		Update:            true,
 		Delete:            true,
 		CreateDescription: "How long the create may take, its reads after the write included, " + byDefault,
 		UpdateDescription: "How long an update may take, its reads after the write included, " + byDefault,
 		DeleteDescription: "How long the delete may take, " + byDefault + " " + deleteTimeoutNote,
-	})
+	}).(schema.SingleNestedAttribute)
+	for name, nested := range attribute.Attributes {
+		timeout := nested.(schema.StringAttribute)
+		timeout.Validators = append(slices.Clone(timeout.Validators), positiveTimeout{})
+		attribute.Attributes[name] = timeout
+	}
+
+	return attribute
 }

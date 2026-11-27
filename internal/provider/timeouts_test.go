@@ -91,6 +91,48 @@ func TestWithTimeout_RefusesATimeoutOfZeroOrLess(t *testing.T) {
 	}
 }
 
+func TestTimeoutsAttribute_RefusesATimeoutOfZeroOrLessBeforeTheApply(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name     string
+		timeouts string
+		expected *regexp.Regexp
+	}{
+		{
+			name:     "zero",
+			timeouts: `{ delete = "0s" }`,
+			expected: regexp.MustCompile(`Invalid timeout(?s:.*)timeouts\.delete\s+is\s+0s;\s+a\s+timeout\s+must\s+be\s+more\s+than\s+0`),
+		},
+		{
+			name:     "less",
+			timeouts: `{ update = "-1m" }`,
+			expected: regexp.MustCompile(`Invalid timeout(?s:.*)timeouts\.update\s+is\s+-1m0s;`),
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			resource.UnitTest(t, resource.TestCase{
+				ProtoV6ProviderFactories: testFactories(newObjectStore()),
+				Steps: []resource.TestStep{
+					{
+						Config: testProviderBlock() + `
+resource "bitbucket_test_object" "test" {
+  workspace = "acme"
+  name      = "deploy"
+  timeouts  = ` + testCase.timeouts + `
+}
+`,
+						ExpectError: testCase.expected,
+					},
+				},
+			})
+		})
+	}
+}
+
 func TestWithTimeout_NamesTheSettingThatRanOut(t *testing.T) {
 	ctx, cancel, diags := withTimeout(t.Context(), "delete", fixedTimeout(time.Millisecond))
 	defer cancel()
