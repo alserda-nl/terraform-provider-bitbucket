@@ -63,7 +63,7 @@ func (c drfaust92Conversion[T]) movers() []resource.StateMover {
 					return
 				}
 
-				resp.Diagnostics.Append(c.convertInto(ctx, req.SourceRawState, &resp.TargetState)...)
+				resp.Diagnostics.Append(c.convertTo(ctx, req.SourceRawState, &resp.TargetState)...)
 			},
 		},
 	}
@@ -74,26 +74,14 @@ func (c drfaust92Conversion[T]) upgraders() map[int64]resource.StateUpgrader {
 	return map[int64]resource.StateUpgrader{
 		0: {
 			StateUpgrader: func(ctx context.Context, req resource.UpgradeStateRequest, resp *resource.UpgradeStateResponse) {
-				resp.Diagnostics.Append(c.convertInto(ctx, req.RawState, &resp.State)...)
+				resp.Diagnostics.Append(c.convertTo(ctx, req.RawState, &resp.State)...)
 			},
 		},
 	}
 }
 
-// convertInto converts an entry as Terraform stored it and sets target to the result. An error stops
-// the plan and leaves target, and with it the entry, as it was, so the next plan tries again.
-func (c drfaust92Conversion[T]) convertInto(ctx context.Context, raw *tfprotov6.RawState, target *tfsdk.State) diag.Diagnostics {
-	converted := tfsdk.State{Schema: target.Schema}
-	diags := c.convertTo(ctx, raw, &converted)
-	if !diags.HasError() {
-		target.Raw = converted.Raw
-	}
-
-	return diags
-}
-
 // convertTo converts an entry as Terraform stored it into state, and refuses one that leaves an
-// identifying attribute null.
+// identifying attribute null. On an error Terraform keeps the entry as it was, so the next plan tries again.
 func (c drfaust92Conversion[T]) convertTo(ctx context.Context, raw *tfprotov6.RawState, state *tfsdk.State) diag.Diagnostics {
 	summary := fmt.Sprintf("Cannot convert DrFaust92's %s", c.typeName)
 
