@@ -1,0 +1,347 @@
+package provider
+
+import (
+	"bytes"
+	"context"
+	"maps"
+	"testing"
+
+	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/path"
+	"github.com/hashicorp/terraform-plugin-framework/provider"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
+	"github.com/hashicorp/terraform-plugin-log/tflogtest"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/alserda-nl/go-bitbucket-cloud/client"
+	"github.com/alserda-nl/go-bitbucket-cloud/fakebitbucket"
+)
+
+func TestProvider_ConfigureLogsTheEndpointAndTheCredentialItTook(t *testing.T) {
+	cases := []struct {
+		name        string
+		block       map[string]tftypes.Value
+		environment map[string]string
+		expected    map[string]any
+	}{
+		{
+			name:        "Bitbucket's own API, with an email from the block and a token from the environment",
+			block:       map[string]tftypes.Value{"email": tftypes.NewValue(tftypes.String, "someone@example.com")},
+			environment: map[string]string{"BITBUCKET_API_TOKEN": "s3cret-token"},
+			expected: map[string]any{
+				"endpoint":        "https://api.bitbucket.org",
+				"oauth_token_url": "https://bitbucket.org/site/oauth2/access_token",
+				"credential":      "an API token: email from the provider block, api_token from BITBUCKET_API_TOKEN",
+			},
+		},
+		{
+			name:  "an endpoint on this machine, with an OAuth consumer from the environment",
+			block: map[string]tftypes.Value{"endpoint": tftypes.NewValue(tftypes.String, "http://127.0.0.1:41641")},
+			environment: map[string]string{
+				"BITBUCKET_OAUTH_CLIENT_ID":     "key",
+				"BITBUCKET_OAUTH_CLIENT_SECRET": "s3cret-token",
+			},
+			expected: map[string]any{
+				"endpoint":        "http://127.0.0.1:41641",
+				"oauth_token_url": "http://127.0.0.1:41641/site/oauth2/access_token",
+				"credential":      "an OAuth consumer: oauth_client_id from BITBUCKET_OAUTH_CLIENT_ID, oauth_client_secret from BITBUCKET_OAUTH_CLIENT_SECRET",
+			},
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			clearEnvironment(t)
+			for name, value := range testCase.environment {
+				t.Setenv(name, value)
+			}
+			var output bytes.Buffer
+
+			resp := configure(tflogtest.RootLogger(t.Context(), &output), t, testCase.block)
+
+			require.Empty(t, resp.Diagnostics)
+
+			lines, err := tflogtest.MultilineJSONDecode(&output)
+			require.NoError(t, err)
+			require.Len(t, lines, 1)
+
+			assert.Equal(t, "info", lines[0]["@level"])
+			assert.Equal(t, "bitbucket client configured", lines[0]["@message"])
+			for field, expected := range testCase.expected {
+				assert.Equal(t, expected, lines[0][field], field)
+			}
+			assert.NotContains(t, output.String(), "s3cret-token")
+		})
+	}
+}
+
+func TestProvider_ConfigureRefusesAnEndpointTheClientCannotUse(t *testing.T) {
+	cases := []struct {
+		name           string
+		block          map[string]tftypes.Value
+		environment    map[string]string
+		expectedPath   path.Path
+		expectedDetail string
+	}{
+		{
+			name:         "in the provider block",
+			block:        map[string]tftypes.Value{"endpoint": tftypes.NewValue(tftypes.String, "api.bitbucket.org")},
+			expectedPath: path.Root("endpoint"),
+			expectedDetail: "endpoint comes from the provider block, and the provider cannot use it: bitbucket: invalid client " +
+				`configuration: the endpoint "api.bitbucket.org" is not an http or https address without a query. ` +
+				"It takes an address such as https://api.bitbucket.org.",
+		},
+		{
+			name:         "in the environment",
+			environment:  map[string]string{"BITBUCKET_ENDPOINT": "api.bitbucket.org"},
+			expectedPath: path.Empty(),
+			expectedDetail: "endpoint comes from BITBUCKET_ENDPOINT, and the provider cannot use it: bitbucket: invalid client " +
+				`configuration: the endpoint "api.bitbucket.org" is not an http or https address without a query. ` +
+				"It takes an address such as https://api.bitbucket.org.",
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			clearEnvironment(t)
+			for name, value := range testCase.environment {
+				t.Setenv(name, value)
+			}
+
+			resp := configure(t.Context(), t, testCase.block)
+
+			require.Len(t, resp.Diagnostics, 1)
+			assert.Equal(t, "Invalid endpoint", resp.Diagnostics[0].Summary())
+			assert.Equal(t, testCase.expectedDetail, resp.Diagnostics[0].Detail())
+			assert.Equal(t, testCase.expectedPath, pathOf(resp.Diagnostics[0]))
+			assert.Nil(t, resp.ResourceData)
+		})
+	}
+}
+
+func TestProvider_ConfigureRefusesAVerifyTerraformDoesNotKnowYet(t *testing.T) {
+	verifyType := providerVerifyAttribute().GetType().TerraformType(t.Context()).(tftypes.Object)
+	unknownString := tftypes.NewValue(tftypes.String, tftypes.UnknownValue)
+	unknownNumber := tftypes.NewValue(tftypes.Number, tftypes.UnknownValue)
+
+	cases := []struct {
+		name   string
+		verify tftypes.Value
+	}{
+		{
+			name:   "all of it",
+			verify: tftypes.NewValue(verifyType, tftypes.UnknownValue),
+		},
+		{
+			name:   "its interval alone",
+			verify: nullsBut(verifyType, map[string]tftypes.Value{"interval": unknownString}),
+		},
+		{
+			name:   "its max_attempts alone",
+			verify: nullsBut(verifyType, map[string]tftypes.Value{"max_attempts": unknownNumber}),
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			clearEnvironment(t)
+
+			resp := configure(t.Context(), t, map[string]tftypes.Value{"verify": testCase.verify})
+
+			require.Len(t, resp.Diagnostics, 1)
+			assert.Equal(t, "Unknown verify", resp.Diagnostics[0].Summary())
+			assert.Equal(t, path.Root("verify"), pathOf(resp.Diagnostics[0]))
+		})
+	}
+}
+
+func TestTokenURL_FollowsTheEndpointOnlyOnThisMachine(t *testing.T) {
+	cases := []struct {
+		name     string
+		endpoint string
+		expected string
+	}{
+		{
+			name:     "no endpoint",
+			endpoint: "",
+			expected: "",
+		},
+		{
+			name:     "Bitbucket's own API",
+			endpoint: "https://api.bitbucket.org",
+			expected: "",
+		},
+		{
+			name:     "the fake Bitbucket",
+			endpoint: "http://127.0.0.1:41641",
+			expected: "http://127.0.0.1:41641/site/oauth2/access_token",
+		},
+		{
+			name:     "localhost, with a path of its own",
+			endpoint: "http://localhost:8080/bitbucket",
+			expected: "http://localhost:8080/site/oauth2/access_token",
+		},
+		{
+			name:     "the IPv6 loopback address",
+			endpoint: "http://[::1]:41641",
+			expected: "http://[::1]:41641/site/oauth2/access_token",
+		},
+		{
+			name:     "a proxy on another host",
+			endpoint: "https://proxy.example.com/bitbucket",
+			expected: "",
+		},
+		{
+			name:     "an endpoint on this machine that does not parse",
+			endpoint: "http://127.0.0.1:port",
+			expected: "",
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			actual := tokenURL(testCase.endpoint)
+
+			assert.Equal(t, testCase.expected, actual)
+		})
+	}
+}
+
+func TestClientOptions_GetsTheTokenFromTheEndpointsHost(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	fake.SeedWorkspace(fakebitbucket.NewWorkspace(fakebitbucket.Workspace.WithSlug("acme")))
+
+	apiClient, err := client.New(
+		client.OAuthConsumer{Key: fakebitbucket.OAuthKey, Secret: fakebitbucket.OAuthSecret},
+		clientOptions(fake.URL)...,
+	)
+	require.NoError(t, err)
+
+	_, err = apiClient.Workspaces.Get(t.Context(), "acme")
+
+	require.NoError(t, err)
+	assert.Equal(t, fakebitbucket.TokenPath, fake.Requests()[0].Path, "the token comes from the fake, not from bitbucket.org")
+}
+
+func TestClientOptions_LogsEachRequestToTerraformsLog(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	fake.SeedWorkspace(fakebitbucket.NewWorkspace(fakebitbucket.Workspace.WithSlug("acme")))
+	var output bytes.Buffer
+
+	apiClient, err := client.New(
+		client.APIToken{Email: fakebitbucket.Email, Token: fakebitbucket.APIToken},
+		clientOptions(fake.URL)...,
+	)
+	require.NoError(t, err)
+
+	_, err = apiClient.Workspaces.Get(tflogtest.RootLogger(t.Context(), &output), "acme")
+	require.NoError(t, err)
+
+	lines, err := tflogtest.MultilineJSONDecode(&output)
+	require.NoError(t, err)
+	require.Len(t, lines, 1)
+
+	assert.Equal(t, "bitbucket request", lines[0]["@message"])
+	assert.Equal(t, "/2.0/workspaces/acme", lines[0]["path"])
+	assert.NotContains(t, output.String(), fakebitbucket.APIToken)
+}
+
+func TestWithCredential_ReturnsTheDataOnlyWithACredential(t *testing.T) {
+	configured := &providerData{hasCredential: true}
+
+	cases := []struct {
+		name            string
+		handedOver      any
+		expected        *providerData
+		expectedSummary string
+	}{
+		{
+			name:       "before the provider is configured",
+			handedOver: nil,
+			expected:   nil,
+		},
+		{
+			name:       "a configuration with a credential",
+			handedOver: configured,
+			expected:   configured,
+		},
+		{
+			name:            "a configuration without one",
+			handedOver:      &providerData{hasCredential: false},
+			expectedSummary: "No credential",
+		},
+		{
+			name:            "something other than the provider's data",
+			handedOver:      "data",
+			expectedSummary: "Unexpected provider data",
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			var diags diag.Diagnostics
+
+			actual := withCredential(testCase.handedOver, &diags)
+
+			assert.Same(t, testCase.expected, actual)
+			if testCase.expectedSummary == "" {
+				assert.Empty(t, diags)
+				return
+			}
+
+			require.Len(t, diags, 1)
+			assert.Equal(t, testCase.expectedSummary, diags[0].Summary())
+		})
+	}
+}
+
+// configure runs the provider's Configure with a provider block that sets arguments and leaves the
+// others out.
+func configure(ctx context.Context, t *testing.T, arguments map[string]tftypes.Value) *provider.ConfigureResponse {
+	t.Helper()
+
+	p := &bitbucketProvider{version: "test"}
+	schemaResp := &provider.SchemaResponse{}
+	p.Schema(ctx, provider.SchemaRequest{}, schemaResp)
+
+	block := tfsdk.Config{
+		Schema: schemaResp.Schema,
+		Raw:    nullsBut(schemaResp.Schema.Type().TerraformType(ctx).(tftypes.Object), arguments),
+	}
+	resp := &provider.ConfigureResponse{}
+	p.Configure(ctx, provider.ConfigureRequest{Config: block}, resp)
+
+	return resp
+}
+
+// nullsBut returns an object of objectType whose attributes are null, but those values sets.
+func nullsBut(objectType tftypes.Object, values map[string]tftypes.Value) tftypes.Value {
+	attributes := map[string]tftypes.Value{}
+	for name, attributeType := range objectType.AttributeTypes {
+		attributes[name] = tftypes.NewValue(attributeType, nil)
+	}
+	maps.Copy(attributes, values)
+
+	return tftypes.NewValue(objectType, attributes)
+}
+
+// pathOf returns the attribute a diagnostic is about, or an empty path for one about no attribute.
+func pathOf(d diag.Diagnostic) path.Path {
+	if withPath, ok := d.(diag.DiagnosticWithPath); ok {
+		return withPath.Path()
+	}
+
+	return path.Empty()
+}
+
+// clearEnvironment empties the provider's environment variables for the test, so a credential in
+// the shell running it cannot change what it sees.
+func clearEnvironment(t *testing.T) {
+	t.Helper()
+
+	for _, name := range []string{envEmail, envAPIToken, envOAuthClientID, envOAuthClientSecret, envEndpoint} {
+		t.Setenv(name, "")
+	}
+}

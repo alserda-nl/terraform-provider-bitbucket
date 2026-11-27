@@ -1,0 +1,280 @@
+// Package provider is the Terraform provider for Bitbucket Cloud: its configuration, the code its
+// resources share, and its resources and data sources, which call Bitbucket through go-bitbucket-cloud.
+package provider
+
+import (
+	"cmp"
+	"context"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/url"
+
+	"github.com/hashicorp/terraform-plugin-framework/datasource"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/path"
+	"github.com/hashicorp/terraform-plugin-framework/provider"
+	"github.com/hashicorp/terraform-plugin-framework/provider/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-log/tflog"
+
+	"github.com/alserda-nl/go-bitbucket-cloud/client"
+)
+
+// tokenPath is where Bitbucket gives an OAuth consumer its access tokens, on bitbucket.org itself
+// rather than on the API's host.
+const tokenPath = "/site/oauth2/access_token" //nolint:gosec // a path, not a credential
+
+// Bitbucket's own addresses, which the client calls unless the configuration names an endpoint.
+const (
+	bitbucketEndpoint = "https://api.bitbucket.org"
+	bitbucketTokenURL = "https://bitbucket.org" + tokenPath
+)
+
+// The environment variables the provider block's arguments are read from when it leaves them out.
+const (
+	envEmail             = "BITBUCKET_EMAIL"
+	envAPIToken          = "BITBUCKET_API_TOKEN"
+	envOAuthClientID     = "BITBUCKET_OAUTH_CLIENT_ID"
+	envOAuthClientSecret = "BITBUCKET_OAUTH_CLIENT_SECRET" //nolint:gosec // the variable's name, not its value
+	envEndpoint          = "BITBUCKET_ENDPOINT"
+)
+
+// noCredential is the error of a resource or data source the configuration gives no credential.
+const noCredential = "Set email and api_token, or oauth_client_id and oauth_client_secret, in the provider block or as " +
+	"BITBUCKET_EMAIL and BITBUCKET_API_TOKEN, or BITBUCKET_OAUTH_CLIENT_ID and BITBUCKET_OAUTH_CLIENT_SECRET. " +
+	"Without a credential Bitbucket answers as it answers anyone: a private project or repository reads as missing."
+
+var _ provider.Provider = (*bitbucketProvider)(nil)
+
+// bitbucketProvider is the provider Terraform talks to.
+type bitbucketProvider struct {
+	// version is the release's tag, or "dev" in a local build.
+	version string
+}
+
+// providerModel is the provider block.
+type providerModel struct {
+	// Email is the Atlassian account's email address that goes with APIToken.
+	Email types.String `tfsdk:"email"`
+	// APIToken is an API token of that account.
+	APIToken types.String `tfsdk:"api_token"`
+	// OAuthClientID is an OAuth consumer's key, the other kind of credential.
+	OAuthClientID types.String `tfsdk:"oauth_client_id"`
+	// OAuthClientSecret is the OAuth consumer's secret.
+	OAuthClientSecret types.String `tfsdk:"oauth_client_secret"`
+	// Endpoint is the address of Bitbucket's API, which tests point at the fake Bitbucket.
+	Endpoint types.String `tfsdk:"endpoint"`
+	// Verify is the default of every resource's reads after a create or an update: a verifyModel,
+	// held as an object since Terraform may not know it yet when it configures the provider.
+	Verify types.Object `tfsdk:"verify"`
+}
+
+// providerData is what the provider hands every resource and data source.
+type providerData struct {
+	// client calls Bitbucket with the configured credential, or with none.
+	client *client.Client
+	// hasCredential says whether the configuration sets a credential at all.
+	hasCredential bool
+	// verify is the provider's default for the reads after a create or an update.
+	verify verifySettings
+}
+
+// New returns the provider for providerserver.Serve, tagged with the release's version.
+func New(version string) func() provider.Provider {
+	return func() provider.Provider {
+		return &bitbucketProvider{version: version}
+	}
+}
+
+func (p *bitbucketProvider) Metadata(_ context.Context, _ provider.MetadataRequest, resp *provider.MetadataResponse) {
+	resp.TypeName = "bitbucket"
+	resp.Version = p.version
+}
+
+func (p *bitbucketProvider) Schema(_ context.Context, _ provider.SchemaRequest, resp *provider.SchemaResponse) {
+	resp.Schema = schema.Schema{
+		MarkdownDescription: "The Bitbucket provider manages Bitbucket Cloud. It logs in with an API token or an OAuth consumer, " +
+			"and after every create and update it reads the object back until Bitbucket shows it as configured.",
+		Attributes: map[string]schema.Attribute{
+			"email": schema.StringAttribute{
+				MarkdownDescription: "The email address of the Atlassian account whose `api_token` the provider logs in with. " +
+					"Read from `BITBUCKET_EMAIL` when not set.",
+				Optional: true,
+			},
+			"api_token": schema.StringAttribute{
+				MarkdownDescription: "An API token of that account, with the scopes the configuration's resources need. " +
+					"Read from `BITBUCKET_API_TOKEN` when not set.",
+				Optional:  true,
+				Sensitive: true,
+			},
+			"oauth_client_id": schema.StringAttribute{
+				MarkdownDescription: "An OAuth consumer's key, to log in with instead of an API token. " +
+					"Read from `BITBUCKET_OAUTH_CLIENT_ID` when not set.",
+				Optional: true,
+			},
+			"oauth_client_secret": schema.StringAttribute{
+				MarkdownDescription: "The OAuth consumer's secret. Read from `BITBUCKET_OAUTH_CLIENT_SECRET` when not set.",
+				Optional:            true,
+				Sensitive:           true,
+			},
+			"endpoint": schema.StringAttribute{
+				MarkdownDescription: fmt.Sprintf(
+					"The address of Bitbucket's API, `%s` when not set. Set to an address on this machine, such as a fake "+
+						"Bitbucket's, the OAuth consumer gets its access token there too; otherwise from https://bitbucket.org. "+
+						"Read from `BITBUCKET_ENDPOINT` when not set.",
+					bitbucketEndpoint,
+				),
+				Optional: true,
+			},
+			"verify": providerVerifyAttribute(),
+		},
+	}
+}
+
+// Configure builds the client every resource and data source calls Bitbucket with. A configuration
+// without a credential is valid, and each resource and data source then refuses in its own Configure.
+func (p *bitbucketProvider) Configure(ctx context.Context, req provider.ConfigureRequest, resp *provider.ConfigureResponse) {
+	var config providerModel
+	resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	credential, took := config.credential(&resp.Diagnostics)
+
+	endpoint := argument{
+		name:  "endpoint",
+		value: config.Endpoint,
+		env:   envEndpoint,
+	}
+	refuseUnknown(&resp.Diagnostics, endpoint)
+
+	if unknownVerify(config.Verify) {
+		resp.Diagnostics.AddAttributeError(
+			path.Root("verify"),
+			"Unknown verify",
+			"verify depends on something Terraform has not created yet; set a value it knows.",
+		)
+	}
+
+	verify, diags := defaultVerify().overriddenBy(ctx, config.Verify)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	address := endpoint.resolve()
+	apiClient, err := client.New(credential, clientOptions(address)...)
+	if err != nil {
+		refuseEndpoint(&resp.Diagnostics, endpoint, err)
+		return
+	}
+
+	tflog.Info(ctx, "bitbucket client configured", map[string]any{
+		"endpoint":        cmp.Or(address, bitbucketEndpoint),
+		"oauth_token_url": cmp.Or(tokenURL(address), bitbucketTokenURL),
+		"credential":      took,
+	})
+
+	data := &providerData{
+		client:        apiClient,
+		hasCredential: credential != nil,
+		verify:        verify,
+	}
+	resp.DataSourceData = data
+	resp.ResourceData = data
+}
+
+func (p *bitbucketProvider) Resources(context.Context) []func() resource.Resource {
+	return []func() resource.Resource{}
+}
+
+func (p *bitbucketProvider) DataSources(context.Context) []func() datasource.DataSource {
+	return []func() datasource.DataSource{
+		newWorkspaceDataSource,
+	}
+}
+
+// refuseEndpoint adds the error of an endpoint the client refuses, on the argument when the provider
+// block sets it, and says where it comes from: client.New refuses nothing else Configure gives it.
+func refuseEndpoint(diags *diag.Diagnostics, endpoint argument, err error) {
+	detail := fmt.Sprintf(
+		"endpoint comes from %s, and the provider cannot use it: %v. It takes an address such as %s.",
+		endpoint.source(), err, bitbucketEndpoint,
+	)
+
+	if endpoint.inBlock() {
+		diags.AddAttributeError(path.Root(endpoint.name), "Invalid endpoint", detail)
+		return
+	}
+
+	diags.AddError("Invalid endpoint", detail)
+}
+
+// tokenURL returns where an OAuth consumer gets its access token when the API is at endpoint: the
+// endpoint's host with tokenPath when that host is this machine, where a fake Bitbucket listens, and
+// otherwise "", the client's address on bitbucket.org, so the consumer's secret goes nowhere else:
+//
+//	""                                     -> ""
+//	"https://api.bitbucket.org"            -> ""
+//	"http://127.0.0.1:41641"               -> "http://127.0.0.1:41641/site/oauth2/access_token"
+//	"https://proxy.example.com/bitbucket"  -> ""
+func tokenURL(endpoint string) string {
+	address, err := url.Parse(endpoint)
+	if err != nil || !onThisMachine(address.Hostname()) {
+		return ""
+	}
+
+	token := url.URL{
+		Scheme: address.Scheme,
+		Host:   address.Host,
+		Path:   tokenPath,
+	}
+
+	return token.String()
+}
+
+// onThisMachine reports whether host is this machine: localhost, or a loopback address such as
+// 127.0.0.1 or ::1.
+func onThisMachine(host string) bool {
+	return host == "localhost" || net.ParseIP(host).IsLoopback()
+}
+
+// clientOptions returns the client's options: the provider's log, the endpoint when one is set, and
+// the OAuth token address tokenURL gives for it.
+func clientOptions(endpoint string) []client.Option {
+	options := []client.Option{
+		client.WithLogger(slog.New(tflogHandler{})),
+	}
+	if endpoint != "" {
+		options = append(options, client.WithEndpoint(endpoint))
+	}
+	if address := tokenURL(endpoint); address != "" {
+		options = append(options, client.WithOAuthTokenURL(address))
+	}
+
+	return options
+}
+
+// withCredential returns the provider's data for a resource or data source that needs a credential,
+// and an error that says how to set one when the configuration has none. ProviderData is nil before
+// the provider is configured, as when Terraform validates a configuration.
+func withCredential(handedOver any, diags *diag.Diagnostics) *providerData {
+	if handedOver == nil {
+		return nil
+	}
+
+	data, ok := handedOver.(*providerData)
+	if !ok {
+		diags.AddError("Unexpected provider data", fmt.Sprintf("Expected *providerData, got %T.", handedOver))
+		return nil
+	}
+	if !data.hasCredential {
+		diags.AddError("No credential", noCredential)
+		return nil
+	}
+
+	return data
+}
