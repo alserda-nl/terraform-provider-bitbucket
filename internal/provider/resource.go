@@ -1,0 +1,109 @@
+package provider
+
+import (
+	"context"
+	"fmt"
+	"maps"
+
+	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/types"
+)
+
+// schemaVersion is every resource's schema version. DrFaust92 2.51.0 and 2.52.0 declare none, so
+// their entries are at version 0, which goes through the resource's conversion.
+const schemaVersion = 1
+
+// terraform-plugin-framework-timeouts' own words on a timeout's format, and on a delete's timeout.
+const (
+	timeoutFormat = `A string that can be [parsed as a duration](https://pkg.go.dev/time#ParseDuration) ` +
+		`consisting of numbers and unit suffixes, such as "30s" or "2h45m". Valid time units are ` +
+		`"s" (seconds), "m" (minutes), "h" (hours).`
+	deleteTimeoutNote = `Setting a timeout for a Delete operation is only applicable if ` +
+		`changes are saved into state before the destroy operation occurs.`
+)
+
+// resourceSettings are the two settings every resource has, which its model embeds: how it reads an
+// object back after a write, and how long each operation may take. Bitbucket holds neither.
+type resourceSettings struct {
+	// Verify overrides the provider's verify for the resource: a verifyModel, or null.
+	Verify types.Object `tfsdk:"verify"`
+	// Timeouts bounds the resource's create, update and delete, each with its reads.
+	Timeouts timeouts.Value `tfsdk:"timeouts"`
+}
+
+// withSettings returns a resource's attributes with the two of resourceSettings added:
+//
+//	Attributes: withSettings(ctx, map[string]schema.Attribute{"name": schema.StringAttribute{Required: true}})
+func withSettings(ctx context.Context, attributes map[string]schema.Attribute) map[string]schema.Attribute {
+	all := map[string]schema.Attribute{
+		"verify":   resourceVerifyAttribute(),
+		"timeouts": timeoutsAttribute(ctx),
+	}
+	maps.Copy(all, attributes)
+
+	return all
+}
+
+// noSettings is both settings left out, for a state entry converted from DrFaust92's, which has
+// neither. Their types come from the schema's attributes, so the two always match.
+func noSettings(ctx context.Context) resourceSettings {
+	return resourceSettings{
+		Verify:   types.ObjectNull(resourceVerifyAttribute().GetType().(types.ObjectType).AttrTypes),
+		Timeouts: timeouts.Value{Object: types.ObjectNull(timeoutsAttribute(ctx).GetType().(timeouts.Type).AttrTypes)},
+	}
+}
+
+// settingsOnly reports whether an update changes nothing but verify and timeouts, which Bitbucket does
+// not hold: the resource then saves the plan as its state and sends nothing. A computed value the plan
+// does not know yet counts as a change, so one that never changes wants UseStateForUnknown.
+func settingsOnly(ctx context.Context, req resource.UpdateRequest) (bool, diag.Diagnostics) {
+	var plan, state types.Object
+	diags := req.Plan.Get(ctx, &plan)
+	diags.Append(req.State.Get(ctx, &state)...)
+
+	planned, stored := plan.Attributes(), state.Attributes()
+	for _, setting := range []string{"verify", "timeouts"} {
+		delete(planned, setting)
+		delete(stored, setting)
+	}
+
+	return !diags.HasError() && maps.EqualFunc(planned, stored, attr.Value.Equal), diags
+}
+
+// resourceVerifyAttribute is a resource's verify setting, which overrides the provider block's.
+func resourceVerifyAttribute() schema.Attribute {
+	return schema.SingleNestedAttribute{
+		MarkdownDescription: verifyDescription + " It overrides the provider's `verify`; what it leaves out keeps the provider's.",
+		Optional:            true,
+		Attributes: map[string]schema.Attribute{
+			"interval": schema.StringAttribute{
+				MarkdownDescription: intervalDescription(),
+				Optional:            true,
+				Validators:          intervalValidators(),
+			},
+			"max_attempts": schema.Int64Attribute{
+				MarkdownDescription: maxAttemptsDescription(),
+				Optional:            true,
+				Validators:          maxAttemptsValidators(),
+			},
+		},
+	}
+}
+
+// timeoutsAttribute is a resource's `timeouts = { create, update, delete }`.
+func timeoutsAttribute(ctx context.Context) schema.Attribute {
+	byDefault := fmt.Sprintf("%g minutes by default. %s", defaultTimeout.Minutes(), timeoutFormat)
+
+	return timeouts.Attributes(ctx, timeouts.Opts{
+		Create:            true,
+		Update:            true,
+		Delete:            true,
+		CreateDescription: "How long the create may take, its reads after the write included, " + byDefault,
+		UpdateDescription: "How long an update may take, its reads after the write included, " + byDefault,
+		DeleteDescription: "How long the delete may take, " + byDefault + " " + deleteTimeoutNote,
+	})
+}
