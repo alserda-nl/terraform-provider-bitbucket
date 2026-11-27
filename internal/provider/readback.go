@@ -50,6 +50,7 @@ func verifyWrite[T any](
 			object, err := read(ctx)
 			reads.lastErr = err
 			if err != nil {
+				reads.notFound = reads.notFound || errors.Is(err, client.ErrNotFound)
 				return false, err
 			}
 
@@ -75,10 +76,13 @@ type readBack struct {
 	differing checks
 	// lastErr is the last read's own error, nil when it answered.
 	lastErr error
+	// notFound says whether a read was answered that the object does not exist.
+	notFound bool
 }
 
 // warning describes reads that ended before a match, with verifyErr from client.Verify: by the last
-// answer's differences when a read answered, and otherwise by the last read's own error.
+// answer's differences when a read answered, as an object not shown yet when a read found none, and
+// otherwise by the last read's own error.
 func (r readBack) warning(what string, verifyErr error) diag.Diagnostic {
 	switch {
 	case r.answered:
@@ -95,7 +99,7 @@ func (r readBack) warning(what string, verifyErr error) diag.Diagnostic {
 				r.differing, reads, verifyErr,
 			),
 		)
-	case errors.Is(r.lastErr, client.ErrNotFound):
+	case r.notFound:
 		return diag.NewWarningDiagnostic(
 			fmt.Sprintf("Bitbucket does not show the %s yet", what),
 			fmt.Sprintf(

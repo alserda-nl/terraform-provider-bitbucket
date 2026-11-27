@@ -247,6 +247,57 @@ func TestVerifyWrite_WarnsWithTheLastAnswerWhenLaterReadsFail(t *testing.T) {
 	)
 }
 
+func TestVerifyWrite_WarnsThatTheObjectDoesNotShowWhenALaterReadFails(t *testing.T) {
+	notFound := &client.APIError{Method: http.MethodGet, Path: "/2.0/x", StatusCode: http.StatusNotFound, Message: "not found"}
+	cases := []struct {
+		name     string
+		lastRead func(context.Context) error
+	}{
+		{
+			name: "with a 5xx",
+			lastRead: func(context.Context) error {
+				return &client.APIError{Method: http.MethodGet, Path: "/2.0/x", StatusCode: http.StatusServiceUnavailable, Message: "unavailable"}
+			},
+		},
+		{
+			name: "cut by the operation's timeout",
+			lastRead: func(ctx context.Context) error {
+				<-ctx.Done()
+				return context.Cause(ctx)
+			},
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			ctx, cancel, timeoutDiags := withTimeout(t.Context(), "create", fixedTimeout(100*time.Millisecond))
+			defer cancel()
+			require.Empty(t, timeoutDiags)
+			reads := 0
+
+			_, answered, diags := verifyWrite(
+				ctx,
+				fastVerify(),
+				noSettings(t.Context()).Verify,
+				"object",
+				func(ctx context.Context) (string, error) {
+					reads++
+					if reads < 3 {
+						return "", notFound
+					}
+
+					return "", testCase.lastRead(ctx)
+				},
+				compareName,
+			)
+
+			assert.False(t, answered)
+			require.Len(t, diags, 1)
+			assert.Equal(t, "Bitbucket does not show the object yet", diags[0].Summary(), "two reads found nothing, so the next plan may propose creating it")
+		})
+	}
+}
+
 func TestVerifyWrite_EndsWithTheOperationsTimeout(t *testing.T) {
 	ctx, cancel, timeoutDiags := withTimeout(t.Context(), "create", func(context.Context, time.Duration) (time.Duration, diag.Diagnostics) {
 		return 20 * time.Millisecond, nil
