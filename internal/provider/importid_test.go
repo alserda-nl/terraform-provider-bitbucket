@@ -213,12 +213,7 @@ func (r *objectResource) ImportState(ctx context.Context, req fwresource.ImportS
 
 func TestImportID_ImportsByTheID(t *testing.T) {
 	t.Parallel()
-	const config = `
-resource "bitbucket_test_object" "test" {
-  workspace = "acme"
-  name      = "deploy"
-}
-`
+	config := testObject()
 
 	resource.UnitTest(t, resource.TestCase{
 		ProtoV6ProviderFactories: testFactories(newObjectStore()),

@@ -82,13 +82,7 @@ func TestTimeoutsAttribute_RefusesATimeoutOfZeroOrLessBeforeTheApply(t *testing.
 				ProtoV6ProviderFactories: testFactories(newObjectStore()),
 				Steps: []resource.TestStep{
 					{
-						Config: testProviderBlock() + `
-resource "bitbucket_test_object" "test" {
-  workspace = "acme"
-  name      = "deploy"
-  timeouts  = ` + testCase.timeouts + `
-}
-`,
+						Config:      testProviderBlock() + testObject("timeouts = "+testCase.timeouts),
 						ExpectError: testCase.expected,
 					},
 				},
@@ -117,13 +111,7 @@ func TestWithTimeout_FailsACreateThatTakesTooLong(t *testing.T) {
 		ProtoV6ProviderFactories: testFactories(store),
 		Steps: []resource.TestStep{
 			{
-				Config: testProviderBlock() + `
-resource "bitbucket_test_object" "test" {
-  workspace = "acme"
-  name      = "deploy"
-  timeouts  = { create = "50ms" }
-}
-`,
+				Config:      testProviderBlock() + testObject(`timeouts  = { create = "50ms" }`),
 				ExpectError: regexp.MustCompile(`writing object: timeouts\.create of 50ms ran out`),
 			},
 		},

@@ -391,13 +391,7 @@ func TestVerifyWrite_ReadsAfterACreateUntilTheObjectShows(t *testing.T) {
 		ProtoV6ProviderFactories: testFactories(store),
 		Steps: []resource.TestStep{
 			{
-				Config: testProviderBlock() + `
-resource "bitbucket_test_object" "test" {
-  workspace = "acme"
-  name      = "deploy"
-  verify    = { interval = "1ms" }
-}
-`,
+				Config: testProviderBlock() + testObject(`verify    = { interval = "1ms" }`),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					readsAre(store, 3),
 					resource.TestCheckResourceAttr("bitbucket_test_object.test", "name", "deploy"),
@@ -451,12 +445,7 @@ func TestVerifyWrite_TakesTheProvidersSettingsWhenTheResourceHasNone(t *testing.
 		ProtoV6ProviderFactories: testFactories(store),
 		Steps: []resource.TestStep{
 			{
-				Config: testProviderBlock(`verify = { interval = "1ms", max_attempts = 4 }`) + `
-resource "bitbucket_test_object" "test" {
-  workspace = "acme"
-  name      = "deploy"
-}
-`,
+				Config: testProviderBlock(`verify = { interval = "1ms", max_attempts = 4 }`) + testObject(),
 				// No read answered, so the url only a read gives stays null.
 				Check: resource.ComposeAggregateTestCheckFunc(
 					readsAre(store, 4),
@@ -479,14 +468,7 @@ func TestVerifyWrite_TakesTheResourcesSettingOverTheProvidersAttributeByAttribut
 		ProtoV6ProviderFactories: testFactories(store),
 		Steps: []resource.TestStep{
 			{
-				Config: testProviderBlock(`verify = { interval = "1h", max_attempts = 3 }`) + `
-resource "bitbucket_test_object" "test" {
-  workspace = "acme"
-  name      = "deploy"
-  verify    = { interval = "1ms" }
-  timeouts  = { create = "2s" }
-}
-`,
+				Config: testProviderBlock(`verify = { interval = "1h", max_attempts = 3 }`) + testObject(`verify    = { interval = "1ms" }`, `timeouts  = { create = "2s" }`),
 				// The provider's 3 reads at the resource's interval; at the provider's hour, the create's timeout would end them after one.
 				Check:              readsAre(store, 3),
 				ExpectNonEmptyPlan: true,
