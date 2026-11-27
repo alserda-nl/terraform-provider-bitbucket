@@ -31,6 +31,6 @@ Without a credential every resource and data source refuses to run. Bitbucket an
 
 ## Reads after a write
 
-Bitbucket can answer with an object's old version, or not at all, for a while after a create or an update. After every write the provider therefore reads the object back until it answers as configured: every 3 seconds, at most 20 times, unless `verify` says otherwise, and within the resource's `timeouts`. When the reads run out, the provider warns, names the attributes that did not match, and keeps the configured values in the state; the next plan shows what Bitbucket holds by then.
+Bitbucket can answer with an object's old version, or not at all, for a while after a create or an update. After every write the provider therefore reads the object back until it answers as configured: every 3 seconds, at most 20 times, unless `verify` says otherwise, and within the resource's `timeouts`. When the reads run out, the provider warns, names the attributes that did not match, and keeps the configured values in the state; the next plan shows what Bitbucket holds by then. If Bitbucket still does not show a new object at that plan, the plan proposes creating it again: wait and plan again rather than apply it.
 
 {{ .SchemaMarkdown | trimspace }}

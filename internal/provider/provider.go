@@ -121,8 +121,8 @@ func (p *bitbucketProvider) Schema(_ context.Context, _ provider.SchemaRequest, 
 			},
 			"endpoint": schema.StringAttribute{
 				MarkdownDescription: fmt.Sprintf(
-					"The address of Bitbucket's API, `%s` when not set. Set to an address on this machine, such as a fake "+
-						"Bitbucket's, the OAuth consumer gets its access token there too; otherwise from https://bitbucket.org. "+
+					"The address of Bitbucket's API without `/2.0`, `%s` when not set. When it is on this machine, as a fake "+
+						"Bitbucket's is, the OAuth consumer gets its access token there too; otherwise from https://bitbucket.org. "+
 						"Read from `BITBUCKET_ENDPOINT` when not set.",
 					bitbucketEndpoint,
 				),
