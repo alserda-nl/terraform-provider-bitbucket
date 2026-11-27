@@ -166,12 +166,12 @@ func TestTokenURL_FollowsTheEndpointOnlyOnThisMachine(t *testing.T) {
 		{
 			name:     "no endpoint",
 			endpoint: "",
-			expected: "",
+			expected: bitbucketTokenURL,
 		},
 		{
 			name:     "Bitbucket's own API",
 			endpoint: "https://api.bitbucket.org",
-			expected: "",
+			expected: bitbucketTokenURL,
 		},
 		{
 			name:     "the fake Bitbucket",
@@ -191,12 +191,12 @@ func TestTokenURL_FollowsTheEndpointOnlyOnThisMachine(t *testing.T) {
 		{
 			name:     "a proxy on another host",
 			endpoint: "https://proxy.example.com/bitbucket",
-			expected: "",
+			expected: bitbucketTokenURL,
 		},
 		{
 			name:     "an endpoint on this machine that does not parse",
 			endpoint: "http://127.0.0.1:port",
-			expected: "",
+			expected: bitbucketTokenURL,
 		},
 	}
 
@@ -215,7 +215,7 @@ func TestClientOptions_GetsTheTokenFromTheEndpointsHost(t *testing.T) {
 
 	apiClient, err := client.New(
 		client.OAuthConsumer{Key: fakebitbucket.OAuthKey, Secret: fakebitbucket.OAuthSecret},
-		clientOptions(fake.URL)...,
+		clientOptions(addresses(fake.URL))...,
 	)
 	require.NoError(t, err)
 
@@ -232,7 +232,7 @@ func TestClientOptions_LogsEachRequestToTerraformsLog(t *testing.T) {
 
 	apiClient, err := client.New(
 		client.APIToken{Email: fakebitbucket.Email, Token: fakebitbucket.APIToken},
-		clientOptions(fake.URL)...,
+		clientOptions(addresses(fake.URL))...,
 	)
 	require.NoError(t, err)
 
