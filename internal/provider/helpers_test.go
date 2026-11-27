@@ -141,6 +141,7 @@ func (s *objectStore) write(ctx context.Context, object storedObject) (storedObj
 	delay := s.writeDelay
 	s.mu.Unlock()
 
+	// An ended ctx fails before the select, which picks either case when both are ready.
 	if ctx.Err() != nil {
 		return storedObject{}, fmt.Errorf("writing object: %w", context.Cause(ctx))
 	}

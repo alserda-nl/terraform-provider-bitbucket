@@ -144,12 +144,11 @@ func readDrFaust92State(raw *tfprotov6.RawState) (drfaust92State, error) {
 
 // entry names the entry by its id attribute, which every DrFaust92 entry has: "DrFaust92's entry acme/website".
 func (s drfaust92State) entry() string {
-	name := "DrFaust92's entry"
 	if id := s.String("id"); !id.IsNull() {
-		name += " " + id.ValueString()
+		return fmt.Sprintf("DrFaust92's entry %s", id.ValueString())
 	}
 
-	return name
+	return "DrFaust92's entry"
 }
 
 // String returns a string attribute, null when it is missing, empty or not a string.

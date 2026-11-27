@@ -77,7 +77,14 @@ provider "bitbucket" {
 	})
 
 	for _, request := range b.fake.Requests() {
-		assert.Equal(t, fakebitbucket.CredentialBasic, request.Credential, "%s %s", request.Method, request.Path)
+		assert.Equal(
+			t,
+			fakebitbucket.CredentialBasic,
+			request.Credential,
+			"%s %s",
+			request.Method,
+			request.Path,
+		)
 	}
 }
 
@@ -171,7 +178,10 @@ provider "bitbucket" {
   email     = %q
   api_token = %q
 }
-`, fakebitbucket.Email, fakebitbucket.APIToken) + workspaceConfig,
+`,
+					fakebitbucket.Email,
+					fakebitbucket.APIToken,
+				) + workspaceConfig,
 				ExpectError: regexp.MustCompile(`Error: Invalid endpoint(?s:.*)the\s+endpoint\s+"api\.bitbucket\.org"`),
 			},
 		},
@@ -196,7 +206,11 @@ provider "bitbucket" {
   email     = %q
   api_token = %q
 }
-`, b.fake.URL, fakebitbucket.Email, fakebitbucket.APIToken) + workspaceConfig,
+`,
+					b.fake.URL,
+					fakebitbucket.Email,
+					fakebitbucket.APIToken,
+				) + workspaceConfig,
 				ExpectError: regexp.MustCompile(`Error: Unknown endpoint`),
 			},
 		},
@@ -236,7 +250,10 @@ provider "bitbucket" {
   email     = %q
   api_token = "revoked"
 }
-`, b.fake.URL, fakebitbucket.Email) + workspaceConfig,
+`,
+					b.fake.URL,
+					fakebitbucket.Email,
+				) + workspaceConfig,
 				ExpectError: regexp.MustCompile(`Error: Cannot read workspace "acme"(?s:.*)401\s+Unauthorized:\s+Invalid\s+credentials`),
 			},
 		},

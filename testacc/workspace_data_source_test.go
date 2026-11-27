@@ -23,7 +23,9 @@ func TestWorkspaceDataSource_ReadsTheWorkspaceBySlugInAnyCase(t *testing.T) {
 data "bitbucket_workspace" "test" {
   workspace = %q
 }
-`, strings.ToUpper(b.workspace)),
+`,
+					strings.ToUpper(b.workspace),
+				),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("data.bitbucket_workspace.test", "id", workspace.UUID),
 					resource.TestCheckResourceAttr("data.bitbucket_workspace.test", "slug", workspace.Slug),
@@ -48,7 +50,9 @@ func TestWorkspaceDataSource_ReadsTheWorkspaceByUUID(t *testing.T) {
 data "bitbucket_workspace" "test" {
   workspace = %q
 }
-`, workspace.UUID),
+`,
+					workspace.UUID,
+				),
 				Check: resource.TestCheckResourceAttr("data.bitbucket_workspace.test", "slug", workspace.Slug),
 			},
 		},

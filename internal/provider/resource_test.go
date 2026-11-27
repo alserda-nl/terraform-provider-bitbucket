@@ -171,6 +171,7 @@ func TestNoSettings_LeavesBothSettingsOut(t *testing.T) {
 
 	assert.True(t, actual.Verify.IsNull())
 	assert.Equal(t, resourceVerifyAttribute().GetType(), actual.Verify.Type(t.Context()))
+
 	assert.True(t, actual.Timeouts.IsNull())
 	assert.Equal(t, timeoutsAttribute(t.Context()).GetType(), actual.Timeouts.Type(t.Context()))
 }

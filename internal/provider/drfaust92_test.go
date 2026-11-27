@@ -336,6 +336,7 @@ func TestDrFaust92Conversion_StopsAtAnEntryItCannotConvert(t *testing.T) {
 
 			assert.Nil(t, moved.TargetState, "nothing moved")
 			assert.Nil(t, upgraded.UpgradedState, "nothing upgraded")
+
 			for _, diagnostics := range [][]*tfprotov6.Diagnostic{moved.Diagnostics, upgraded.Diagnostics} {
 				require.Equal(t, []string{"Cannot convert DrFaust92's bitbucket_test_object"}, summaries(diagnostics))
 				assert.Equal(t, testCase.expectedDetail, diagnostics[0].Detail)

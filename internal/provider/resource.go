@@ -78,7 +78,7 @@ func settingsOnly(ctx context.Context, req resource.UpdateRequest) (bool, diag.D
 // resourceVerifyAttribute is a resource's verify setting, which overrides the provider block's.
 func resourceVerifyAttribute() schema.Attribute {
 	return schema.SingleNestedAttribute{
-		MarkdownDescription: verifyDescription + " It overrides the provider's `verify`; what it leaves out keeps the provider's.",
+		MarkdownDescription: fmt.Sprintf("%s It overrides the provider's `verify`; what it leaves out keeps the provider's.", verifyDescription),
 		Optional:            true,
 		Attributes: map[string]schema.Attribute{
 			"interval": schema.StringAttribute{
@@ -98,17 +98,18 @@ func resourceVerifyAttribute() schema.Attribute {
 // timeoutsAttribute is a resource's `timeouts = { create, update, delete }`, each more than 0.
 func timeoutsAttribute(ctx context.Context) schema.Attribute {
 	byDefault := fmt.Sprintf("%g minutes by default. %s", defaultTimeout.Minutes(), timeoutFormat)
-
 	attribute := timeouts.Attributes(ctx, timeouts.Opts{
 		Create:            true,
 		Update:            true,
 		Delete:            true,
-		CreateDescription: "How long the create may take, its reads after the write included, " + byDefault,
-		UpdateDescription: "How long an update may take, its reads after the write included, " + byDefault,
-		DeleteDescription: "How long the delete may take, " + byDefault + " " + deleteTimeoutNote,
+		CreateDescription: fmt.Sprintf("How long the create may take, its reads after the write included, %s", byDefault),
+		UpdateDescription: fmt.Sprintf("How long an update may take, its reads after the write included, %s", byDefault),
+		DeleteDescription: fmt.Sprintf("How long the delete may take, %s %s", byDefault, deleteTimeoutNote),
 	}).(schema.SingleNestedAttribute)
+
 	for name, nested := range attribute.Attributes {
 		timeout := nested.(schema.StringAttribute)
+		// The library's attributes share one Validators slice, so each appends to a copy of it.
 		timeout.Validators = append(slices.Clone(timeout.Validators), positiveTimeout{})
 		attribute.Attributes[name] = timeout
 	}

@@ -248,7 +248,13 @@ func TestVerifyWrite_WarnsWithTheLastAnswerWhenLaterReadsFail(t *testing.T) {
 }
 
 func TestVerifyWrite_WarnsThatTheObjectDoesNotShowWhenALaterReadFails(t *testing.T) {
-	notFound := &client.APIError{Method: http.MethodGet, Path: "/2.0/x", StatusCode: http.StatusNotFound, Message: "not found"}
+	notFound := &client.APIError{
+		Method:     http.MethodGet,
+		Path:       "/2.0/x",
+		StatusCode: http.StatusNotFound,
+		Message:    "not found",
+	}
+
 	cases := []struct {
 		name     string
 		lastRead func(context.Context) error
@@ -256,7 +262,12 @@ func TestVerifyWrite_WarnsThatTheObjectDoesNotShowWhenALaterReadFails(t *testing
 		{
 			name: "with a 5xx",
 			lastRead: func(context.Context) error {
-				return &client.APIError{Method: http.MethodGet, Path: "/2.0/x", StatusCode: http.StatusServiceUnavailable, Message: "unavailable"}
+				return &client.APIError{
+					Method:     http.MethodGet,
+					Path:       "/2.0/x",
+					StatusCode: http.StatusServiceUnavailable,
+					Message:    "unavailable",
+				}
 			},
 		},
 		{
@@ -292,6 +303,7 @@ func TestVerifyWrite_WarnsThatTheObjectDoesNotShowWhenALaterReadFails(t *testing
 			)
 
 			assert.False(t, answered)
+
 			require.Len(t, diags, 1)
 			assert.Equal(t, "Bitbucket does not show the object yet", diags[0].Summary(), "two reads found nothing, so the next plan may propose creating it")
 		})
@@ -341,6 +353,7 @@ func TestChecks_AddSensitiveStringKeepsNeitherValue(t *testing.T) {
 	c.addSensitiveString("token", types.StringValue("same"), "same")
 
 	assert.Equal(t, checks{c[0]}, c.differing())
+
 	for _, format := range []string{"%v", "%+v", "%#v", "%s"} {
 		for _, value := range []any{c, c[0], c[1]} {
 			shown := fmt.Sprintf(format, value)

@@ -57,6 +57,7 @@ func TestWithTimeout_BoundsTheContextByTheSettingOr5Minutes(t *testing.T) {
 
 func TestTimeoutsAttribute_RefusesATimeoutOfZeroOrLessBeforeTheApply(t *testing.T) {
 	t.Parallel()
+
 	cases := []struct {
 		name     string
 		timeouts string

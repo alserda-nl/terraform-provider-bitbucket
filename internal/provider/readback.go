@@ -96,7 +96,9 @@ func (r readBack) warning(what string, verifyErr error) diag.Diagnostic {
 			fmt.Sprintf(
 				"It was written, but the last answer to a read after the write showed:\n%s\n%s: %v.\n"+
 					"The state keeps the configured values, and the next plan shows the difference if it stays.",
-				r.differing, reads, verifyErr,
+				r.differing,
+				reads,
+				verifyErr,
 			),
 		)
 	case r.notFound:

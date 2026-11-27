@@ -90,7 +90,7 @@ func (id importID) of(values ...string) string {
 // alreadyThere is the error of a create that finds its object, which what names, already in
 // Bitbucket: it gives the object's import id from values and both ways to import it.
 func (id importID) alreadyThere(what string, values ...string) diag.Diagnostic {
-	address := id.resourceType + ".<name>"
+	address := fmt.Sprintf("%s.<name>", id.resourceType)
 	objectID := id.of(values...)
 
 	return diag.NewErrorDiagnostic(
@@ -100,7 +100,11 @@ func (id importID) alreadyThere(what string, values ...string) diag.Diagnostic {
 				"  terraform import '%s' '%s'\n\n"+
 				"or with an import block in the configuration:\n\n"+
 				"  import {\n    to = %s\n    id = %q\n  }",
-			objectID, address, objectID, address, objectID,
+			objectID,
+			address,
+			objectID,
+			address,
+			objectID,
 		),
 	)
 }

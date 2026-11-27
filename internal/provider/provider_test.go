@@ -57,8 +57,8 @@ func TestProvider_ConfigureLogsTheEndpointAndTheCredentialItTook(t *testing.T) {
 			for name, value := range testCase.environment {
 				t.Setenv(name, value)
 			}
-			var output bytes.Buffer
 
+			var output bytes.Buffer
 			resp := configure(tflogtest.RootLogger(t.Context(), &output), t, testCase.block)
 
 			require.Empty(t, resp.Diagnostics)
@@ -72,6 +72,7 @@ func TestProvider_ConfigureLogsTheEndpointAndTheCredentialItTook(t *testing.T) {
 			for field, expected := range testCase.expected {
 				assert.Equal(t, expected, lines[0][field], field)
 			}
+
 			assert.NotContains(t, output.String(), "s3cret-token")
 		})
 	}
@@ -228,7 +229,6 @@ func TestClientOptions_GetsTheTokenFromTheEndpointsHost(t *testing.T) {
 func TestClientOptions_LogsEachRequestToTerraformsLog(t *testing.T) {
 	fake := fakebitbucket.New(t)
 	fake.SeedWorkspace(fakebitbucket.NewWorkspace(fakebitbucket.Workspace.WithSlug("acme")))
-	var output bytes.Buffer
 
 	apiClient, err := client.New(
 		client.APIToken{Email: fakebitbucket.Email, Token: fakebitbucket.APIToken},
@@ -236,6 +236,7 @@ func TestClientOptions_LogsEachRequestToTerraformsLog(t *testing.T) {
 	)
 	require.NoError(t, err)
 
+	var output bytes.Buffer
 	_, err = apiClient.Workspaces.Get(tflogtest.RootLogger(t.Context(), &output), "acme")
 	require.NoError(t, err)
 

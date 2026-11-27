@@ -162,7 +162,14 @@ func (k credentialKind) credential(diags *diag.Diagnostics) client.Credential {
 // describe says what the kind's credential is made of and where each part comes from, never a value:
 // "an API token: email from the provider block, api_token from BITBUCKET_API_TOKEN".
 func (k credentialKind) describe() string {
-	return fmt.Sprintf("%s: %s from %s, %s from %s", k.name, k.first.name, k.first.source(), k.second.name, k.second.source())
+	return fmt.Sprintf(
+		"%s: %s from %s, %s from %s",
+		k.name,
+		k.first.name,
+		k.first.source(),
+		k.second.name,
+		k.second.source(),
+	)
 }
 
 // inBlock reports whether the provider block sets the argument; "" counts as not set.
@@ -219,7 +226,9 @@ func refuseUnknown(diags *diag.Diagnostics, arguments ...argument) bool {
 			fmt.Sprintf("Unknown %s", a.name),
 			fmt.Sprintf(
 				"%s depends on something Terraform has not created yet; set a value it knows, or leave %s out of the provider block and set %s.",
-				a.name, a.name, a.env,
+				a.name,
+				a.name,
+				a.env,
 			),
 		)
 	}

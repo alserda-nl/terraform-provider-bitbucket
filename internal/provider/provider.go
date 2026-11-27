@@ -202,7 +202,9 @@ func (p *bitbucketProvider) DataSources(context.Context) []func() datasource.Dat
 func refuseEndpoint(diags *diag.Diagnostics, endpoint argument, err error) {
 	detail := fmt.Sprintf(
 		"endpoint comes from %s, and the provider cannot use it: %v. It takes an address such as %s.",
-		endpoint.source(), err, bitbucketEndpoint,
+		endpoint.source(),
+		err,
+		bitbucketEndpoint,
 	)
 
 	if endpoint.inBlock() {

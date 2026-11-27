@@ -118,7 +118,7 @@ func maxAttemptsValidators() []validator.Int64 {
 // providerVerifyAttribute is the provider block's verify setting.
 func providerVerifyAttribute() providerschema.Attribute {
 	return providerschema.SingleNestedAttribute{
-		MarkdownDescription: verifyDescription + " A resource's own `verify` overrides it.",
+		MarkdownDescription: fmt.Sprintf("%s A resource's own `verify` overrides it.", verifyDescription),
 		Optional:            true,
 		Attributes: map[string]providerschema.Attribute{
 			"interval": providerschema.StringAttribute{
