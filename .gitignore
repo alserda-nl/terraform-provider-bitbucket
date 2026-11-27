@@ -1,0 +1,24 @@
+# Builds and test output
+/terraform-provider-bitbucket
+bin/
+dist/
+*.test
+coverage.out
+
+# Terraform working files from trying an example
+.terraform/
+.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
+*.tfplan
+
+# The files that usually fill an example's variables, often with a real credential
+*.tfvars
+.env
+.envrc
+
+# Editors and systems
+.idea/
+.vscode/
+*.swp
+.DS_Store
