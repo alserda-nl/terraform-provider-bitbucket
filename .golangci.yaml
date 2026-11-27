@@ -1,0 +1,73 @@
+version: "2"
+
+run:
+  tests: true
+  timeout: 5m
+
+linters:
+  default: none
+  enable:
+    - copyloopvar
+    - depguard
+    - dogsled
+    - dupl
+    - errcheck
+    - funlen
+    - gochecknoglobals
+    - gochecknoinits
+    - gocognit
+    - goconst
+    - gocritic
+    - gocyclo
+    - godot
+    - goprintffuncname
+    - gosec
+    - govet
+    - ineffassign
+    - misspell
+    - nolintlint
+    - prealloc
+    - staticcheck
+    - tparallel
+    - unconvert
+    - unparam
+    - unused
+    - usetesting
+    - whitespace
+  settings:
+    goconst:
+      # An attribute's name repeats across a schema and its tests, and reads better as itself.
+      ignore-string-values:
+        - "^[a-z][a-z_]*$"
+    depguard:
+      rules:
+        # The provider is built on terraform-plugin-framework only. terraform-plugin-testing brings the
+        # old SDK into go.mod, but no code may import it.
+        framework:
+          list-mode: lax
+          deny:
+            - pkg: github.com/hashicorp/terraform-plugin-sdk/v2
+              desc: use terraform-plugin-framework, or terraform-plugin-testing in a test
+  exclusions:
+    rules:
+      - path: _test\.go
+        linters: [dupl, funlen, goconst, unparam]
+      # The tests' made-up credentials are not secrets.
+      - path: _test\.go
+        linters: [gosec]
+        text: G101
+
+formatters:
+  enable:
+    - gofmt
+    - gofumpt
+    - goimports
+  settings:
+    goimports:
+      # The module's own packages and the client get an import group of their own, after the others.
+      local-prefixes:
+        - github.com/alserda-nl
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
