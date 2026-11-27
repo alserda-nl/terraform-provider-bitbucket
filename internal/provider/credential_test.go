@@ -137,8 +137,8 @@ func TestProviderModel_CredentialRefusesTwoOrHalfOfOne(t *testing.T) {
 				OAuthClientID: types.StringValue("key"),
 			},
 			expectedSummaries: []string{"Two credentials"},
-			expectedDetail: "The provider block sets both an API token (email and api_token) and an OAuth consumer " +
-				"(oauth_client_id and oauth_client_secret); keep one.",
+			expectedDetail: "The provider block sets arguments of both kinds of credential, an API token (email, api_token) and an " +
+				"OAuth consumer (oauth_client_id, oauth_client_secret); keep one kind.",
 		},
 		{
 			name: "both kinds in the environment, with an empty provider block",
@@ -149,8 +149,9 @@ func TestProviderModel_CredentialRefusesTwoOrHalfOfOne(t *testing.T) {
 				"BITBUCKET_OAUTH_CLIENT_SECRET": "secret",
 			},
 			expectedSummaries: []string{"Two credentials"},
-			expectedDetail: "The environment sets both an API token (BITBUCKET_EMAIL and BITBUCKET_API_TOKEN) and an OAuth consumer " +
-				"(BITBUCKET_OAUTH_CLIENT_ID and BITBUCKET_OAUTH_CLIENT_SECRET); keep one, or set the one to use in the provider block.",
+			expectedDetail: "The environment sets variables of both kinds of credential, an API token (BITBUCKET_EMAIL, BITBUCKET_API_TOKEN) " +
+				"and an OAuth consumer (BITBUCKET_OAUTH_CLIENT_ID, BITBUCKET_OAUTH_CLIENT_SECRET); unset the kind not to use, " +
+				"or set the one to use in the provider block.",
 		},
 		{
 			name:              "the block's email alone",

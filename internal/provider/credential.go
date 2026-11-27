@@ -70,8 +70,8 @@ func (m providerModel) chosenKind(diags *diag.Diagnostics) *credentialKind {
 	case apiToken.inBlock() && oauthConsumer.inBlock():
 		diags.AddError(
 			"Two credentials",
-			"The provider block sets both an API token (email and api_token) and an OAuth consumer "+
-				"(oauth_client_id and oauth_client_secret); keep one.",
+			"The provider block sets arguments of both kinds of credential, an API token (email, api_token) and an "+
+				"OAuth consumer (oauth_client_id, oauth_client_secret); keep one kind.",
 		)
 	case apiToken.inBlock():
 		return &apiToken
@@ -80,8 +80,9 @@ func (m providerModel) chosenKind(diags *diag.Diagnostics) *credentialKind {
 	case apiToken.inEnvironment() && oauthConsumer.inEnvironment():
 		diags.AddError(
 			"Two credentials",
-			"The environment sets both an API token (BITBUCKET_EMAIL and BITBUCKET_API_TOKEN) and an OAuth consumer "+
-				"(BITBUCKET_OAUTH_CLIENT_ID and BITBUCKET_OAUTH_CLIENT_SECRET); keep one, or set the one to use in the provider block.",
+			"The environment sets variables of both kinds of credential, an API token (BITBUCKET_EMAIL, BITBUCKET_API_TOKEN) "+
+				"and an OAuth consumer (BITBUCKET_OAUTH_CLIENT_ID, BITBUCKET_OAUTH_CLIENT_SECRET); unset the kind not to use, "+
+				"or set the one to use in the provider block.",
 		)
 	case apiToken.inEnvironment():
 		return &apiToken

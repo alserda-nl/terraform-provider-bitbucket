@@ -126,7 +126,7 @@ func TestProvider_RefusesNoCredentialTwoOrHalfOfOne(t *testing.T) {
 				"BITBUCKET_OAUTH_CLIENT_ID":     fakebitbucket.OAuthKey,
 				"BITBUCKET_OAUTH_CLIENT_SECRET": fakebitbucket.OAuthSecret,
 			},
-			expected: regexp.MustCompile(`Error: Two credentials(?s:.*)The\s+environment\s+sets\s+both`),
+			expected: regexp.MustCompile(`Error: Two credentials(?s:.*)The\s+environment\s+sets\s+variables\s+of\s+both`),
 		},
 		{
 			name: "an email without its API token",
