@@ -172,9 +172,10 @@ func (p *bitbucketProvider) Configure(ctx context.Context, req provider.Configur
 		return
 	}
 
+	api, token := addresses(address)
 	tflog.Info(ctx, "bitbucket client configured", map[string]any{
-		"endpoint":        cmp.Or(address, bitbucketEndpoint),
-		"oauth_token_url": cmp.Or(tokenURL(address), bitbucketTokenURL),
+		"endpoint":        api,
+		"oauth_token_url": token,
 		"credential":      took,
 	})
 
@@ -242,20 +243,22 @@ func onThisMachine(host string) bool {
 	return host == "localhost" || net.ParseIP(host).IsLoopback()
 }
 
-// clientOptions returns the client's options: the provider's log, the endpoint when one is set, and
-// the OAuth token address tokenURL gives for it.
-func clientOptions(endpoint string) []client.Option {
-	options := []client.Option{
-		client.WithLogger(slog.New(tflogHandler{})),
-	}
-	if endpoint != "" {
-		options = append(options, client.WithEndpoint(endpoint))
-	}
-	if address := tokenURL(endpoint); address != "" {
-		options = append(options, client.WithOAuthTokenURL(address))
-	}
+// addresses returns the API's address and the OAuth token address the client calls when the
+// configuration names endpoint, "" for none, so the log names exactly what the client calls.
+func addresses(endpoint string) (api, token string) {
+	return cmp.Or(endpoint, bitbucketEndpoint), cmp.Or(tokenURL(endpoint), bitbucketTokenURL)
+}
 
-	return options
+// clientOptions returns the client's options: the provider's log, and the two addresses addresses
+// gives for endpoint.
+func clientOptions(endpoint string) []client.Option {
+	api, token := addresses(endpoint)
+
+	return []client.Option{
+		client.WithLogger(slog.New(tflogHandler{})),
+		client.WithEndpoint(api),
+		client.WithOAuthTokenURL(token),
+	}
 }
 
 // withCredential returns the provider's data for a resource or data source that needs a credential,
