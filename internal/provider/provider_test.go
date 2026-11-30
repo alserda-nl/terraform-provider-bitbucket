@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"maps"
+	"net/http"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -280,6 +281,7 @@ func TestClientOptions_GetsTheTokenFromTheEndpointsHost(t *testing.T) {
 func TestClientOptions_LogsEachRequestToTerraformsLog(t *testing.T) {
 	fake := fakebitbucket.New(t)
 	fake.SeedWorkspace(fakebitbucket.NewWorkspace(fakebitbucket.Workspace.WithSlug("acme")))
+	fake.FailNext(http.StatusServiceUnavailable, 1)
 
 	apiClient, err := client.New(
 		client.APIToken{Email: fakebitbucket.Email, Token: fakebitbucket.APIToken},
@@ -293,10 +295,19 @@ func TestClientOptions_LogsEachRequestToTerraformsLog(t *testing.T) {
 
 	lines, err := tflogtest.MultilineJSONDecode(&output)
 	require.NoError(t, err)
-	require.Len(t, lines, 1)
+	require.Len(t, lines, 2)
 
+	assert.Equal(t, "warn", lines[0]["@level"], "a 503 shows at WARN")
 	assert.Equal(t, "bitbucket request", lines[0]["@message"])
 	assert.Equal(t, "/2.0/workspaces/acme", lines[0]["path"])
+	assert.InDelta(t, 503, lines[0]["status"], 0)
+	assert.InDelta(t, 1, lines[0]["attempt"], 0)
+
+	assert.Equal(t, "debug", lines[1]["@level"], "the retry's 200 shows at DEBUG")
+	assert.Equal(t, "bitbucket request", lines[1]["@message"])
+	assert.InDelta(t, 200, lines[1]["status"], 0)
+	assert.InDelta(t, 2, lines[1]["attempt"], 0)
+
 	assert.NotContains(t, output.String(), fakebitbucket.APIToken)
 }
 
