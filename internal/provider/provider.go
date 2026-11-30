@@ -5,10 +5,12 @@ package provider
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net"
 	"net/url"
+	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -166,6 +168,11 @@ func (p *bitbucketProvider) Configure(ctx context.Context, req provider.Configur
 	}
 
 	api, token := addresses(endpoint.resolve())
+	if err := checkEndpoint(api); err != nil {
+		refuseEndpoint(&resp.Diagnostics, endpoint, err)
+		return
+	}
+
 	apiClient, err := client.New(credential, clientOptions(api, token)...)
 	if err != nil {
 		refuseEndpoint(&resp.Diagnostics, endpoint, err)
@@ -197,8 +204,32 @@ func (p *bitbucketProvider) DataSources(context.Context) []func() datasource.Dat
 	}
 }
 
-// refuseEndpoint adds the error of an endpoint the client refuses, on the argument when the provider
-// block sets it, and says where it comes from: client.New refuses nothing else Configure gives it.
+// checkEndpoint refuses an endpoint at which every call would answer 404, which a resource reads as
+// deleted, and words the client's refusal of a user, a password or a query for a Terraform user.
+func checkEndpoint(endpoint string) error {
+	address, err := url.Parse(endpoint)
+	if err != nil {
+		// client.New refuses it, without showing the address.
+		return nil
+	}
+
+	switch {
+	case address.User != nil:
+		return errors.New("it holds a user or password; the credential goes in email and api_token, or oauth_client_id and oauth_client_secret")
+	case address.RawQuery != "":
+		return errors.New("it has a query; leave out the ? and what follows it")
+	case strings.HasSuffix(strings.TrimSuffix(address.Path, "/"), "/2.0"):
+		return errors.New("it ends in /2.0, which the provider adds to every call itself")
+	case strings.EqualFold(address.Hostname(), "bitbucket.org"):
+		return errors.New("bitbucket.org is Bitbucket's website, not its API")
+	}
+
+	return nil
+}
+
+// refuseEndpoint adds the error of an endpoint checkEndpoint or the client refuses, on the argument
+// when the provider block sets it, and says where it comes from: client.New refuses nothing else
+// Configure gives it.
 func refuseEndpoint(diags *diag.Diagnostics, endpoint argument, err error) {
 	detail := fmt.Sprintf(
 		"endpoint comes from %s, and the provider cannot use it: %v. It takes an address such as %s.",

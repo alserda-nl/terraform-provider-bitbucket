@@ -78,7 +78,7 @@ func TestProvider_ConfigureLogsTheEndpointAndTheCredentialItTook(t *testing.T) {
 	}
 }
 
-func TestProvider_ConfigureRefusesAnEndpointTheClientCannotUse(t *testing.T) {
+func TestProvider_ConfigureRefusesAnEndpointItCannotUse(t *testing.T) {
 	cases := []struct {
 		name           string
 		block          map[string]tftypes.Value
@@ -87,7 +87,7 @@ func TestProvider_ConfigureRefusesAnEndpointTheClientCannotUse(t *testing.T) {
 		expectedDetail string
 	}{
 		{
-			name:         "in the provider block",
+			name:         "one the client refuses, in the provider block",
 			block:        map[string]tftypes.Value{"endpoint": tftypes.NewValue(tftypes.String, "api.bitbucket.org")},
 			expectedPath: path.Root("endpoint"),
 			expectedDetail: "endpoint comes from the provider block, and the provider cannot use it: bitbucket: invalid client " +
@@ -95,12 +95,63 @@ func TestProvider_ConfigureRefusesAnEndpointTheClientCannotUse(t *testing.T) {
 				"It takes an address such as https://api.bitbucket.org.",
 		},
 		{
-			name:         "in the environment",
+			name:         "one the client refuses, in the environment",
 			environment:  map[string]string{"BITBUCKET_ENDPOINT": "api.bitbucket.org"},
 			expectedPath: path.Empty(),
 			expectedDetail: "endpoint comes from BITBUCKET_ENDPOINT, and the provider cannot use it: bitbucket: invalid client " +
 				`configuration: the endpoint "api.bitbucket.org" is not an http or https address without a query. ` +
 				"It takes an address such as https://api.bitbucket.org.",
+		},
+		{
+			name:         "one that does not parse, which the client refuses without showing its password",
+			block:        map[string]tftypes.Value{"endpoint": tftypes.NewValue(tftypes.String, "https://someone:s3cret@api.bitbucket.org:port")},
+			expectedPath: path.Root("endpoint"),
+			expectedDetail: "endpoint comes from the provider block, and the provider cannot use it: bitbucket: invalid client " +
+				`configuration: the endpoint is not an address: invalid port ":port" after host. ` +
+				"It takes an address such as https://api.bitbucket.org.",
+		},
+		{
+			name:         "the API's address with /2.0",
+			block:        map[string]tftypes.Value{"endpoint": tftypes.NewValue(tftypes.String, "https://api.bitbucket.org/2.0")},
+			expectedPath: path.Root("endpoint"),
+			expectedDetail: "endpoint comes from the provider block, and the provider cannot use it: it ends in /2.0, which the " +
+				"provider adds to every call itself. It takes an address such as https://api.bitbucket.org.",
+		},
+		{
+			name:         "a proxy's address with /2.0/, in the environment",
+			environment:  map[string]string{"BITBUCKET_ENDPOINT": "https://proxy.example.com/bitbucket/2.0/"},
+			expectedPath: path.Empty(),
+			expectedDetail: "endpoint comes from BITBUCKET_ENDPOINT, and the provider cannot use it: it ends in /2.0, which the " +
+				"provider adds to every call itself. It takes an address such as https://api.bitbucket.org.",
+		},
+		{
+			name:         "Bitbucket's website",
+			block:        map[string]tftypes.Value{"endpoint": tftypes.NewValue(tftypes.String, "https://bitbucket.org")},
+			expectedPath: path.Root("endpoint"),
+			expectedDetail: "endpoint comes from the provider block, and the provider cannot use it: bitbucket.org is Bitbucket's " +
+				"website, not its API. It takes an address such as https://api.bitbucket.org.",
+		},
+		{
+			name:         "Bitbucket's website, in capitals",
+			block:        map[string]tftypes.Value{"endpoint": tftypes.NewValue(tftypes.String, "https://Bitbucket.org/")},
+			expectedPath: path.Root("endpoint"),
+			expectedDetail: "endpoint comes from the provider block, and the provider cannot use it: bitbucket.org is Bitbucket's " +
+				"website, not its API. It takes an address such as https://api.bitbucket.org.",
+		},
+		{
+			name:         "a user and password",
+			block:        map[string]tftypes.Value{"endpoint": tftypes.NewValue(tftypes.String, "https://someone:s3cret@api.bitbucket.org")},
+			expectedPath: path.Root("endpoint"),
+			expectedDetail: "endpoint comes from the provider block, and the provider cannot use it: it holds a user or password; " +
+				"the credential goes in email and api_token, or oauth_client_id and oauth_client_secret. " +
+				"It takes an address such as https://api.bitbucket.org.",
+		},
+		{
+			name:         "a query",
+			block:        map[string]tftypes.Value{"endpoint": tftypes.NewValue(tftypes.String, "https://api.bitbucket.org?token=s3cret")},
+			expectedPath: path.Root("endpoint"),
+			expectedDetail: "endpoint comes from the provider block, and the provider cannot use it: it has a query; leave out the ? " +
+				"and what follows it. It takes an address such as https://api.bitbucket.org.",
 		},
 	}
 
