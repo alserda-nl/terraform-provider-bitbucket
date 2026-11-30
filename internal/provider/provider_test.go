@@ -105,7 +105,7 @@ func TestProvider_ConfigureRefusesAnEndpointItCannotUse(t *testing.T) {
 		},
 		{
 			name:         "one that does not parse, which the client refuses without showing its password",
-			block:        map[string]tftypes.Value{"endpoint": tftypes.NewValue(tftypes.String, "https://someone:s3cret@api.bitbucket.org:port")},
+			block:        map[string]tftypes.Value{"endpoint": tftypes.NewValue(tftypes.String, "https://someone:s3cret@example.com:port")},
 			expectedPath: path.Root("endpoint"),
 			expectedDetail: "endpoint comes from the provider block, and the provider cannot use it: bitbucket: invalid client " +
 				`configuration: the endpoint is not an address: invalid port ":port" after host. ` +
@@ -141,7 +141,7 @@ func TestProvider_ConfigureRefusesAnEndpointItCannotUse(t *testing.T) {
 		},
 		{
 			name:         "a user and password",
-			block:        map[string]tftypes.Value{"endpoint": tftypes.NewValue(tftypes.String, "https://someone:s3cret@api.bitbucket.org")},
+			block:        map[string]tftypes.Value{"endpoint": tftypes.NewValue(tftypes.String, "https://someone:s3cret@example.com")},
 			expectedPath: path.Root("endpoint"),
 			expectedDetail: "endpoint comes from the provider block, and the provider cannot use it: it holds a user or password; " +
 				"the credential goes in email and api_token, or oauth_client_id and oauth_client_secret. " +
