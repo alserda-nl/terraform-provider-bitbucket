@@ -108,7 +108,7 @@ func TestVerifySettings_OverriddenByRefusesAnotherObject(t *testing.T) {
 	assert.Equal(t, defaultVerify(), actual)
 }
 
-func TestDurationValidator_ValidateString(t *testing.T) {
+func TestNonNegativeDuration_ValidateString(t *testing.T) {
 	cases := []struct {
 		name          string
 		value         types.String
@@ -154,15 +154,15 @@ func TestDurationValidator_ValidateString(t *testing.T) {
 			}
 			resp := &validator.StringResponse{}
 
-			durationValidator{}.ValidateString(t.Context(), request, resp)
+			nonNegativeDuration{}.ValidateString(t.Context(), request, resp)
 
 			assert.Equal(t, testCase.expectedValid, !resp.Diagnostics.HasError())
 		})
 	}
 }
 
-func TestDurationValidator_DescribesWhatItAccepts(t *testing.T) {
-	actual := durationValidator{}.MarkdownDescription(t.Context())
+func TestNonNegativeDuration_DescribesWhatItAccepts(t *testing.T) {
+	actual := nonNegativeDuration{}.MarkdownDescription(t.Context())
 
 	assert.Equal(t, "a duration of 0 or more, such as 3s or 500ms", actual)
 }

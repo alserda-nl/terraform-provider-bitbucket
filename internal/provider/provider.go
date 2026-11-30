@@ -144,7 +144,7 @@ func (p *bitbucketProvider) Configure(ctx context.Context, req provider.Configur
 		return
 	}
 
-	credential, took := config.credential(&resp.Diagnostics)
+	credential, description := config.credential(&resp.Diagnostics)
 
 	endpoint := argument{
 		name:  "endpoint",
@@ -182,7 +182,7 @@ func (p *bitbucketProvider) Configure(ctx context.Context, req provider.Configur
 	tflog.Info(ctx, "bitbucket client configured", map[string]any{
 		"endpoint":        api,
 		"oauth_token_url": token,
-		"credential":      took,
+		"credential":      description,
 	})
 
 	data := &providerData{

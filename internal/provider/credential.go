@@ -52,9 +52,9 @@ func CredentialFromEnvironment() (client.Credential, error) {
 	return credential, errors.Join(refusals...)
 }
 
-// credential returns the configuration's credential, or nil when it sets none, and says what it took
-// from where, never a value. The provider block decides the kind: an argument of that kind it leaves
-// out is read from its environment variable, and the other kind's variables are ignored:
+// credential returns the configuration's credential, or nil when it sets none, and a description of
+// what it took from where, never a value. The provider block decides the kind: an argument of that kind
+// it leaves out is read from its environment variable, and the other kind's variables are ignored:
 //
 //	block: email, api_token                              -> client.APIToken
 //	block: email; environment: BITBUCKET_API_TOKEN       -> client.APIToken,
@@ -63,8 +63,7 @@ func CredentialFromEnvironment() (client.Credential, error) {
 //	block: none; environment: an OAuth consumer          -> client.OAuthConsumer
 //	block: none; environment: none                       -> nil, "no credential"
 //	block: email, oauth_client_id                        -> error: Two credentials
-func (m providerModel) credential(diags *diag.Diagnostics) (client.Credential, string) {
-	var credential client.Credential
+func (m providerModel) credential(diags *diag.Diagnostics) (credential client.Credential, description string) {
 	kind := m.chosenKind(diags)
 	if kind != nil {
 		credential = kind.credential(diags)

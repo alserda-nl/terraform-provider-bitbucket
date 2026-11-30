@@ -15,11 +15,11 @@ import (
 
 func TestProviderModel_Credential(t *testing.T) {
 	cases := []struct {
-		name         string
-		config       providerModel
-		environment  map[string]string
-		expected     client.Credential
-		expectedTook string
+		name                string
+		config              providerModel
+		environment         map[string]string
+		expected            client.Credential
+		expectedDescription string
 	}{
 		{
 			name: "an API token in the provider block",
@@ -27,8 +27,8 @@ func TestProviderModel_Credential(t *testing.T) {
 				Email:    types.StringValue("someone@example.com"),
 				APIToken: types.StringValue("token"),
 			},
-			expected:     client.APIToken{Email: "someone@example.com", Token: "token"},
-			expectedTook: "an API token: email from the provider block, api_token from the provider block",
+			expected:            client.APIToken{Email: "someone@example.com", Token: "token"},
+			expectedDescription: "an API token: email from the provider block, api_token from the provider block",
 		},
 		{
 			name: "an API token in the environment",
@@ -36,8 +36,8 @@ func TestProviderModel_Credential(t *testing.T) {
 				"BITBUCKET_EMAIL":     "someone@example.com",
 				"BITBUCKET_API_TOKEN": "token",
 			},
-			expected:     client.APIToken{Email: "someone@example.com", Token: "token"},
-			expectedTook: "an API token: email from BITBUCKET_EMAIL, api_token from BITBUCKET_API_TOKEN",
+			expected:            client.APIToken{Email: "someone@example.com", Token: "token"},
+			expectedDescription: "an API token: email from BITBUCKET_EMAIL, api_token from BITBUCKET_API_TOKEN",
 		},
 		{
 			name:   "the block's email and the environment's token",
@@ -46,8 +46,8 @@ func TestProviderModel_Credential(t *testing.T) {
 				"BITBUCKET_EMAIL":     "other@example.com",
 				"BITBUCKET_API_TOKEN": "token",
 			},
-			expected:     client.APIToken{Email: "someone@example.com", Token: "token"},
-			expectedTook: "an API token: email from the provider block, api_token from BITBUCKET_API_TOKEN",
+			expected:            client.APIToken{Email: "someone@example.com", Token: "token"},
+			expectedDescription: "an API token: email from the provider block, api_token from BITBUCKET_API_TOKEN",
 		},
 		{
 			name: "an empty argument, which falls back to the environment",
@@ -59,8 +59,8 @@ func TestProviderModel_Credential(t *testing.T) {
 				"BITBUCKET_EMAIL":     "someone@example.com",
 				"BITBUCKET_API_TOKEN": "token",
 			},
-			expected:     client.APIToken{Email: "someone@example.com", Token: "token"},
-			expectedTook: "an API token: email from BITBUCKET_EMAIL, api_token from BITBUCKET_API_TOKEN",
+			expected:            client.APIToken{Email: "someone@example.com", Token: "token"},
+			expectedDescription: "an API token: email from BITBUCKET_EMAIL, api_token from BITBUCKET_API_TOKEN",
 		},
 		{
 			name: "an API token in the block, and an OAuth consumer in the environment that is ignored",
@@ -72,8 +72,8 @@ func TestProviderModel_Credential(t *testing.T) {
 				"BITBUCKET_OAUTH_CLIENT_ID":     "key",
 				"BITBUCKET_OAUTH_CLIENT_SECRET": "secret",
 			},
-			expected:     client.APIToken{Email: "someone@example.com", Token: "token"},
-			expectedTook: "an API token: email from the provider block, api_token from the provider block",
+			expected:            client.APIToken{Email: "someone@example.com", Token: "token"},
+			expectedDescription: "an API token: email from the provider block, api_token from the provider block",
 		},
 		{
 			name: "an OAuth consumer in the block, and a stray BITBUCKET_EMAIL that is ignored",
@@ -81,9 +81,9 @@ func TestProviderModel_Credential(t *testing.T) {
 				OAuthClientID:     types.StringValue("key"),
 				OAuthClientSecret: types.StringValue("secret"),
 			},
-			environment:  map[string]string{"BITBUCKET_EMAIL": "someone@example.com"},
-			expected:     client.OAuthConsumer{Key: "key", Secret: "secret"},
-			expectedTook: "an OAuth consumer: oauth_client_id from the provider block, oauth_client_secret from the provider block",
+			environment:         map[string]string{"BITBUCKET_EMAIL": "someone@example.com"},
+			expected:            client.OAuthConsumer{Key: "key", Secret: "secret"},
+			expectedDescription: "an OAuth consumer: oauth_client_id from the provider block, oauth_client_secret from the provider block",
 		},
 		{
 			name: "an OAuth consumer in the environment",
@@ -91,13 +91,13 @@ func TestProviderModel_Credential(t *testing.T) {
 				"BITBUCKET_OAUTH_CLIENT_ID":     "key",
 				"BITBUCKET_OAUTH_CLIENT_SECRET": "secret",
 			},
-			expected:     client.OAuthConsumer{Key: "key", Secret: "secret"},
-			expectedTook: "an OAuth consumer: oauth_client_id from BITBUCKET_OAUTH_CLIENT_ID, oauth_client_secret from BITBUCKET_OAUTH_CLIENT_SECRET",
+			expected:            client.OAuthConsumer{Key: "key", Secret: "secret"},
+			expectedDescription: "an OAuth consumer: oauth_client_id from BITBUCKET_OAUTH_CLIENT_ID, oauth_client_secret from BITBUCKET_OAUTH_CLIENT_SECRET",
 		},
 		{
-			name:         "none",
-			expected:     nil,
-			expectedTook: "no credential",
+			name:                "none",
+			expected:            nil,
+			expectedDescription: "no credential",
 		},
 	}
 
@@ -109,11 +109,11 @@ func TestProviderModel_Credential(t *testing.T) {
 			}
 
 			var diags diag.Diagnostics
-			actual, actualTook := testCase.config.credential(&diags)
+			actual, actualDescription := testCase.config.credential(&diags)
 
 			require.Empty(t, diags)
 			assert.Equal(t, testCase.expected, actual)
-			assert.Equal(t, testCase.expectedTook, actualTook)
+			assert.Equal(t, testCase.expectedDescription, actualDescription)
 		})
 	}
 }
@@ -317,10 +317,10 @@ func TestProviderModel_CredentialRefusesTwoOrHalfOfOne(t *testing.T) {
 			}
 
 			var diags diag.Diagnostics
-			actual, actualTook := testCase.config.credential(&diags)
+			actual, actualDescription := testCase.config.credential(&diags)
 
 			assert.Nil(t, actual)
-			assert.Equal(t, "no credential", actualTook)
+			assert.Equal(t, "no credential", actualDescription)
 
 			actualSummaries := make([]string, 0, len(diags))
 			for _, d := range diags {

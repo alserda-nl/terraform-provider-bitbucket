@@ -144,15 +144,15 @@ func readDrFaust92State(raw *tfprotov6.RawState) (drfaust92State, error) {
 
 // entry names the entry by its id attribute, which every DrFaust92 entry has: "DrFaust92's entry acme/website".
 func (s drfaust92State) entry() string {
-	if id := s.String("id"); !id.IsNull() {
+	if id := s.StringAt("id"); !id.IsNull() {
 		return fmt.Sprintf("DrFaust92's entry %s", id.ValueString())
 	}
 
 	return "DrFaust92's entry"
 }
 
-// String returns a string attribute, null when it is missing, empty or not a string.
-func (s drfaust92State) String(name string) types.String {
+// StringAt returns a string attribute, null when it is missing, empty or not a string.
+func (s drfaust92State) StringAt(name string) types.String {
 	value, ok := s[name].(string)
 	if !ok || value == "" {
 		return types.StringNull()
@@ -161,8 +161,8 @@ func (s drfaust92State) String(name string) types.String {
 	return types.StringValue(value)
 }
 
-// Bool returns a bool attribute, null when it is missing or not a bool.
-func (s drfaust92State) Bool(name string) types.Bool {
+// BoolAt returns a bool attribute, null when it is missing or not a bool.
+func (s drfaust92State) BoolAt(name string) types.Bool {
 	value, ok := s[name].(bool)
 	if !ok {
 		return types.BoolNull()
@@ -171,8 +171,8 @@ func (s drfaust92State) Bool(name string) types.Bool {
 	return types.BoolValue(value)
 }
 
-// Int64 returns a whole-number attribute, null when it is missing or not a whole number.
-func (s drfaust92State) Int64(name string) types.Int64 {
+// Int64At returns a whole-number attribute, null when it is missing or not a whole number.
+func (s drfaust92State) Int64At(name string) types.Int64 {
 	number, ok := s[name].(json.Number)
 	if !ok {
 		return types.Int64Null()
@@ -192,7 +192,7 @@ func (s drfaust92State) Int64(name string) types.Int64 {
 //
 //	"acme/website"  -> "acme", "website"
 func (s drfaust92State) WorkspaceAndRepository(name string) (types.String, types.String) {
-	workspace, repository, found := strings.Cut(s.String(name).ValueString(), "/")
+	workspace, repository, found := strings.Cut(s.StringAt(name).ValueString(), "/")
 	if !found || workspace == "" || repository == "" || strings.Contains(repository, "/") {
 		return types.StringNull(), types.StringNull()
 	}

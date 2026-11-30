@@ -103,7 +103,7 @@ func maxAttemptsDescription() string {
 
 // intervalValidators check verify's interval, in the provider block and in a resource.
 func intervalValidators() []validator.String {
-	return []validator.String{durationValidator{}}
+	return []validator.String{nonNegativeDuration{}}
 }
 
 // maxAttemptsValidators check verify's max_attempts, in the provider block and in a resource: at
@@ -135,18 +135,18 @@ func providerVerifyAttribute() providerschema.Attribute {
 	}
 }
 
-// durationValidator accepts a Go duration of 0 or more, such as "3s" or "500ms".
-type durationValidator struct{}
+// nonNegativeDuration accepts a Go duration of 0 or more, such as "3s" or "500ms".
+type nonNegativeDuration struct{}
 
-func (durationValidator) Description(context.Context) string {
+func (nonNegativeDuration) Description(context.Context) string {
 	return "a duration of 0 or more, such as 3s or 500ms"
 }
 
-func (v durationValidator) MarkdownDescription(ctx context.Context) string {
+func (v nonNegativeDuration) MarkdownDescription(ctx context.Context) string {
 	return v.Description(ctx)
 }
 
-func (durationValidator) ValidateString(_ context.Context, req validator.StringRequest, resp *validator.StringResponse) {
+func (nonNegativeDuration) ValidateString(_ context.Context, req validator.StringRequest, resp *validator.StringResponse) {
 	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
 		return
 	}

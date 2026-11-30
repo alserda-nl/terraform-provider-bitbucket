@@ -73,17 +73,17 @@ func TestDrFaust92State_ReadsLeniently(t *testing.T) {
 		"fraction":   json.Number("1.5"),
 	}
 
-	assert.Equal(t, types.StringValue("deploy"), state.String("name"))
-	assert.Equal(t, types.StringNull(), state.String("empty"), "the SDK's empty string is null")
-	assert.Equal(t, types.StringNull(), state.String("missing"))
-	assert.Equal(t, types.StringNull(), state.String("is_private"), "a value of another type is null")
+	assert.Equal(t, types.StringValue("deploy"), state.StringAt("name"))
+	assert.Equal(t, types.StringNull(), state.StringAt("empty"), "the SDK's empty string is null")
+	assert.Equal(t, types.StringNull(), state.StringAt("missing"))
+	assert.Equal(t, types.StringNull(), state.StringAt("is_private"), "a value of another type is null")
 
-	assert.Equal(t, types.BoolValue(true), state.Bool("is_private"))
-	assert.Equal(t, types.BoolNull(), state.Bool("missing"))
+	assert.Equal(t, types.BoolValue(true), state.BoolAt("is_private"))
+	assert.Equal(t, types.BoolNull(), state.BoolAt("missing"))
 
-	assert.Equal(t, types.Int64Value(12), state.Int64("size"))
-	assert.Equal(t, types.Int64Null(), state.Int64("fraction"))
-	assert.Equal(t, types.Int64Null(), state.Int64("missing"))
+	assert.Equal(t, types.Int64Value(12), state.Int64At("size"))
+	assert.Equal(t, types.Int64Null(), state.Int64At("fraction"))
+	assert.Equal(t, types.Int64Null(), state.Int64At("missing"))
 }
 
 func TestDrFaust92State_WorkspaceAndRepository(t *testing.T) {
@@ -158,10 +158,10 @@ func objectConversion() drfaust92Conversion[objectModel] {
 		identifiedBy: []string{"workspace", "uuid"},
 		convert: func(ctx context.Context, old drfaust92State) (objectModel, diag.Diagnostics) {
 			return objectModel{
-				Workspace:        old.String("owner"),
-				Name:             old.String("name"),
-				Secret:           old.String("secret"),
-				UUID:             old.String("uuid"),
+				Workspace:        old.StringAt("owner"),
+				Name:             old.StringAt("name"),
+				Secret:           old.StringAt("secret"),
+				UUID:             old.StringAt("uuid"),
 				URL:              types.StringNull(),
 				resourceSettings: noSettings(ctx),
 			}, nil
