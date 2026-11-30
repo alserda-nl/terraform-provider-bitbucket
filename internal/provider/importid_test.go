@@ -187,21 +187,67 @@ func TestImportID_OfIsTheInverseOfParse(t *testing.T) {
 }
 
 func TestImportID_AlreadyThereNamesTheImportID(t *testing.T) {
-	actual := objectImportID().alreadyThere("object deploy", "acme", "{0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}")
+	cases := []struct {
+		name            string
+		id              importID
+		what            string
+		values          []string
+		expectedSummary string
+		expectedDetail  string
+	}{
+		{
+			name:            "a slug and a braced UUID",
+			id:              objectImportID(),
+			what:            "object deploy",
+			values:          []string{"acme", "{0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}"},
+			expectedSummary: "Bitbucket already has the object deploy",
+			expectedDetail: "Import it instead of creating it, by its import id acme/{0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}:\n\n" +
+				"  terraform import 'bitbucket_test_object.<name>' 'acme/{0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}'\n\n" +
+				"or with an import block in the configuration:\n\n" +
+				"  import {\n" +
+				"    to = bitbucket_test_object.<name>\n" +
+				"    id = \"acme/{0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}\"\n" +
+				"  }",
+		},
+		{
+			name:            "a quote, which would end the shell line's quotes",
+			id:              branchImportID(),
+			what:            "branch it's",
+			values:          []string{"acme", "website", "it's"},
+			expectedSummary: "Bitbucket already has the branch it's",
+			expectedDetail: "Import it instead of creating it, by its import id acme/website/it's:\n\n" +
+				`  terraform import 'bitbucket_branch.<name>' 'acme/website/it'\''s'` + "\n\n" +
+				"or with an import block in the configuration:\n\n" +
+				"  import {\n" +
+				"    to = bitbucket_branch.<name>\n" +
+				"    id = \"acme/website/it's\"\n" +
+				"  }",
+		},
+		{
+			name:            "${ and %{, which Terraform would read as a template",
+			id:              branchImportID(),
+			what:            "branch ${x}-%{y}",
+			values:          []string{"acme", "website", "${x}-%{y}"},
+			expectedSummary: "Bitbucket already has the branch ${x}-%{y}",
+			expectedDetail: "Import it instead of creating it, by its import id acme/website/${x}-%{y}:\n\n" +
+				"  terraform import 'bitbucket_branch.<name>' 'acme/website/${x}-%{y}'\n\n" +
+				"or with an import block in the configuration:\n\n" +
+				"  import {\n" +
+				"    to = bitbucket_branch.<name>\n" +
+				"    id = \"acme/website/$${x}-%%{y}\"\n" +
+				"  }",
+		},
+	}
 
-	assert.Equal(t, diag.SeverityError, actual.Severity())
-	assert.Equal(t, "Bitbucket already has the object deploy", actual.Summary())
-	assert.Equal(
-		t,
-		"Import it instead of creating it, by its import id acme/{0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}:\n\n"+
-			"  terraform import 'bitbucket_test_object.<name>' 'acme/{0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}'\n\n"+
-			"or with an import block in the configuration:\n\n"+
-			"  import {\n"+
-			"    to = bitbucket_test_object.<name>\n"+
-			"    id = \"acme/{0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}\"\n"+
-			"  }",
-		actual.Detail(),
-	)
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			actual := testCase.id.alreadyThere(testCase.what, testCase.values...)
+
+			assert.Equal(t, diag.SeverityError, actual.Severity())
+			assert.Equal(t, testCase.expectedSummary, actual.Summary())
+			assert.Equal(t, testCase.expectedDetail, actual.Detail())
+		})
+	}
 }
 
 // objectImportID is bitbucket_test_object's import id form: workspace/{uuid}.

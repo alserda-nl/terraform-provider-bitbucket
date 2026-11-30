@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -97,13 +98,27 @@ func (id importID) alreadyThere(what string, values ...string) diag.Diagnostic {
 		fmt.Sprintf("Bitbucket already has the %s", what),
 		fmt.Sprintf(
 			"Import it instead of creating it, by its import id %[1]s:\n\n"+
-				"  terraform import '%[2]s' '%[1]s'\n\n"+
+				"  terraform import '%[2]s' %[3]s\n\n"+
 				"or with an import block in the configuration:\n\n"+
-				"  import {\n    to = %[2]s\n    id = %[1]q\n  }",
+				"  import {\n    to = %[2]s\n    id = %[4]s\n  }",
 			objectID,
 			address,
+			shellQuoted(objectID),
+			hclQuoted(objectID),
 		),
 	)
+}
+
+// shellQuoted returns value in a shell's single quotes: each single quote in it closes the quotes,
+// follows as \', and opens them again.
+func shellQuoted(value string) string {
+	return fmt.Sprintf("'%s'", strings.ReplaceAll(value, "'", `'\''`))
+}
+
+// hclQuoted returns value as a quoted Terraform string, ${ and %{ written as $${ and %%{ so that
+// Terraform does not read them as a template.
+func hclQuoted(value string) string {
+	return strconv.Quote(strings.NewReplacer("${", "$${", "%{", "%%{").Replace(value))
 }
 
 // importState sets a resource's attributes from its import id; the read that follows fills in the rest.
