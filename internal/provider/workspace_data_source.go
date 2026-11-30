@@ -1,0 +1,102 @@
+package provider
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/hashicorp/terraform-plugin-framework/datasource"
+	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/types"
+
+	"github.com/alserda-nl/go-bitbucket-cloud/models"
+)
+
+var _ datasource.DataSourceWithConfigure = (*workspaceDataSource)(nil)
+
+// workspaceReader holds the client calls bitbucket_workspace makes.
+type workspaceReader interface {
+	Get(ctx context.Context, workspace string) (*models.Workspace, error)
+}
+
+// workspaceDataSource is bitbucket_workspace: a workspace's details, read by its slug or its UUID.
+type workspaceDataSource struct {
+	// workspaces reads the workspace, set once the provider is configured.
+	workspaces workspaceReader
+}
+
+// workspaceModel is bitbucket_workspace's argument and attributes, with DrFaust92's names.
+type workspaceModel struct {
+	// Workspace names the workspace to read: its slug in capitals or lowercase, or its UUID in braces.
+	Workspace types.String `tfsdk:"workspace"`
+	// ID is the workspace's UUID, in braces.
+	ID types.String `tfsdk:"id"`
+	// Slug is the workspace's slug, in lowercase, as in bitbucket.org/acme.
+	Slug types.String `tfsdk:"slug"`
+	// Name is the workspace's name as Bitbucket shows it, which need not be its slug.
+	Name types.String `tfsdk:"name"`
+	// IsPrivate is true for a private workspace.
+	IsPrivate types.Bool `tfsdk:"is_private"`
+}
+
+func newWorkspaceDataSource() datasource.DataSource {
+	return &workspaceDataSource{}
+}
+
+func (d *workspaceDataSource) Metadata(_ context.Context, req datasource.MetadataRequest, resp *datasource.MetadataResponse) {
+	resp.TypeName = req.ProviderTypeName + "_workspace"
+}
+
+func (d *workspaceDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
+	resp.Schema = schema.Schema{
+		MarkdownDescription: "A workspace's details. Bitbucket finds a workspace by its slug in capitals or lowercase, or by its UUID. " +
+			"An API token needs the scope `read:workspace:bitbucket`.",
+		Attributes: map[string]schema.Attribute{
+			"workspace": schema.StringAttribute{
+				MarkdownDescription: "The workspace to read: its slug, such as `acme`, or its UUID in braces.",
+				Required:            true,
+			},
+			"id": schema.StringAttribute{
+				MarkdownDescription: "The workspace's UUID, in braces.",
+				Computed:            true,
+			},
+			"slug": schema.StringAttribute{
+				MarkdownDescription: "The workspace's slug, in lowercase, also when `workspace` names it in capitals.",
+				Computed:            true,
+			},
+			"name": schema.StringAttribute{
+				MarkdownDescription: "The workspace's name as Bitbucket shows it, which need not be its slug.",
+				Computed:            true,
+			},
+			"is_private": schema.BoolAttribute{
+				MarkdownDescription: "Whether the workspace is private.",
+				Computed:            true,
+			},
+		},
+	}
+}
+
+func (d *workspaceDataSource) Configure(_ context.Context, req datasource.ConfigureRequest, resp *datasource.ConfigureResponse) {
+	if data := withCredential(req.ProviderData, &resp.Diagnostics); data != nil {
+		d.workspaces = data.client.Workspaces
+	}
+}
+
+func (d *workspaceDataSource) Read(ctx context.Context, req datasource.ReadRequest, resp *datasource.ReadResponse) {
+	var config workspaceModel
+	resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	workspace, err := d.workspaces.Get(ctx, config.Workspace.ValueString())
+	if err != nil {
+		resp.Diagnostics.AddError(fmt.Sprintf("Cannot read workspace %q", config.Workspace.ValueString()), err.Error())
+		return
+	}
+
+	config.ID = types.StringValue(workspace.UUID)
+	config.Slug = types.StringValue(workspace.Slug)
+	config.Name = types.StringValue(workspace.Name)
+	config.IsPrivate = types.BoolValue(workspace.IsPrivate)
+	resp.Diagnostics.Append(resp.State.Set(ctx, config)...)
+}

@@ -1,0 +1,25 @@
+terraform {
+  required_providers {
+    bitbucket = {
+      source = "alserda-nl/bitbucket"
+    }
+  }
+}
+
+# An API token: the Atlassian account's email address and the token. Left out, both are read from
+# BITBUCKET_EMAIL and BITBUCKET_API_TOKEN.
+provider "bitbucket" {
+  email     = "someone@example.com"
+  api_token = var.bitbucket_api_token
+
+  # Optional: how the provider reads an object back after a write.
+  verify = {
+    interval     = "3s"
+    max_attempts = 20
+  }
+}
+
+variable "bitbucket_api_token" {
+  type      = string
+  sensitive = true
+}
