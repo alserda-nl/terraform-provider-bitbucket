@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -113,6 +114,74 @@ func TestProviderModel_Credential(t *testing.T) {
 			require.Empty(t, diags)
 			assert.Equal(t, testCase.expected, actual)
 			assert.Equal(t, testCase.expectedTook, actualTook)
+		})
+	}
+}
+
+func TestCredentialFromEnvironment_TakesTheProvidersRule(t *testing.T) {
+	cases := []struct {
+		name          string
+		environment   map[string]string
+		expected      client.Credential
+		expectedError string
+	}{
+		{
+			name: "an API token",
+			environment: map[string]string{
+				"BITBUCKET_EMAIL":     "someone@example.com",
+				"BITBUCKET_API_TOKEN": "token",
+			},
+			expected: client.APIToken{Email: "someone@example.com", Token: "token"},
+		},
+		{
+			name: "an OAuth consumer",
+			environment: map[string]string{
+				"BITBUCKET_OAUTH_CLIENT_ID":     "key",
+				"BITBUCKET_OAUTH_CLIENT_SECRET": "secret",
+			},
+			expected: client.OAuthConsumer{Key: "key", Secret: "secret"},
+		},
+		{
+			name: "both",
+			environment: map[string]string{
+				"BITBUCKET_EMAIL":               "someone@example.com",
+				"BITBUCKET_API_TOKEN":           "token",
+				"BITBUCKET_OAUTH_CLIENT_ID":     "key",
+				"BITBUCKET_OAUTH_CLIENT_SECRET": "secret",
+			},
+			expectedError: "Two credentials: The environment sets variables of both kinds of credential, an API token " +
+				"(BITBUCKET_EMAIL, BITBUCKET_API_TOKEN) and an OAuth consumer (BITBUCKET_OAUTH_CLIENT_ID, " +
+				"BITBUCKET_OAUTH_CLIENT_SECRET); unset the kind not to use, or set the one to use in the provider block.",
+		},
+		{
+			name:        "half of one",
+			environment: map[string]string{"BITBUCKET_EMAIL": "someone@example.com"},
+			expectedError: "Missing api_token: email comes from BITBUCKET_EMAIL, but api_token is empty or left out: " +
+				"set it in the provider block or as BITBUCKET_API_TOKEN.",
+		},
+		{
+			name:          "none",
+			expectedError: fmt.Sprintf("No credential: %s", noCredential),
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			clearEnvironment(t)
+			for name, value := range testCase.environment {
+				t.Setenv(name, value)
+			}
+
+			actual, err := CredentialFromEnvironment()
+
+			if testCase.expectedError != "" {
+				assert.Nil(t, actual)
+				assert.EqualError(t, err, testCase.expectedError)
+				return
+			}
+
+			require.NoError(t, err)
+			assert.Equal(t, testCase.expected, actual)
 		})
 	}
 }

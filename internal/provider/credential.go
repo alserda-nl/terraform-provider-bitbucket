@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"errors"
 	"fmt"
 	"os"
 
@@ -32,6 +33,23 @@ type credentialKind struct {
 	second argument
 	// build makes the client's credential from the two arguments' values.
 	build func(first, second string) client.Credential
+}
+
+// CredentialFromEnvironment returns the credential the environment holds, by the rule the provider
+// applies to a block that sets none: one whole credential, or an error in the provider's words.
+func CredentialFromEnvironment() (client.Credential, error) {
+	var diags diag.Diagnostics
+	credential, _ := providerModel{}.credential(&diags)
+	if credential == nil && !diags.HasError() {
+		diags.AddError("No credential", noCredential)
+	}
+
+	refusals := make([]error, 0, diags.ErrorsCount())
+	for _, refusal := range diags.Errors() {
+		refusals = append(refusals, fmt.Errorf("%s: %s", refusal.Summary(), refusal.Detail()))
+	}
+
+	return credential, errors.Join(refusals...)
 }
 
 // credential returns the configuration's credential, or nil when it sets none, and says what it took

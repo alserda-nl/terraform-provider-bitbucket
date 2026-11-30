@@ -1,14 +1,14 @@
-// Package testacc runs Terraform against the provider: against a fake Bitbucket of each test's own by
-// default, and against the test workspace when BITBUCKET_TEST_WORKSPACE and a credential are in the
-// environment. That workspace must be empty when the tests start, and is empty again once they end.
+// Package testacc runs Terraform against the provider: against a fake Bitbucket of each test's own,
+// or against the test workspace when BITBUCKET_TEST_WORKSPACE and a credential are in the environment.
+// That workspace must hold no project, and so no repository, before the tests and after them, or the run fails.
 package testacc
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"os"
 	"testing"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
@@ -24,6 +24,9 @@ import (
 // envTestWorkspace names the test workspace; without it the tests run against the fake.
 const envTestWorkspace = "BITBUCKET_TEST_WORKSPACE"
 
+// checkTimeout bounds each check of the test workspace, which go test's -timeout does not cover.
+const checkTimeout = 5 * time.Minute
+
 // TestMain runs the tests, and against the test workspace checks that it is empty before them and
 // waits until it is empty again after them. Without TF_ACC the tests skip, and nothing reads Bitbucket.
 func TestMain(m *testing.M) {
@@ -38,7 +41,7 @@ func run(m *testing.M) int {
 		return m.Run()
 	}
 
-	b, err := emptyTestWorkspace(workspace)
+	b, err := checkedTestWorkspace(workspace)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "testacc: no test ran: %v\n", err)
 		return 1
@@ -46,7 +49,9 @@ func run(m *testing.M) int {
 
 	code := m.Run()
 
-	err = client.Verify(context.Background(), func(ctx context.Context) (bool, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), checkTimeout)
+	defer cancel()
+	err = client.Verify(ctx, func(ctx context.Context) (bool, error) {
 		err := b.checkEmpty(ctx)
 		return err == nil, err
 	})
@@ -58,9 +63,9 @@ func run(m *testing.M) int {
 	return code
 }
 
-// emptyTestWorkspace returns the backend of the workspace BITBUCKET_TEST_WORKSPACE names, once it has
-// checked that the workspace is empty.
-func emptyTestWorkspace(workspace string) (*backend, error) {
+// checkedTestWorkspace returns the backend of the workspace BITBUCKET_TEST_WORKSPACE names, once it
+// has checked that the workspace holds no project.
+func checkedTestWorkspace(workspace string) (*backend, error) {
 	// The test workspace is on Bitbucket's own API, where the check reads it too.
 	if err := os.Unsetenv("BITBUCKET_ENDPOINT"); err != nil {
 		return nil, err
@@ -70,7 +75,10 @@ func emptyTestWorkspace(workspace string) (*backend, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := b.checkEmpty(context.Background()); err != nil {
+
+	ctx, cancel := context.WithTimeout(context.Background(), checkTimeout)
+	defer cancel()
+	if err := b.checkEmpty(ctx); err != nil {
 		return nil, err
 	}
 
@@ -102,7 +110,7 @@ func newBackend(t *testing.T) *backend {
 	t.Helper()
 
 	if os.Getenv(resource.EnvTfAcc) == "" {
-		t.Skipf("Acceptance tests skipped unless env '%s' set", resource.EnvTfAcc)
+		t.Skipf("Terraform tests skipped unless env '%s' set", resource.EnvTfAcc)
 	}
 
 	workspace := os.Getenv(envTestWorkspace)
@@ -146,9 +154,9 @@ func newFake(t *testing.T) *backend {
 // testWorkspace returns the backend of the workspace BITBUCKET_TEST_WORKSPACE names, which reads it
 // with the credential the environment holds, the one the tests' Terraform runs take.
 func testWorkspace(workspace string) (*backend, error) {
-	credential, err := environmentCredential()
+	credential, err := provider.CredentialFromEnvironment()
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("the test workspace's credential: %w", err)
 	}
 
 	apiClient, err := client.New(credential)
@@ -157,27 +165,6 @@ func testWorkspace(workspace string) (*backend, error) {
 	}
 
 	return &backend{workspace: workspace, client: apiClient}, nil
-}
-
-// environmentCredential returns the API token or the OAuth consumer the environment holds, and refuses
-// both, or half of one, as the provider refuses them.
-func environmentCredential() (client.Credential, error) {
-	email, token := os.Getenv("BITBUCKET_EMAIL"), os.Getenv("BITBUCKET_API_TOKEN")
-	key, secret := os.Getenv("BITBUCKET_OAUTH_CLIENT_ID"), os.Getenv("BITBUCKET_OAUTH_CLIENT_SECRET")
-
-	switch {
-	case (email != "" || token != "") && (key != "" || secret != ""):
-		return nil, errors.New("two credentials: the environment sets both an API token (BITBUCKET_EMAIL and " +
-			"BITBUCKET_API_TOKEN) and an OAuth consumer (BITBUCKET_OAUTH_CLIENT_ID and BITBUCKET_OAUTH_CLIENT_SECRET), " +
-			"which the provider refuses too; keep one")
-	case email != "" && token != "":
-		return client.APIToken{Email: email, Token: token}, nil
-	case key != "" && secret != "":
-		return client.OAuthConsumer{Key: key, Secret: secret}, nil
-	}
-
-	return nil, errors.New("BITBUCKET_TEST_WORKSPACE is set without a whole credential: set BITBUCKET_EMAIL and " +
-		"BITBUCKET_API_TOKEN, or BITBUCKET_OAUTH_CLIENT_ID and BITBUCKET_OAUTH_CLIENT_SECRET")
 }
 
 // expectedWorkspace returns the workspace bitbucket_workspace should read: the one seeded in the
@@ -196,9 +183,8 @@ func (b *backend) expectedWorkspace(t *testing.T) models.Workspace {
 	return *workspace
 }
 
-// checkEmpty returns an error naming what the workspace holds of what the tests may not start with:
-// a repository, project, workspace webhook, pipeline variable or runner. It lists the projects, which
-// every repository sits in; a resource whose tests make another kind of object adds its list here.
+// checkEmpty returns an error naming a project the workspace holds: it lists the projects, which every
+// repository sits in. A resource whose tests make another kind of object adds its list here.
 func (b *backend) checkEmpty(ctx context.Context) error {
 	projects, err := b.client.Workspaces.ListProjects(ctx, b.workspace)
 	if err != nil {
