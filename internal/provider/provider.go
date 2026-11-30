@@ -46,13 +46,13 @@ const (
 // noCredential is the error of a resource or data source the configuration gives no credential.
 const noCredential = "Set email and api_token, or oauth_client_id and oauth_client_secret, in the provider block or as " +
 	"BITBUCKET_EMAIL and BITBUCKET_API_TOKEN, or BITBUCKET_OAUTH_CLIENT_ID and BITBUCKET_OAUTH_CLIENT_SECRET. " +
-	"Without a credential Bitbucket answers as it answers anyone: a private project or repository reads as missing."
+	"Without a credential Bitbucket answers as it answers anyone: a private project reads as missing."
 
 var _ provider.Provider = (*bitbucketProvider)(nil)
 
 // bitbucketProvider is the provider Terraform talks to.
 type bitbucketProvider struct {
-	// version is the release's tag, or "dev" in a local build.
+	// version is the release's version, its tag without the v, or "dev" in a local build.
 	version string
 }
 
@@ -123,8 +123,8 @@ func (p *bitbucketProvider) Schema(_ context.Context, _ provider.SchemaRequest, 
 			},
 			"endpoint": schema.StringAttribute{
 				MarkdownDescription: fmt.Sprintf(
-					"The address of Bitbucket's API without `/2.0`, `%s` when not set. When it is on this machine, as a fake "+
-						"Bitbucket's is, the OAuth consumer gets its access token there too; otherwise from https://bitbucket.org. "+
+					"The address of Bitbucket's API without `/2.0`, `%s` when not set. When it is on this machine, as a test "+
+						"server's is, the OAuth consumer gets its access token there too; otherwise from https://bitbucket.org. "+
 						"Read from `BITBUCKET_ENDPOINT` when not set.",
 					bitbucketEndpoint,
 				),
@@ -152,14 +152,7 @@ func (p *bitbucketProvider) Configure(ctx context.Context, req provider.Configur
 		env:   envEndpoint,
 	}
 	refuseUnknown(&resp.Diagnostics, endpoint)
-
-	if unknownVerify(config.Verify) {
-		resp.Diagnostics.AddAttributeError(
-			path.Root("verify"),
-			"Unknown verify",
-			"verify depends on something Terraform has not created yet; set a value it knows.",
-		)
-	}
+	refuseUnknownVerify(&resp.Diagnostics, config.Verify)
 
 	verify, diags := defaultVerify().overriddenBy(ctx, config.Verify)
 	resp.Diagnostics.Append(diags...)

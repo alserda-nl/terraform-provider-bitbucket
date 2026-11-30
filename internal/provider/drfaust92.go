@@ -26,22 +26,7 @@ const drfaust92Address = "/drfaust92/bitbucket"
 // over: a moved block calls MoveState, and a provider switch at the same address or `terraform state
 // replace-provider` calls UpgradeState from version 0. A type we renamed, such as bitbucket_deployment
 // or bitbucket_pipeline_ssh_key, arrives through a moved block only: a switch keeps DrFaust92's name.
-//
-//	func variableConversion() drfaust92Conversion[variableModel] {
-//		return drfaust92Conversion[variableModel]{
-//			typeName:     "bitbucket_repository_variable",
-//			identifiedBy: []string{"workspace", "repository", "uuid"},
-//			convert:      variableFromDrFaust92,
-//		}
-//	}
-//
-//	func (r *variableResource) MoveState(context.Context) []resource.StateMover {
-//		return variableConversion().movers()
-//	}
-//
-//	func (r *variableResource) UpgradeState(context.Context) map[int64]resource.StateUpgrader {
-//		return variableConversion().upgraders()
-//	}
+// The test resource's objectConversion, in drfaust92_test.go, shows how a resource uses it.
 type drfaust92Conversion[T any] struct {
 	// typeName is DrFaust92's type, such as bitbucket_deployment for our bitbucket_deployment_environment.
 	typeName string

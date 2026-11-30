@@ -87,8 +87,8 @@ func (id importID) of(values ...string) string {
 	return strings.Join(values, "/")
 }
 
-// alreadyThere is the error of a create that finds its object, which what names, already in
-// Bitbucket: it gives the object's import id from values and both ways to import it.
+// alreadyThere is the error of a create that finds what, such as "object deploy", already in
+// Bitbucket: it gives the object's import id, made of values, and both ways to import it.
 func (id importID) alreadyThere(what string, values ...string) diag.Diagnostic {
 	address := fmt.Sprintf("%s.<name>", id.resourceType)
 	objectID := id.of(values...)
@@ -96,31 +96,18 @@ func (id importID) alreadyThere(what string, values ...string) diag.Diagnostic {
 	return diag.NewErrorDiagnostic(
 		fmt.Sprintf("Bitbucket already has the %s", what),
 		fmt.Sprintf(
-			"Import it instead of creating it, by its import id %s:\n\n"+
-				"  terraform import '%s' '%s'\n\n"+
+			"Import it instead of creating it, by its import id %[1]s:\n\n"+
+				"  terraform import '%[2]s' '%[1]s'\n\n"+
 				"or with an import block in the configuration:\n\n"+
-				"  import {\n    to = %s\n    id = %q\n  }",
+				"  import {\n    to = %[2]s\n    id = %[1]q\n  }",
 			objectID,
 			address,
-			objectID,
-			address,
-			objectID,
 		),
 	)
 }
 
 // importState sets a resource's attributes from its import id; the read that follows fills in the rest.
-//
-//	func variableImportID() importID {
-//		return importID{
-//			resourceType: "bitbucket_repository_variable",
-//			parts:        []importPart{{attribute: "workspace"}, {attribute: "repository"}, {attribute: "uuid", uuid: true}},
-//		}
-//	}
-//
-//	func (r *variableResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-//		variableImportID().importState(ctx, req, resp)
-//	}
+// The test resource's ImportState, in importid_test.go, shows how a resource calls it.
 func (id importID) importState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	values, err := id.parse(req.ID)
 	if err != nil {

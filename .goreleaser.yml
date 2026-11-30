@@ -1,5 +1,6 @@
-# GoReleaser builds the binaries the Terraform Registry publishes, and signs their checksums with the
-# release key, as the Registry requires: https://goreleaser.com
+# GoReleaser (https://goreleaser.com) builds the binaries the Terraform Registry publishes, and signs
+# their checksums with the release key, as the Registry requires:
+# https://developer.hashicorp.com/terraform/registry/providers/publishing
 version: 2
 builds:
   - env:
@@ -31,6 +32,8 @@ archives:
       - zip
     name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
 checksum:
+  # The manifest tells the Registry the provider speaks plugin protocol 6.0, not the 5.0 it assumes
+  # without one; the Registry wants it in the release and in the checksums.
   extra_files:
     - glob: terraform-registry-manifest.json
       name_template: "{{ .ProjectName }}_{{ .Version }}_manifest.json"

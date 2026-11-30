@@ -19,17 +19,7 @@ import (
 // at the provider's verify settings overridden by the resource's, and warns when the reads end first.
 // It returns the last object a read answered, and whether one did. read must call the client with the
 // ctx it is given, which sends each read once: the client's own retries would multiply the reads.
-//
-//	project, answered, diags := verifyWrite(ctx, r.data.verify, plan.Verify, "project ABC",
-//		func(ctx context.Context) (*models.Project, error) {
-//			return r.client.Projects.Get(ctx, "acme", "ABC")
-//		},
-//		func(project *models.Project) checks {
-//			var c checks
-//			c.addString("name", plan.Name, project.Name)
-//			return c
-//		},
-//	)
+// The test resource's write, in helpers_test.go, shows how a resource calls it.
 func verifyWrite[T any](
 	ctx context.Context,
 	providerVerify verifySettings,
@@ -86,7 +76,7 @@ type readBack struct {
 	differing checks
 	// lastErr is the last read's own error, nil when it answered.
 	lastErr error
-	// notFound says whether a read was answered that the object does not exist.
+	// notFound says whether Bitbucket answered a read that the object does not exist.
 	notFound bool
 }
 

@@ -368,7 +368,7 @@ func configure(ctx context.Context, t *testing.T, arguments map[string]tftypes.V
 	return resp
 }
 
-// nullsBut returns an object of objectType whose attributes are null, but those values sets.
+// nullsBut returns an object of objectType with every attribute null except those in values.
 func nullsBut(objectType tftypes.Object, values map[string]tftypes.Value) tftypes.Value {
 	attributes := map[string]tftypes.Value{}
 	for name, attributeType := range objectType.AttributeTypes {

@@ -219,7 +219,8 @@ func (a argument) source() string {
 	return a.env
 }
 
-// needs adds the error of a credential that has a but not other, saying where a comes from.
+// needs adds the error of a credential that has the argument a but not the argument other, and says
+// where a comes from.
 func (a argument) needs(other argument, diags *diag.Diagnostics) {
 	diags.AddAttributeError(
 		path.Root(other.name),
@@ -242,8 +243,7 @@ func refuseUnknown(diags *diag.Diagnostics, arguments ...argument) bool {
 			path.Root(a.name),
 			fmt.Sprintf("Unknown %s", a.name),
 			fmt.Sprintf(
-				"%s depends on something Terraform has not created yet; set a value it knows, or leave %s out of the provider block and set %s.",
-				a.name,
+				"%[1]s depends on something Terraform has not created yet; set a value it knows, or leave %[1]s out of the provider block and set %[2]s.",
 				a.name,
 				a.env,
 			),

@@ -12,7 +12,7 @@ provider "bitbucket" {
   email     = "someone@example.com"
   api_token = var.bitbucket_api_token
 
-  # Optional; the defaults are shown.
+  # Optional: how the provider reads an object back after a write.
   verify = {
     interval     = "3s"
     max_attempts = 20

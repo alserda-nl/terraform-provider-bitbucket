@@ -17,9 +17,9 @@ const defaultTimeout = 5 * time.Minute
 // plan.Timeouts.Create: the configured duration, or the default it is handed.
 type timeoutOf func(context.Context, time.Duration) (time.Duration, diag.Diagnostics)
 
-// withTimeout bounds ctx by the timeout timeouts sets for one operation, named by setting, or by
-// defaultTimeout. A request still running when it ends fails, and reads still running end as reads
-// that ran out, which say which setting ran out:
+// withTimeout bounds ctx by the resource's timeout for one operation, such as plan.Timeouts.Create for
+// the setting "create", or by defaultTimeout when none is set. A request still running when it ends
+// fails, and reads still running end as reads that ran out, which name the setting:
 //
 //	ctx, cancel, diags := withTimeout(ctx, "create", plan.Timeouts.Create)
 func withTimeout(ctx context.Context, setting string, timeout timeoutOf) (context.Context, context.CancelFunc, diag.Diagnostics) {

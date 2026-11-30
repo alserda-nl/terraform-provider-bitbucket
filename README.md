@@ -27,7 +27,7 @@ The [provider's documentation](docs/index.md) explains how it logs in and how it
 
 ## Testing
 
-`make test` runs the unit tests, and Terraform against the fake Bitbucket that go-bitbucket-cloud ships: no credential and no network, and each test has a fake of its own, so the tests run in parallel. With `BITBUCKET_TEST_WORKSPACE` and a credential in the environment, the same tests run against that workspace instead, and those only the fake can run skip:
+`make test` runs the unit tests, and Terraform against the fake Bitbucket that go-bitbucket-cloud ships: no credential and no network, and each test has a fake of its own, so the tests run in parallel. `testacc/` holds each resource's and data source's Terraform tests; `internal/provider`'s own tests drive the code every resource shares through `bitbucket_test_object`, a resource only they have. With `BITBUCKET_TEST_WORKSPACE` and a credential in the environment, the tests in `testacc/` run against that workspace instead, and those only the fake can run skip:
 
 ```sh
 export BITBUCKET_EMAIL=someone@example.com
@@ -35,7 +35,7 @@ export BITBUCKET_API_TOKEN=...
 BITBUCKET_TEST_WORKSPACE=my-test-workspace make test
 ```
 
-The credential needs the scopes the tests read with: `read:workspace:bitbucket`, and `read:project:bitbucket` for the check that the workspace is empty. Use a workspace kept for these tests: they refuse to start unless it is empty, and fail when it is not empty again after them.
+The credential needs the scopes that each tested resource's and data source's page under `docs/` names, and `read:project:bitbucket` for the check that the workspace holds no project. Use a workspace kept for these tests: they refuse to start while it holds a project, and so any repository, and fail when it holds one again after them.
 
 ## Development
 
