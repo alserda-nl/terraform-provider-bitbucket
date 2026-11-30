@@ -13,7 +13,7 @@ import (
 
 var _ datasource.DataSourceWithConfigure = (*workspaceDataSource)(nil)
 
-// workspaceReader is the one client call bitbucket_workspace makes, so a test can stand in for Bitbucket.
+// workspaceReader holds the client calls bitbucket_workspace makes.
 type workspaceReader interface {
 	Get(ctx context.Context, workspace string) (*models.Workspace, error)
 }
