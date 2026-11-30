@@ -149,6 +149,18 @@ func TestSettingsOnly_AnUpdateOfTheSettingsAloneSendsNothing(t *testing.T) {
 				),
 			},
 			{
+				Config: testProviderBlock() + testObject(timeouts, "verify = { max_attempts = 2 }"),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("bitbucket_test_object.test", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeAggregateTestCheckFunc(
+					writesAre(store, 1),
+					resource.TestCheckResourceAttr("bitbucket_test_object.test", "verify.max_attempts", "2"),
+				),
+			},
+			{
 				Config: testProviderBlock() + `
 resource "bitbucket_test_object" "test" {
   workspace = "acme"

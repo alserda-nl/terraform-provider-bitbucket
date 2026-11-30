@@ -23,21 +23,25 @@ func TestVerifySettings_OverriddenBy(t *testing.T) {
 
 	cases := []struct {
 		name     string
+		base     verifySettings
 		setting  types.Object
 		expected verifySettings
 	}{
 		{
 			name:     "no setting",
+			base:     defaultVerify(),
 			setting:  types.ObjectNull(attributeTypes),
 			expected: defaultVerify(),
 		},
 		{
 			name:     "a setting Terraform does not know yet",
+			base:     defaultVerify(),
 			setting:  types.ObjectUnknown(attributeTypes),
 			expected: defaultVerify(),
 		},
 		{
 			name: "only an interval",
+			base: defaultVerify(),
 			setting: setting(verifyModel{
 				Interval:    types.StringValue("500ms"),
 				MaxAttempts: types.Int64Null(),
@@ -46,6 +50,7 @@ func TestVerifySettings_OverriddenBy(t *testing.T) {
 		},
 		{
 			name: "only the attempts",
+			base: defaultVerify(),
 			setting: setting(verifyModel{
 				Interval:    types.StringNull(),
 				MaxAttempts: types.Int64Value(1),
@@ -53,7 +58,17 @@ func TestVerifySettings_OverriddenBy(t *testing.T) {
 			expected: verifySettings{interval: 3 * time.Second, maxAttempts: 1},
 		},
 		{
+			name: "only the attempts, over settings other than the defaults",
+			base: fastVerify(),
+			setting: setting(verifyModel{
+				Interval:    types.StringNull(),
+				MaxAttempts: types.Int64Value(2),
+			}),
+			expected: verifySettings{interval: time.Millisecond, maxAttempts: 2},
+		},
+		{
 			name: "both",
+			base: defaultVerify(),
 			setting: setting(verifyModel{
 				Interval:    types.StringValue("0s"),
 				MaxAttempts: types.Int64Value(5),
@@ -62,6 +77,7 @@ func TestVerifySettings_OverriddenBy(t *testing.T) {
 		},
 		{
 			name: "values Terraform does not know yet",
+			base: defaultVerify(),
 			setting: setting(verifyModel{
 				Interval:    types.StringUnknown(),
 				MaxAttempts: types.Int64Unknown(),
@@ -72,7 +88,7 @@ func TestVerifySettings_OverriddenBy(t *testing.T) {
 
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
-			actual, diags := defaultVerify().overriddenBy(t.Context(), testCase.setting)
+			actual, diags := testCase.base.overriddenBy(t.Context(), testCase.setting)
 
 			require.Empty(t, diags)
 			assert.Equal(t, testCase.expected, actual)

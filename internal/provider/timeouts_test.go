@@ -92,6 +92,12 @@ func TestTimeoutsAttribute_RefusesATimeoutOfZeroOrLessBeforeTheApply(t *testing.
 	}
 }
 
+func TestPositiveTimeout_DescribesWhatItAccepts(t *testing.T) {
+	actual := positiveTimeout{}.MarkdownDescription(t.Context())
+
+	assert.Equal(t, "a duration of more than 0, such as 10m", actual)
+}
+
 func TestWithTimeout_NamesTheSettingThatRanOut(t *testing.T) {
 	ctx, cancel, diags := withTimeout(t.Context(), "delete", fixedTimeout(time.Millisecond))
 	defer cancel()

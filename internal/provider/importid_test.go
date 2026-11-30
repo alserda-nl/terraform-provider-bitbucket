@@ -91,6 +91,11 @@ func TestImportID_Parse(t *testing.T) {
 			value:         "acme/0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f",
 			expectedError: `"acme/0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f" does not have the form workspace/{uuid}: its uuid, 0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f, is not a UUID in braces`,
 		},
+		{
+			name:          "a UUID with more after its braces",
+			value:         "acme/{0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}x",
+			expectedError: `"acme/{0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}x" does not have the form workspace/{uuid}: its uuid, {0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}x, is not a UUID in braces`,
+		},
 	}
 
 	for _, testCase := range cases {

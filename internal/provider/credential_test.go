@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -128,6 +129,7 @@ func TestProviderModel_CredentialRefusesTwoOrHalfOfOne(t *testing.T) {
 		environment       map[string]string
 		expectedSummaries []string
 		expectedDetail    string
+		expectedPath      path.Path
 	}{
 		{
 			name: "both kinds in the provider block",
@@ -139,6 +141,7 @@ func TestProviderModel_CredentialRefusesTwoOrHalfOfOne(t *testing.T) {
 			expectedSummaries: []string{"Two credentials"},
 			expectedDetail: "The provider block sets arguments of both kinds of credential, an API token (email, api_token) and an " +
 				"OAuth consumer (oauth_client_id, oauth_client_secret); keep one kind.",
+			expectedPath: path.Empty(),
 		},
 		{
 			name: "both kinds in the environment, with an empty provider block",
@@ -152,12 +155,14 @@ func TestProviderModel_CredentialRefusesTwoOrHalfOfOne(t *testing.T) {
 			expectedDetail: "The environment sets variables of both kinds of credential, an API token (BITBUCKET_EMAIL, BITBUCKET_API_TOKEN) " +
 				"and an OAuth consumer (BITBUCKET_OAUTH_CLIENT_ID, BITBUCKET_OAUTH_CLIENT_SECRET); unset the kind not to use, " +
 				"or set the one to use in the provider block.",
+			expectedPath: path.Empty(),
 		},
 		{
 			name:              "the block's email alone",
 			config:            providerModel{Email: types.StringValue("someone@example.com")},
 			expectedSummaries: []string{"Missing api_token"},
 			expectedDetail:    "email comes from the provider block, but api_token is empty or left out: set it in the provider block or as BITBUCKET_API_TOKEN.",
+			expectedPath:      path.Root("api_token"),
 		},
 		{
 			name: "the block's email, with an api_token that is empty, as an empty variable gives",
@@ -167,17 +172,36 @@ func TestProviderModel_CredentialRefusesTwoOrHalfOfOne(t *testing.T) {
 			},
 			expectedSummaries: []string{"Missing api_token"},
 			expectedDetail:    "email comes from the provider block, but api_token is empty or left out: set it in the provider block or as BITBUCKET_API_TOKEN.",
+			expectedPath:      path.Root("api_token"),
 		},
 		{
 			name:              "the environment's token alone",
 			environment:       map[string]string{"BITBUCKET_API_TOKEN": "token"},
 			expectedSummaries: []string{"Missing email"},
 			expectedDetail:    "api_token comes from BITBUCKET_API_TOKEN, but email is empty or left out: set it in the provider block or as BITBUCKET_EMAIL.",
+			expectedPath:      path.Root("email"),
+		},
+		{
+			name:              "the block's api_token alone, with an OAuth consumer in the environment",
+			config:            providerModel{APIToken: types.StringValue("token")},
+			environment:       oauthConsumer,
+			expectedSummaries: []string{"Missing email"},
+			expectedDetail:    "api_token comes from the provider block, but email is empty or left out: set it in the provider block or as BITBUCKET_EMAIL.",
+			expectedPath:      path.Root("email"),
 		},
 		{
 			name:              "the block's OAuth key alone",
 			config:            providerModel{OAuthClientID: types.StringValue("key")},
 			expectedSummaries: []string{"Missing oauth_client_secret"},
+			expectedPath:      path.Root("oauth_client_secret"),
+		},
+		{
+			name:              "the block's OAuth secret alone",
+			config:            providerModel{OAuthClientSecret: types.StringValue("secret")},
+			expectedSummaries: []string{"Missing oauth_client_id"},
+			expectedDetail: "oauth_client_secret comes from the provider block, but oauth_client_id is empty or left out: " +
+				"set it in the provider block or as BITBUCKET_OAUTH_CLIENT_ID.",
+			expectedPath: path.Root("oauth_client_id"),
 		},
 		{
 			name: "a token Terraform does not know yet",
@@ -188,18 +212,31 @@ func TestProviderModel_CredentialRefusesTwoOrHalfOfOne(t *testing.T) {
 			expectedSummaries: []string{"Unknown api_token"},
 			expectedDetail: "api_token depends on something Terraform has not created yet; set a value it knows, " +
 				"or leave api_token out of the provider block and set BITBUCKET_API_TOKEN.",
+			expectedPath: path.Root("api_token"),
+		},
+		{
+			name: "an email Terraform does not know yet, with BITBUCKET_EMAIL set",
+			config: providerModel{
+				Email:    types.StringUnknown(),
+				APIToken: types.StringValue("token"),
+			},
+			environment:       map[string]string{"BITBUCKET_EMAIL": "other@example.com"},
+			expectedSummaries: []string{"Unknown email"},
+			expectedPath:      path.Root("email"),
 		},
 		{
 			name:              "an OAuth key Terraform does not know yet, with a consumer in the environment",
 			config:            providerModel{OAuthClientID: types.StringUnknown()},
 			environment:       oauthConsumer,
 			expectedSummaries: []string{"Unknown oauth_client_id"},
+			expectedPath:      path.Root("oauth_client_id"),
 		},
 		{
 			name:              "an OAuth secret Terraform does not know yet, with a consumer in the environment",
 			config:            providerModel{OAuthClientSecret: types.StringUnknown()},
 			environment:       oauthConsumer,
 			expectedSummaries: []string{"Unknown oauth_client_secret"},
+			expectedPath:      path.Root("oauth_client_secret"),
 		},
 	}
 
@@ -222,6 +259,7 @@ func TestProviderModel_CredentialRefusesTwoOrHalfOfOne(t *testing.T) {
 			}
 
 			require.Equal(t, testCase.expectedSummaries, actualSummaries)
+			assert.Equal(t, testCase.expectedPath, pathOf(diags[0]))
 			if testCase.expectedDetail != "" {
 				assert.Equal(t, testCase.expectedDetail, diags[0].Detail())
 			}

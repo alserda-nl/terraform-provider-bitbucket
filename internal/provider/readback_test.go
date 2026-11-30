@@ -18,6 +18,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/alserda-nl/go-bitbucket-cloud/client"
+	"github.com/alserda-nl/go-bitbucket-cloud/fakebitbucket"
+	"github.com/alserda-nl/go-bitbucket-cloud/models"
 )
 
 // fastVerify reads every millisecond, so a test that runs the reads out does not wait.
@@ -190,8 +192,10 @@ func TestVerifyWrite_WarnsWithTheValuesThatDiffer(t *testing.T) {
 			var c checks
 			c.addString("name", types.StringValue("new"), answered)
 			c.addSensitiveString("value", types.StringValue("s3cret"), answered)
-			c.addBool("secured", types.BoolValue(true), true)
-			c.addInt64("size", types.Int64Value(5), 5)
+			c.addBool("secured", types.BoolValue(true), false)
+			c.addInt64("size", types.Int64Value(5), 4)
+			// enabled matches, so the warning leaves it out.
+			c.addBool("enabled", types.BoolValue(true), true)
 			return c
 		},
 	)
@@ -207,6 +211,8 @@ func TestVerifyWrite_WarnsWithTheValuesThatDiffer(t *testing.T) {
 		"It was written, but the last answer to a read after the write showed:\n"+
 			"name: configured \"new\", Bitbucket answered \"old\"\n"+
 			"value: differs from the configured value (sensitive)\n"+
+			"secured: configured true, Bitbucket answered false\n"+
+			"size: configured 5, Bitbucket answered 4\n"+
 			"The reads ended: bitbucket: the object did not read back as expected (reads: 3).\n"+
 			"The state keeps the configured values, and the next plan shows the difference if it stays.",
 		diags[0].Detail(),
@@ -245,6 +251,72 @@ func TestVerifyWrite_WarnsWithTheLastAnswerWhenLaterReadsFail(t *testing.T) {
 			"The state keeps the configured values, and the next plan shows the difference if it stays.",
 		diags[0].Detail(),
 	)
+}
+
+func TestVerifyWrite_WarnsWithTheLastAnswerWhenAnEarlierReadFoundNothing(t *testing.T) {
+	notFound := &client.APIError{
+		Method:     http.MethodGet,
+		Path:       "/2.0/x",
+		StatusCode: http.StatusNotFound,
+		Message:    "not found",
+	}
+	reads := 0
+
+	actual, answered, diags := verifyWrite(
+		t.Context(),
+		fastVerify(),
+		noSettings(t.Context()).Verify,
+		"object",
+		func(context.Context) (string, error) {
+			reads++
+			if reads == 1 {
+				return "", notFound
+			}
+
+			return "old", nil
+		},
+		compareName,
+	)
+
+	assert.True(t, answered)
+	assert.Equal(t, "old", actual)
+
+	require.Len(t, diags, 1)
+	assert.Equal(t, "Bitbucket answers the object with other values", diags[0].Summary())
+	assert.Equal(
+		t,
+		"It was written, but the last answer to a read after the write showed:\n"+
+			"name: configured \"new\", Bitbucket answered \"old\"\n"+
+			"The reads ended: bitbucket: the object did not read back as expected (reads: 3).\n"+
+			"The state keeps the configured values, and the next plan shows the difference if it stays.",
+		diags[0].Detail(),
+	)
+}
+
+func TestVerifyWrite_SendsEachReadOnce(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	fake.SeedWorkspace(fakebitbucket.NewWorkspace(fakebitbucket.Workspace.WithSlug("acme")))
+	fake.FailNext(http.StatusServiceUnavailable, 3)
+	apiClient := fakeClient(t, fake)
+
+	_, answered, diags := verifyWrite(
+		t.Context(),
+		fastVerify(),
+		noSettings(t.Context()).Verify,
+		"workspace acme",
+		func(ctx context.Context) (*models.Workspace, error) {
+			return apiClient.Workspaces.Get(ctx, "acme")
+		},
+		func(*models.Workspace) checks {
+			return nil
+		},
+	)
+
+	assert.False(t, answered)
+	assert.Len(t, fake.Requests(), 3, "one request a read: the client's retries would send each 503 again")
+
+	require.Len(t, diags, 1)
+	assert.Equal(t, "Cannot read the workspace acme back after the write", diags[0].Summary())
 }
 
 func TestVerifyWrite_WarnsThatTheObjectDoesNotShowWhenALaterReadFails(t *testing.T) {

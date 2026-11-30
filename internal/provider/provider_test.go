@@ -388,6 +388,19 @@ func pathOf(d diag.Diagnostic) path.Path {
 	return path.Empty()
 }
 
+// fakeClient returns a client with the provider's options that calls fake with fake's API token.
+func fakeClient(t *testing.T, fake *fakebitbucket.Server) *client.Client {
+	t.Helper()
+
+	apiClient, err := client.New(
+		client.APIToken{Email: fakebitbucket.Email, Token: fakebitbucket.APIToken},
+		clientOptions(addresses(fake.URL))...,
+	)
+	require.NoError(t, err)
+
+	return apiClient
+}
+
 // clearEnvironment empties the provider's environment variables for the test, so a credential in
 // the shell running it cannot change what it sees.
 func clearEnvironment(t *testing.T) {

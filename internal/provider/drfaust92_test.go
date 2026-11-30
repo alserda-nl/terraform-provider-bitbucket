@@ -7,6 +7,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
@@ -312,6 +313,12 @@ func TestDrFaust92Conversion_StopsAtAnEntryItCannotConvert(t *testing.T) {
 			expectedDetail: "DrFaust92's entry acme/deploy has no workspace, which identifies the object; " +
 				"the state stays as it was, and nothing was created.",
 		},
+		{
+			name:  "an entry without the id that names it",
+			entry: `{"owner": "acme", "name": "deploy"}`,
+			expectedDetail: "DrFaust92's entry has no uuid, which identifies the object; " +
+				"the state stays as it was, and nothing was created.",
+		},
 	}
 
 	for _, testCase := range cases {
@@ -343,6 +350,29 @@ func TestDrFaust92Conversion_StopsAtAnEntryItCannotConvert(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestDrFaust92Conversion_ReturnsOnlyTheErrorOfAConvertThatFails(t *testing.T) {
+	schemaResp := &resource.SchemaResponse{}
+	(&objectResource{}).Schema(t.Context(), resource.SchemaRequest{}, schemaResp)
+	state := tfsdk.State{
+		Schema: schemaResp.Schema,
+		Raw:    tftypes.NewValue(schemaResp.Schema.Type().TerraformType(t.Context()), nil),
+	}
+
+	failed := diag.Diagnostics{diag.NewErrorDiagnostic("Cannot read fork_policy", `fork_policy is "maybe"`)}
+	conversion := drfaust92Conversion[objectModel]{
+		typeName:     "bitbucket_test_object",
+		identifiedBy: []string{"workspace", "uuid"},
+		convert: func(context.Context, drfaust92State) (objectModel, diag.Diagnostics) {
+			return objectModel{}, failed
+		},
+	}
+
+	actual := conversion.convertTo(t.Context(), &tfprotov6.RawState{JSON: []byte(drfaust92Entry)}, &state)
+
+	assert.Equal(t, failed, actual)
+	assert.True(t, state.Raw.IsNull(), "nothing converted")
 }
 
 // testServer is the provider with the test resource, as Terraform talks to it.
