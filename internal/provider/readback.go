@@ -10,6 +10,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-log/tflog"
 
 	"github.com/alserda-nl/go-bitbucket-cloud/client"
 )
@@ -47,6 +48,7 @@ func verifyWrite[T any](
 	err := client.Verify(
 		ctx,
 		func(ctx context.Context) (bool, error) {
+			reads.count++
 			object, err := read(ctx)
 			reads.lastErr = err
 			if err != nil {
@@ -61,8 +63,14 @@ func verifyWrite[T any](
 		client.WithInterval(settings.interval),
 		client.WithMaxAttempts(settings.maxAttempts),
 	)
+
+	tflog.Debug(ctx, "bitbucket reads after a write", map[string]any{
+		"object":  what,
+		"reads":   reads.count,
+		"matched": err == nil,
+	})
 	if err != nil {
-		diags.Append(reads.warning(what, err))
+		diags.Append(reads.warning(what, err, settings))
 	}
 
 	return last, reads.answered, diags
@@ -70,6 +78,8 @@ func verifyWrite[T any](
 
 // readBack is what the reads after a write found, for the warning when they end without a match.
 type readBack struct {
+	// count is how many reads there were.
+	count int
 	// answered says whether a read answered.
 	answered bool
 	// differing are the checks that differ in the last answer.
@@ -80,10 +90,12 @@ type readBack struct {
 	notFound bool
 }
 
-// warning describes reads that ended before a match, with verifyErr from client.Verify: by the last
-// answer's differences when a read answered, as an object not shown yet when a read found none, and
-// otherwise by the last read's own error.
-func (r readBack) warning(what string, verifyErr error) diag.Diagnostic {
+// warning describes reads that ended before a match, as ended words their end: by the last answer's
+// differences when a read answered, as an object not shown yet when a read found none, and otherwise
+// by the last read's own error.
+func (r readBack) warning(what string, verifyErr error, settings verifySettings) diag.Diagnostic {
+	ended := r.ended(verifyErr, settings)
+
 	switch {
 	case r.answered:
 		reads := "The reads ended"
@@ -94,33 +106,48 @@ func (r readBack) warning(what string, verifyErr error) diag.Diagnostic {
 		return diag.NewWarningDiagnostic(
 			fmt.Sprintf("Bitbucket answers the %s with other values", what),
 			fmt.Sprintf(
-				"It was written, but the last answer to a read after the write showed:\n%s\n%s: %v.\n"+
+				"It was written, but the last answer to a read after the write showed:\n%s\n%s: %s.\n"+
 					"The state keeps the configured values, and the next plan shows the difference if it stays.",
 				r.differing,
 				reads,
-				verifyErr,
+				ended,
 			),
 		)
 	case r.notFound:
 		return diag.NewWarningDiagnostic(
 			fmt.Sprintf("Bitbucket does not show the %s yet", what),
 			fmt.Sprintf(
-				"It was written, but no read after the write found it: %v.\n"+
+				"It was written, but no read after the write found it: %s.\n"+
 					"The state keeps the configured values, and the next plan reads it again. If Bitbucket still does not "+
 					"show it then, that plan proposes creating it again: wait and plan again rather than apply it.",
-				verifyErr,
+				ended,
 			),
 		)
 	default:
 		return diag.NewWarningDiagnostic(
 			fmt.Sprintf("Cannot read the %s back after the write", what),
 			fmt.Sprintf(
-				"It was written, but reading it back failed: %v.\n"+
+				"It was written, but reading it back failed: %s.\n"+
 					"The state keeps the configured values, and the next plan reads it again.",
-				verifyErr,
+				ended,
 			),
 		)
 	}
+}
+
+// ended says how the reads ended: verifyErr from client.Verify, and the verify settings that allowed
+// them when their count ran out.
+func (r readBack) ended(verifyErr error, settings verifySettings) string {
+	if r.count < settings.maxAttempts {
+		return verifyErr.Error()
+	}
+
+	return fmt.Sprintf(
+		"%v; verify.max_attempts of %d ran out, at a verify.interval of %s",
+		verifyErr,
+		settings.maxAttempts,
+		settings.interval,
+	)
 }
 
 // check is one configured attribute against Bitbucket's answer.

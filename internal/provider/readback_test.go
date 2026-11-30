@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -11,6 +12,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-log/tflogtest"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
@@ -136,7 +138,7 @@ func TestVerifyWrite_WarnsWhenTheObjectNeverShows(t *testing.T) {
 	assert.Equal(
 		t,
 		"It was written, but no read after the write found it: bitbucket: the object did not read back as expected "+
-			"(reads: 3): bitbucket: GET /2.0/x: 404 Not Found.\n"+
+			"(reads: 3): bitbucket: GET /2.0/x: 404 Not Found; verify.max_attempts of 3 ran out, at a verify.interval of 1ms.\n"+
 			"The state keeps the configured values, and the next plan reads it again. If Bitbucket still does not show it "+
 			"then, that plan proposes creating it again: wait and plan again rather than apply it.",
 		diags[0].Detail(),
@@ -213,7 +215,8 @@ func TestVerifyWrite_WarnsWithTheValuesThatDiffer(t *testing.T) {
 			"value: differs from the configured value (sensitive)\n"+
 			"secured: configured true, Bitbucket answered false\n"+
 			"size: configured 5, Bitbucket answered 4\n"+
-			"The reads ended: bitbucket: the object did not read back as expected (reads: 3).\n"+
+			"The reads ended: bitbucket: the object did not read back as expected (reads: 3); "+
+			"verify.max_attempts of 3 ran out, at a verify.interval of 1ms.\n"+
 			"The state keeps the configured values, and the next plan shows the difference if it stays.",
 		diags[0].Detail(),
 	)
@@ -247,7 +250,8 @@ func TestVerifyWrite_WarnsWithTheLastAnswerWhenLaterReadsFail(t *testing.T) {
 		t,
 		"It was written, but the last answer to a read after the write showed:\n"+
 			"name: configured \"new\", Bitbucket answered \"old\"\n"+
-			"The reads after it failed: bitbucket: the object did not read back as expected (reads: 3): connection refused.\n"+
+			"The reads after it failed: bitbucket: the object did not read back as expected (reads: 3): connection refused; "+
+			"verify.max_attempts of 3 ran out, at a verify.interval of 1ms.\n"+
 			"The state keeps the configured values, and the next plan shows the difference if it stays.",
 		diags[0].Detail(),
 	)
@@ -287,7 +291,8 @@ func TestVerifyWrite_WarnsWithTheLastAnswerWhenAnEarlierReadFoundNothing(t *test
 		t,
 		"It was written, but the last answer to a read after the write showed:\n"+
 			"name: configured \"new\", Bitbucket answered \"old\"\n"+
-			"The reads ended: bitbucket: the object did not read back as expected (reads: 3).\n"+
+			"The reads ended: bitbucket: the object did not read back as expected (reads: 3); "+
+			"verify.max_attempts of 3 ran out, at a verify.interval of 1ms.\n"+
 			"The state keeps the configured values, and the next plan shows the difference if it stays.",
 		diags[0].Detail(),
 	)
@@ -404,6 +409,57 @@ func TestVerifyWrite_EndsWithTheOperationsTimeout(t *testing.T) {
 	require.Len(t, diags, 1)
 	assert.Equal(t, diag.SeverityWarning, diags[0].Severity(), "a timeout during the reads is reads that ran out")
 	assert.Contains(t, diags[0].Detail(), "(reads: 1): timeouts.create of 20ms ran out; the last read: connection refused")
+}
+
+func TestVerifyWrite_LogsTheReadsAtDebug(t *testing.T) {
+	cases := []struct {
+		name            string
+		answers         []string
+		expectedReads   float64
+		expectedMatched bool
+	}{
+		{
+			name:            "the second read matches",
+			answers:         []string{"old", "new"},
+			expectedReads:   2,
+			expectedMatched: true,
+		},
+		{
+			name:            "the reads run out",
+			answers:         []string{"old", "old", "old"},
+			expectedReads:   3,
+			expectedMatched: false,
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			var output bytes.Buffer
+			reads := 0
+
+			verifyWrite(
+				tflogtest.RootLogger(t.Context(), &output),
+				fastVerify(),
+				noSettings(t.Context()).Verify,
+				"object {00000000-0000-4000-8000-000000000001}",
+				func(context.Context) (string, error) {
+					reads++
+					return testCase.answers[reads-1], nil
+				},
+				compareName,
+			)
+
+			lines, err := tflogtest.MultilineJSONDecode(&output)
+			require.NoError(t, err)
+			require.Len(t, lines, 1)
+
+			assert.Equal(t, "debug", lines[0]["@level"])
+			assert.Equal(t, "bitbucket reads after a write", lines[0]["@message"])
+			assert.Equal(t, "object {00000000-0000-4000-8000-000000000001}", lines[0]["object"])
+			assert.InDelta(t, testCase.expectedReads, lines[0]["reads"], 0)
+			assert.Equal(t, testCase.expectedMatched, lines[0]["matched"])
+		})
+	}
 }
 
 func TestChecks_SkipWhatTheConfigurationLeavesOut(t *testing.T) {
