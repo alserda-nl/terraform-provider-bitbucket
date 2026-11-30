@@ -27,6 +27,8 @@ jobs:
         with:
           # Must match GOLANGCI_VERSION in the Makefile, the version make install-golangci installs.
           version: v2.12.2
+          # Built with go install, which Go's checksum database checks, as make install-golangci does.
+          install-mode: goinstall
 
   test:
     runs-on: ubuntu-latest
