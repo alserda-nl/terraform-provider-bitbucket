@@ -19,14 +19,32 @@ type timeoutOf func(context.Context, time.Duration) (time.Duration, diag.Diagnos
 
 // withTimeout bounds ctx by the timeout timeouts sets for one operation, named by setting, or by
 // defaultTimeout. A request still running when it ends fails, and reads still running end as reads
-// that ran out; both say which setting ran out:
+// that ran out, which say which setting ran out:
 //
 //	ctx, cancel, diags := withTimeout(ctx, "create", plan.Timeouts.Create)
 func withTimeout(ctx context.Context, setting string, timeout timeoutOf) (context.Context, context.CancelFunc, diag.Diagnostics) {
 	limit, diags := timeout(ctx, defaultTimeout)
-	ctx, cancel := context.WithTimeoutCause(ctx, limit, fmt.Errorf("timeouts.%s of %s ran out", setting, limit))
+	ctx, cancel := context.WithTimeoutCause(ctx, limit, timeoutRanOut{setting: setting, limit: limit})
 
 	return ctx, cancel, diags
+}
+
+// timeoutRanOut is the cause withTimeout gives its context: it names the setting that ran out, and
+// matches context.DeadlineExceeded, as the error of a context without a cause does.
+type timeoutRanOut struct {
+	// setting is the operation's timeout setting, such as "create".
+	setting string
+	// limit is how long the setting allowed.
+	limit time.Duration
+}
+
+func (e timeoutRanOut) Error() string {
+	return fmt.Sprintf("timeouts.%s of %s ran out", e.setting, e.limit)
+}
+
+// Is makes errors.Is(err, context.DeadlineExceeded) true.
+func (timeoutRanOut) Is(target error) bool {
+	return target == context.DeadlineExceeded
 }
 
 // positiveTimeout refuses a timeout of 0 or less when Terraform validates the configuration, so it

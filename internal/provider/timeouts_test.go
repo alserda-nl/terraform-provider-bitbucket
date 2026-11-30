@@ -107,6 +107,7 @@ func TestWithTimeout_NamesTheSettingThatRanOut(t *testing.T) {
 
 	require.Error(t, context.Cause(ctx))
 	assert.Equal(t, "timeouts.delete of 1ms ran out", context.Cause(ctx).Error())
+	assert.ErrorIs(t, context.Cause(ctx), context.DeadlineExceeded, "it ran out as a bare deadline does")
 }
 
 func TestWithTimeout_FailsACreateThatTakesTooLong(t *testing.T) {
