@@ -5,12 +5,16 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -115,4 +119,56 @@ func timeoutsAttribute(ctx context.Context) schema.Attribute {
 	}
 
 	return attribute
+}
+
+// workspaceAttribute is the workspace a resource is in, which a change of replaces the object.
+func workspaceAttribute() schema.Attribute {
+	return schema.StringAttribute{
+		MarkdownDescription: "The workspace's slug, as in bitbucket.org/acme, or its UUID in braces. Changing it makes a new object.",
+		Required:            true,
+		Validators:          []validator.String{lowercaseSlug{}},
+		PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
+	}
+}
+
+// repositoryAttribute is the repository a resource is in, which a change of replaces the object.
+func repositoryAttribute() schema.Attribute {
+	return schema.StringAttribute{
+		MarkdownDescription: "The repository's slug, as in bitbucket.org/acme/website. Changing it makes a new object.",
+		Required:            true,
+		PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
+	}
+}
+
+// hasCapitals reports whether a workspace is written with capitals, which Bitbucket never writes in its
+// slug or its UUID.
+func hasCapitals(workspace string) bool {
+	return workspace != strings.ToLower(workspace)
+}
+
+// lowercaseSlug refuses a workspace written with capitals: Bitbucket's slugs are lowercase, its 1.0
+// API refuses capitals, and the state would keep a case the import id or the API may not have.
+type lowercaseSlug struct{}
+
+func (lowercaseSlug) Description(context.Context) string {
+	return "a slug, or a UUID in braces, in lowercase"
+}
+
+func (v lowercaseSlug) MarkdownDescription(ctx context.Context) string {
+	return v.Description(ctx)
+}
+
+func (lowercaseSlug) ValidateString(_ context.Context, req validator.StringRequest, resp *validator.StringResponse) {
+	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
+		return
+	}
+
+	value := req.ConfigValue.ValueString()
+	if hasCapitals(value) {
+		resp.Diagnostics.AddAttributeError(
+			req.Path,
+			"Invalid workspace",
+			fmt.Sprintf("%s is %q; a workspace's slug and UUID are lowercase, such as %q.", req.Path, value, strings.ToLower(value)),
+		)
+	}
 }

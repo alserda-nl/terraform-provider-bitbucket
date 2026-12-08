@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -14,6 +15,9 @@ import (
 
 // bracedUUID is a UUID in braces, as Bitbucket writes them: {0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}.
 var bracedUUID = regexp.MustCompile(`^\{[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\}$`)
+
+// lowercaseUUID is a UUID in braces as Bitbucket writes it, in lowercase.
+var lowercaseUUID = regexp.MustCompile(`^\{[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\}$`)
 
 // importID is the form of a resource's import id: the API's path parameters in the API's order,
 // joined by "/", each part setting the attribute of its name. A UUID keeps its braces, and a last
@@ -27,6 +31,8 @@ type importID struct {
 	resourceType string
 	// parts are the id's parts, in order.
 	parts []importPart
+	// drfaust92 is the form of DrFaust92's import id, which a refusal names when it is not this one.
+	drfaust92 string
 }
 
 // importPart is one part of an import id.
@@ -35,6 +41,14 @@ type importPart struct {
 	attribute string
 	// uuid says the part is a UUID in braces.
 	uuid bool
+	// otherwise is the attribute a uuid part sets instead when it holds no brace, as a variable's key does.
+	otherwise string
+	// otherwiseForm is the form a value for otherwise must have, such as a variable key's.
+	otherwiseForm *regexp.Regexp
+	// otherwiseRule says otherwiseForm in words, for the error that refuses a value.
+	otherwiseRule string
+	// slug says the part is a workspace's slug, lowercase, or else its UUID in braces.
+	slug bool
 	// rest says the part keeps the rest of the id, slashes included; only the last part's counts.
 	rest bool
 }
@@ -53,7 +67,56 @@ func (id importID) String() string {
 	return strings.Join(parts, "/")
 }
 
-// parse splits an import id into the values of its parts, or says where it leaves the form.
+// forms returns String, and the form with the attribute a uuid part sets otherwise when there is one:
+// "workspace/{uuid} or workspace/key".
+func (id importID) forms() string {
+	alternative := id
+	alternative.parts = slices.Clone(id.parts)
+	for i, part := range alternative.parts {
+		if part.otherwise != "" {
+			alternative.parts[i] = importPart{attribute: part.otherwise}
+		}
+	}
+
+	if alternative.String() == id.String() {
+		return id.String()
+	}
+
+	return fmt.Sprintf("%s or %s", id, alternative)
+}
+
+// isUUID reports whether value is the part's UUID. A part that takes a key as well holds a UUID only
+// in braces, as a key never starts with one.
+func (p importPart) isUUID(value string) bool {
+	return p.uuid && (p.otherwise == "" || strings.HasPrefix(value, "{"))
+}
+
+// attributes returns the attribute each of values sets, in the form's order: a uuid part's value
+// without a brace sets the part's otherwise.
+func (id importID) attributes(values []string) []string {
+	attributes := make([]string, len(id.parts))
+	for i, part := range id.parts {
+		attributes[i] = part.attribute
+		if part.otherwise != "" && !part.isUUID(values[i]) {
+			attributes[i] = part.otherwise
+		}
+	}
+
+	return attributes
+}
+
+// notDrFaust92s says that DrFaust92's form is not taken, for a refusal of an id with the wrong number
+// of parts, or nothing when DrFaust92's form is this one.
+func (id importID) notDrFaust92s() string {
+	if id.drfaust92 == "" {
+		return ""
+	}
+
+	return fmt.Sprintf("; DrFaust92's form, %s, is not taken", id.drfaust92)
+}
+
+// parse splits an import id into the values of its parts, its UUIDs in lowercase as Bitbucket writes
+// them, or says where it leaves the form.
 func (id importID) parse(value string) ([]string, error) {
 	limit := -1
 	if id.parts[len(id.parts)-1].rest {
@@ -63,17 +126,27 @@ func (id importID) parse(value string) ([]string, error) {
 	values := strings.SplitN(value, "/", limit)
 	switch {
 	case len(values) < len(id.parts):
-		return nil, fmt.Errorf("%q does not have the form %s: it has fewer parts", value, id)
+		return nil, fmt.Errorf("%q does not have the form %s: it has fewer parts%s", value, id.forms(), id.notDrFaust92s())
 	case len(values) > len(id.parts):
-		return nil, fmt.Errorf("%q does not have the form %s: it has more parts", value, id)
+		return nil, fmt.Errorf("%q does not have the form %s: it has more parts%s", value, id.forms(), id.notDrFaust92s())
 	}
 
 	for i, part := range id.parts {
+		mustBeUUID := part.isUUID(values[i])
+
 		switch {
 		case values[i] == "":
-			return nil, fmt.Errorf("%q does not have the form %s: its %s is empty", value, id, part.attribute)
-		case part.uuid && !bracedUUID.MatchString(values[i]):
-			return nil, fmt.Errorf("%q does not have the form %s: its %s, %s, is not a UUID in braces", value, id, part.attribute, values[i])
+			return nil, fmt.Errorf("%q does not have the form %s: its %s is empty", value, id.forms(), part.attribute)
+		case mustBeUUID && !bracedUUID.MatchString(values[i]):
+			return nil, fmt.Errorf("%q does not have the form %s: its %s, %s, is not a UUID in braces", value, id.forms(), part.attribute, values[i])
+		case !mustBeUUID && part.otherwiseForm != nil && !part.otherwiseForm.MatchString(values[i]):
+			return nil, fmt.Errorf("%q does not have the form %s: its %s, %s, %s", value, id.forms(), part.otherwise, values[i], part.otherwiseRule)
+		case part.slug && !bracedUUID.MatchString(values[i]) && hasCapitals(values[i]):
+			return nil, fmt.Errorf("%q does not have the form %s: its %s, %s, has capitals, which a workspace's slug never has", value, id.forms(), part.attribute, values[i])
+		}
+
+		if (mustBeUUID || part.slug) && bracedUUID.MatchString(values[i]) {
+			values[i] = strings.ToLower(values[i])
 		}
 	}
 
@@ -130,7 +203,7 @@ func (id importID) importState(ctx context.Context, req resource.ImportStateRequ
 		return
 	}
 
-	for i, part := range id.parts {
-		resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root(part.attribute), values[i])...)
+	for i, attribute := range id.attributes(values) {
+		resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root(attribute), values[i])...)
 	}
 }

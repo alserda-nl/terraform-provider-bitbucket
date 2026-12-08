@@ -1,10 +1,12 @@
 package testacc
 
 import (
+	"context"
 	"fmt"
 	"regexp"
 	"testing"
 
+	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -30,7 +32,7 @@ func TestProvider_LogsInWithAnOAuthConsumer(t *testing.T) {
 	})
 
 	resource.Test(t, resource.TestCase{
-		ProtoV6ProviderFactories: factories(),
+		ProtoV6ProviderFactories: factories(t),
 		Steps: []resource.TestStep{
 			{
 				Config: b.endpointBlock() + workspaceConfig,
@@ -57,7 +59,7 @@ func TestProvider_LogsInWithTheProviderBlocksArguments(t *testing.T) {
 	b := newFake(t)
 
 	resource.Test(t, resource.TestCase{
-		ProtoV6ProviderFactories: factories(),
+		ProtoV6ProviderFactories: factories(t),
 		Steps: []resource.TestStep{
 			{
 				Config: fmt.Sprintf(`
@@ -99,7 +101,7 @@ func TestProvider_TakesTheEndpointAndAnAPITokenFromTheEnvironment(t *testing.T) 
 	})
 
 	resource.Test(t, resource.TestCase{
-		ProtoV6ProviderFactories: factories(),
+		ProtoV6ProviderFactories: factories(t),
 		Steps: []resource.TestStep{
 			{
 				Config: "provider \"bitbucket\" {}\n" + workspaceConfig,
@@ -153,7 +155,7 @@ func TestProvider_RefusesNoCredentialTwoOrHalfOfOne(t *testing.T) {
 			setEnvironment(t, testCase.environment)
 
 			resource.Test(t, resource.TestCase{
-				ProtoV6ProviderFactories: factories(),
+				ProtoV6ProviderFactories: factories(t),
 				Steps: []resource.TestStep{
 					{
 						Config:      b.endpointBlock() + workspaceConfig,
@@ -169,7 +171,7 @@ func TestProvider_RefusesAnEndpointThatIsNotAnAddress(t *testing.T) {
 	t.Parallel()
 
 	resource.Test(t, resource.TestCase{
-		ProtoV6ProviderFactories: factories(),
+		ProtoV6ProviderFactories: factories(t),
 		Steps: []resource.TestStep{
 			{
 				Config: fmt.Sprintf(`
@@ -193,7 +195,7 @@ func TestProvider_RefusesAnEndpointTerraformDoesNotKnowYet(t *testing.T) {
 	b := newFake(t)
 
 	resource.Test(t, resource.TestCase{
-		ProtoV6ProviderFactories: factories(),
+		ProtoV6ProviderFactories: factories(t),
 		Steps: []resource.TestStep{
 			{
 				Config: fmt.Sprintf(`
@@ -222,7 +224,7 @@ func TestProvider_RefusesAVerifyTerraformDoesNotKnowYet(t *testing.T) {
 	b := newFake(t)
 
 	resource.Test(t, resource.TestCase{
-		ProtoV6ProviderFactories: factories(),
+		ProtoV6ProviderFactories: factories(t),
 		Steps: []resource.TestStep{
 			{
 				Config: `
@@ -241,7 +243,7 @@ func TestProvider_ShowsBitbucketsRefusal(t *testing.T) {
 	b := newFake(t)
 
 	resource.Test(t, resource.TestCase{
-		ProtoV6ProviderFactories: factories(),
+		ProtoV6ProviderFactories: factories(t),
 		Steps: []resource.TestStep{
 			{
 				Config: fmt.Sprintf(`
@@ -254,7 +256,7 @@ provider "bitbucket" {
 					b.fake.URL,
 					fakebitbucket.Email,
 				) + workspaceConfig,
-				ExpectError: regexp.MustCompile(`Error: Cannot read workspace "acme"(?s:.*)401\s+Unauthorized:\s+Invalid\s+credentials`),
+				ExpectError: regexp.MustCompile(`Error: Cannot read workspace "acme"(?s:.*)401\s+Unauthorized:\s+Invalid\s+credentials(?s:.*)The provider logged in with an API token: email from the provider\s+block,\s+api_token\s+from\s+the\s+provider\s+block\.`),
 			},
 		},
 	})
@@ -265,18 +267,38 @@ func TestBackend_RefusesAWorkspaceThatIsNotEmpty(t *testing.T) {
 
 	cases := []struct {
 		name     string
-		keys     []string
+		seed     func(b *backend)
 		expected string
 	}{
 		{
-			name:     "one project",
-			keys:     []string{"ABC"},
+			name: "one project",
+			seed: func(b *backend) {
+				seedProjects(b, "ABC")
+			},
 			expected: "the test workspace is not empty: acme holds the project ABC",
 		},
 		{
-			name:     "three projects, the newest first",
-			keys:     []string{"DEF", "GHI", "ABC"},
+			name: "three projects, the newest first",
+			seed: func(b *backend) {
+				seedProjects(b, "DEF", "GHI", "ABC")
+			},
 			expected: "the test workspace is not empty: acme holds 3 projects, such as ABC",
+		},
+		{
+			name: "a workspace variable",
+			seed: func(b *backend) {
+				b.fake.SeedWorkspaceVariable(b.seeded, fakebitbucket.NewVariable(fakebitbucket.Variable.WithKey("TOKEN")))
+			},
+			expected: "the test workspace is not empty: acme holds the workspace variable TOKEN",
+		},
+		{
+			name: "a webhook and two runners",
+			seed: func(b *backend) {
+				b.fake.SeedWorkspaceHook(b.seeded, fakebitbucket.NewWebhook())
+				b.fake.SeedWorkspaceRunner(b.seeded, fakebitbucket.NewRunner())
+				b.fake.SeedWorkspaceRunner(b.seeded, fakebitbucket.NewRunner())
+			},
+			expected: "the test workspace is not empty: acme holds the webhook description-1, and 2 runners, such as runner-",
 		},
 	}
 
@@ -284,15 +306,60 @@ func TestBackend_RefusesAWorkspaceThatIsNotEmpty(t *testing.T) {
 		t.Run(testCase.name, func(t *testing.T) {
 			t.Parallel()
 			b := newFake(t)
-			for _, key := range testCase.keys {
-				b.fake.SeedProject(fakebitbucket.NewProject(fakebitbucket.Project.WithWorkspace(b.seeded), fakebitbucket.Project.WithKey(key)))
-			}
+			testCase.seed(b)
 
 			err := b.checkEmpty(t.Context())
 
-			assert.EqualError(t, err, testCase.expected)
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), testCase.expected)
 		})
 	}
+}
+
+// seedProjects stores a project with each of keys in the backend's fake.
+func seedProjects(b *backend, keys ...string) {
+	for _, key := range keys {
+		b.fake.SeedProject(fakebitbucket.NewProject(fakebitbucket.Project.WithWorkspace(b.seeded), fakebitbucket.Project.WithKey(key)))
+	}
+}
+
+func TestWarningRecorder_FailsTheTestOnAnApplysWarning(t *testing.T) {
+	t.Parallel()
+	server := warnedServer{
+		warning: &tfprotov6.Diagnostic{
+			Severity: tfprotov6.DiagnosticSeverityWarning,
+			Summary:  "Bitbucket answers the variable with other values",
+		},
+	}
+	reported := &reports{}
+	recorder := warningRecorder{ProviderServer: server, test: reported}
+
+	_, err := recorder.ApplyResourceChange(t.Context(), &tfprotov6.ApplyResourceChangeRequest{TypeName: "bitbucket_repository_variable"})
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{"the apply of bitbucket_repository_variable warned: Bitbucket answers the variable with other values: "}, reported.errors)
+}
+
+// warnedServer is a provider server whose applies all return warning.
+type warnedServer struct {
+	// ProviderServer answers every other call: nil, as the test makes none.
+	tfprotov6.ProviderServer
+	// warning is what each apply returns.
+	warning *tfprotov6.Diagnostic
+}
+
+func (s warnedServer) ApplyResourceChange(context.Context, *tfprotov6.ApplyResourceChangeRequest) (*tfprotov6.ApplyResourceChangeResponse, error) {
+	return &tfprotov6.ApplyResourceChangeResponse{Diagnostics: []*tfprotov6.Diagnostic{s.warning}}, nil
+}
+
+// reports keeps what a test was failed with, in place of a *testing.T.
+type reports struct {
+	// errors are the messages, in order.
+	errors []string
+}
+
+func (r *reports) Errorf(format string, args ...any) {
+	r.errors = append(r.errors, fmt.Sprintf(format, args...))
 }
 
 func TestBackend_SaysWhenItCannotCheckTheWorkspace(t *testing.T) {
@@ -305,4 +372,19 @@ func TestBackend_SaysWhenItCannotCheckTheWorkspace(t *testing.T) {
 	err = b.checkEmpty(t.Context())
 
 	assert.EqualError(t, err, "checking that the test workspace is empty: bitbucket: GET /2.0/workspaces/acme/projects: 401 Unauthorized: Invalid credentials")
+}
+
+func TestBackend_MakesAndRemovesTheParents(t *testing.T) {
+	t.Parallel()
+	b := newFake(t)
+
+	made, err := b.makeParents()
+	require.NoError(t, err)
+	require.NotEmpty(t, made.environment)
+
+	require.NoError(t, b.removeParents(made))
+
+	// A second removal finds every parent gone, which counts as removed.
+	require.NoError(t, b.removeParents(made))
+	assert.NoError(t, b.checkEmpty(t.Context()))
 }

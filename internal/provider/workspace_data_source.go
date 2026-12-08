@@ -22,6 +22,8 @@ type workspaceReader interface {
 type workspaceDataSource struct {
 	// workspaces reads the workspace, set once the provider is configured.
 	workspaces workspaceReader
+	// credential says which credential the provider took, for an error that Bitbucket refused it.
+	credential string
 }
 
 // workspaceModel is bitbucket_workspace's argument and attributes, with DrFaust92's names.
@@ -78,6 +80,7 @@ func (d *workspaceDataSource) Schema(_ context.Context, _ datasource.SchemaReque
 func (d *workspaceDataSource) Configure(_ context.Context, req datasource.ConfigureRequest, resp *datasource.ConfigureResponse) {
 	if data := withCredential(req.ProviderData, &resp.Diagnostics); data != nil {
 		d.workspaces = data.client.Workspaces
+		d.credential = data.credential
 	}
 }
 
@@ -90,7 +93,7 @@ func (d *workspaceDataSource) Read(ctx context.Context, req datasource.ReadReque
 
 	workspace, err := d.workspaces.Get(ctx, config.Workspace.ValueString())
 	if err != nil {
-		resp.Diagnostics.AddError(fmt.Sprintf("Cannot read workspace %q", config.Workspace.ValueString()), err.Error())
+		resp.Diagnostics.Append(callError(fmt.Sprintf("Cannot read workspace %q", config.Workspace.ValueString()), err, d.credential))
 		return
 	}
 

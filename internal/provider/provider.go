@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"net/http"
 	"net/url"
 	"strings"
 
@@ -79,6 +80,8 @@ type providerData struct {
 	client *client.Client
 	// hasCredential says whether the configuration sets a credential at all.
 	hasCredential bool
+	// credential says which credential the provider took from where, never a value.
+	credential string
 	// verify is the provider's default for the reads after a create or an update.
 	verify verifySettings
 }
@@ -181,6 +184,7 @@ func (p *bitbucketProvider) Configure(ctx context.Context, req provider.Configur
 	data := &providerData{
 		client:        apiClient,
 		hasCredential: credential != nil,
+		credential:    description,
 		verify:        verify,
 	}
 	resp.DataSourceData = data
@@ -188,7 +192,11 @@ func (p *bitbucketProvider) Configure(ctx context.Context, req provider.Configur
 }
 
 func (p *bitbucketProvider) Resources(context.Context) []func() resource.Resource {
-	return []func() resource.Resource{}
+	return []func() resource.Resource{
+		newDeploymentVariableResource,
+		newRepositoryVariableResource,
+		newWorkspaceVariableResource,
+	}
 }
 
 func (p *bitbucketProvider) DataSources(context.Context) []func() datasource.DataSource {
@@ -282,6 +290,19 @@ func clientOptions(api, token string) []client.Option {
 		client.WithEndpoint(api),
 		client.WithOAuthTokenURL(token),
 	}
+}
+
+// callError is the error of a call to Bitbucket that summary names, such as "Cannot read workspace
+// \"acme\"". When Bitbucket refused the credential it also says which one the provider took from where,
+// as providerData's credential describes it, which only the log shows otherwise.
+func callError(summary string, err error, credential string) diag.Diagnostic {
+	detail := err.Error()
+	var apiErr *client.APIError
+	if errors.Is(err, client.ErrLogin) || (errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusUnauthorized) {
+		detail = fmt.Sprintf("%s\n\nThe provider logged in with %s.", detail, credential)
+	}
+
+	return diag.NewErrorDiagnostic(summary, detail)
 }
 
 // withCredential returns the provider's data for a resource or data source that needs a credential,

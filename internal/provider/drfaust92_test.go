@@ -100,6 +100,12 @@ func TestDrFaust92State_WorkspaceAndRepository(t *testing.T) {
 			expectedRepository: types.StringValue("website"),
 		},
 		{
+			name:               "a workspace in capitals, which comes out in lowercase as every resource takes it",
+			value:              "Acme/website",
+			expectedWorkspace:  types.StringValue("acme"),
+			expectedRepository: types.StringValue("website"),
+		},
+		{
 			name:               "a slug alone",
 			value:              "website",
 			expectedWorkspace:  types.StringNull(),
@@ -139,6 +145,71 @@ func TestDrFaust92State_WorkspaceAndRepository(t *testing.T) {
 
 			assert.Equal(t, testCase.expectedWorkspace, actualWorkspace)
 			assert.Equal(t, testCase.expectedRepository, actualRepository)
+		})
+	}
+}
+
+func TestDrFaust92State_WorkspaceAt(t *testing.T) {
+	state := drfaust92State{"workspace": "Acme", "empty": ""}
+
+	assert.Equal(t, types.StringValue("acme"), state.WorkspaceAt("workspace"))
+	assert.Equal(t, types.StringNull(), state.WorkspaceAt("empty"))
+}
+
+func TestDrFaust92State_Deployment(t *testing.T) {
+	cases := []struct {
+		name                string
+		value               any
+		expectedWorkspace   types.String
+		expectedRepository  types.String
+		expectedEnvironment types.String
+	}{
+		{
+			name:                "DrFaust92's workspace/slug:{uuid}",
+			value:               "Acme/website:{0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}",
+			expectedWorkspace:   types.StringValue("acme"),
+			expectedRepository:  types.StringValue("website"),
+			expectedEnvironment: types.StringValue("{0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}"),
+		},
+		{
+			name:                "an environment in capitals, as the configuration must write it in lowercase",
+			value:               "acme/website:{0B9E1B2D-6B4C-4C5F-9F4E-1A2B3C4D5E6F}",
+			expectedWorkspace:   types.StringValue("acme"),
+			expectedRepository:  types.StringValue("website"),
+			expectedEnvironment: types.StringValue("{0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}"),
+		},
+		{
+			name:                "no environment",
+			value:               "acme/website",
+			expectedWorkspace:   types.StringNull(),
+			expectedRepository:  types.StringNull(),
+			expectedEnvironment: types.StringNull(),
+		},
+		{
+			name:                "an environment that is not a UUID in braces",
+			value:               "acme/website:production",
+			expectedWorkspace:   types.StringNull(),
+			expectedRepository:  types.StringNull(),
+			expectedEnvironment: types.StringNull(),
+		},
+		{
+			name:                "no workspace",
+			value:               "website:{0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}",
+			expectedWorkspace:   types.StringNull(),
+			expectedRepository:  types.StringNull(),
+			expectedEnvironment: types.StringNull(),
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			state := drfaust92State{"deployment": testCase.value}
+
+			actualWorkspace, actualRepository, actualEnvironment := state.WorkspaceRepositoryAndEnvironment("deployment")
+
+			assert.Equal(t, testCase.expectedWorkspace, actualWorkspace)
+			assert.Equal(t, testCase.expectedRepository, actualRepository)
+			assert.Equal(t, testCase.expectedEnvironment, actualEnvironment)
 		})
 	}
 }
