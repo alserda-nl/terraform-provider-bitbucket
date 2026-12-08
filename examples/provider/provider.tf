@@ -19,7 +19,9 @@ provider "bitbucket" {
   }
 }
 
+# Ephemeral, so a saved plan file holds no token either.
 variable "bitbucket_api_token" {
   type      = string
   sensitive = true
+  ephemeral = true
 }

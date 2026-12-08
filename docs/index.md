@@ -8,7 +8,7 @@ description: |-
 
 The Bitbucket provider manages Bitbucket Cloud. It logs in with an API token or an OAuth consumer, and after every create and update it reads the object back until Bitbucket shows it as configured.
 
-It is for Bitbucket Cloud only, not Bitbucket Data Center or Server.
+It is for Bitbucket Cloud only, not Bitbucket Data Center or Server, and needs Terraform 1.11 or later, the first with write-only arguments.
 
 ## Example Usage
 
@@ -34,9 +34,11 @@ provider "bitbucket" {
   }
 }
 
+# Ephemeral, so a saved plan file holds no token either.
 variable "bitbucket_api_token" {
   type      = string
   sensitive = true
+  ephemeral = true
 }
 ```
 
@@ -69,7 +71,7 @@ Bitbucket can answer with an object's old version, or not at all, for a while af
 - `endpoint` (String) The address of Bitbucket's API without `/2.0`, `https://api.bitbucket.org` when not set. When it is on this machine, as a test server's is, the OAuth consumer gets its access token there too; otherwise from https://bitbucket.org. Read from `BITBUCKET_ENDPOINT` when not set.
 - `oauth_client_id` (String) An OAuth consumer's key, to log in with instead of an API token. Read from `BITBUCKET_OAUTH_CLIENT_ID` when not set.
 - `oauth_client_secret` (String, Sensitive) The OAuth consumer's secret. Read from `BITBUCKET_OAUTH_CLIENT_SECRET` when not set.
-- `verify` (Attributes) How the provider reads an object back after creating or updating it: until it answers as configured, every `interval`, at most `max_attempts` times. Bitbucket can answer with an old version, or not at all, for a while after a write. When the reads run out the provider warns and keeps the configured values in the state. A resource's own `verify` overrides it. (see [below for nested schema](#nestedatt--verify))
+- `verify` (Attributes) How the provider waits for Bitbucket to show a write. It reads an object back after creating or updating it until it answers as configured, every `interval`, at most `max_attempts` times, and paces its other waits the same way, such as a create sent again while Bitbucket answers 404 for a parent made moments before. Bitbucket can answer with an old version, or not at all, for a while after a write. When the reads run out the provider warns and keeps the configured values in the state. A resource's own `verify` overrides it. (see [below for nested schema](#nestedatt--verify))
 
 <a id="nestedatt--verify"></a>
 ### Nested Schema for `verify`
