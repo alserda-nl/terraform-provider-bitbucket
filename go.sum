@@ -16,8 +16,8 @@ github.com/ProtonMail/go-crypto v1.4.1 h1:9RfcZHqEQUvP8RzecWEUafnZVtEvrBVL9BiF67
 github.com/ProtonMail/go-crypto v1.4.1/go.mod h1:e1OaTyu5SYVrO9gKOEhTc+5UcXtTUa+P3uLudwcgPqo=
 github.com/agext/levenshtein v1.2.3 h1:YB2fHEn0UJagG8T1rrWknE3ZQzWM06O8AMAatNn7lmo=
 github.com/agext/levenshtein v1.2.3/go.mod h1:JEDfjyjHDjOF/1e4FlBE/PkbqA9OfWu2ki2W0IB5558=
-github.com/alserda-nl/go-bitbucket-cloud v0.0.2-0.20261209030844-24608bfcc045 h1:UYEq1WIoGuwRF9hpTK3ogOgN9xpEjJLJ1HjBx1y33Jw=
-github.com/alserda-nl/go-bitbucket-cloud v0.0.2-0.20261209030844-24608bfcc045/go.mod h1:C/tVkjRNJSN6r8nsnTPXXkSC3fJya7AE2PZfLhbcUAw=
+github.com/alserda-nl/go-bitbucket-cloud v0.0.2-0.20261209080958-0b27fc689677 h1:AMkqUXMAbf/4eNLuPMTQARrYd+tuN4oiR6Duyi7u0VU=
+github.com/alserda-nl/go-bitbucket-cloud v0.0.2-0.20261209080958-0b27fc689677/go.mod h1:C/tVkjRNJSN6r8nsnTPXXkSC3fJya7AE2PZfLhbcUAw=
 github.com/apparentlymart/go-textseg/v12 v12.0.0/go.mod h1:S/4uRK2UtaQttw1GenVJEynmyUenKwP++x/+DdGV/Ec=
 github.com/apparentlymart/go-textseg/v15 v15.0.0 h1:uYvfpb3DyLSCGWnctWKGj857c6ew1u1fNQOlOtuGxQY=
 github.com/apparentlymart/go-textseg/v15 v15.0.0/go.mod h1:K8XmNZdhEBkdlyDdvbmmsvpAG721bKi0joRfFdHIWJ4=
