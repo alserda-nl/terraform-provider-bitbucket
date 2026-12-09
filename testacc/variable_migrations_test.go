@@ -21,20 +21,23 @@ import (
 // made, one file per release, from which the fake's runs are made.
 const envDrFaust92State = "BITBUCKET_DRFAUST92_STATE"
 
-// drfaust92Release is a DrFaust92 release a migration starts from, and the variables it can make.
+// drfaust92Release is a DrFaust92 release a migration starts from, and what it can make.
 type drfaust92Release struct {
 	// version is the release.
 	version string
 	// plain says the release can make a variable that is not secured.
 	plain bool
+	// makesProjects says the release can create a project.
+	makesProjects bool
 }
 
 // drfaust92Releases are the releases infrastructure configurations run: the last two.
 func drfaust92Releases() []drfaust92Release {
 	return []drfaust92Release{
-		{version: "2.51.0", plain: true},
-		// 2.52.0 leaves secured out of a create when it is false, which Bitbucket refuses.
-		{version: "2.52.0", plain: false},
+		{version: "2.51.0", plain: true, makesProjects: true},
+		// 2.52.0 leaves secured out of a create when it is false, which Bitbucket refuses, and Bitbucket
+		// refuses its project create with 400.
+		{version: "2.52.0", plain: false, makesProjects: false},
 	}
 }
 
@@ -305,15 +308,18 @@ func (b *backend) seededDrFaust92Start(t *testing.T, release drfaust92Release, p
 // name, and each instance's attributes.
 type drfaust92Entries struct {
 	// Resources are the state's resources.
-	Resources []struct {
-		// Type is the resource's type.
-		Type string `json:"type"`
-		// Name is the resource's name in DrFaust92's configuration.
-		Name string `json:"name"`
-		// Instances are the resource's instances, with their attributes.
-		Instances []struct {
-			// Attributes are the instance's attributes as DrFaust92's provider wrote them.
-			Attributes map[string]any `json:"attributes"`
-		} `json:"instances"`
-	} `json:"resources"`
+	Resources []drfaust92Resource `json:"resources"`
+}
+
+// drfaust92Resource is one resource of DrFaust92's state.
+type drfaust92Resource struct {
+	// Type is the resource's type.
+	Type string `json:"type"`
+	// Name is the resource's name in DrFaust92's configuration.
+	Name string `json:"name"`
+	// Instances are the resource's instances, with their attributes.
+	Instances []struct {
+		// Attributes are the instance's attributes as DrFaust92's provider wrote them.
+		Attributes map[string]any `json:"attributes"`
+	} `json:"instances"`
 }

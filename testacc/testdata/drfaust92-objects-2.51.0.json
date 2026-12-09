@@ -1,0 +1,117 @@
+{
+  "version": 4,
+  "terraform_version": "1.16.1",
+  "serial": 4,
+  "lineage": "00000000-0000-4000-8000-000000000001",
+  "outputs": {},
+  "resources": [
+    {
+      "mode": "managed",
+      "type": "bitbucket_deployment",
+      "name": "environment",
+      "provider": "provider[\"registry.terraform.io/drfaust92/bitbucket\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "id": "acme/tfacc-moved-2-51-0:{00000000-0000-4000-8000-000000000002}",
+            "name": "TFACC Review",
+            "repository": "acme/tfacc-moved-2-51-0",
+            "restrictions": [
+              {
+                "admin_only": true
+              }
+            ],
+            "stage": "Test",
+            "uuid": "{00000000-0000-4000-8000-000000000002}"
+          },
+          "sensitive_attributes": [],
+          "identity_schema_version": 0,
+          "dependencies": [
+            "bitbucket_project.project",
+            "bitbucket_repository.repository"
+          ]
+        }
+      ]
+    },
+    {
+      "mode": "managed",
+      "type": "bitbucket_project",
+      "name": "project",
+      "provider": "provider[\"registry.terraform.io/drfaust92/bitbucket\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "description": "Moved from DrFaust92's provider",
+            "has_publicly_visible_repos": false,
+            "id": "acme/TFACC_MOVED_2_51_0",
+            "is_private": true,
+            "key": "TFACC_MOVED_2_51_0",
+            "link": [
+              {
+                "avatar": [
+                  {
+                    "href": "https://bitbucket.org/acme/workspace/projects/TFACC_MOVED_2_51_0/avatar/32?ts=1796803784"
+                  }
+                ]
+              }
+            ],
+            "name": "tfacc tfacc_moved_2_51_0",
+            "owner": "acme",
+            "uuid": "{00000000-0000-4000-8000-000000000003}"
+          },
+          "sensitive_attributes": [],
+          "identity_schema_version": 0
+        }
+      ]
+    },
+    {
+      "mode": "managed",
+      "type": "bitbucket_repository",
+      "name": "repository",
+      "provider": "provider[\"registry.terraform.io/drfaust92/bitbucket\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "clone_https": "https://bitbucket.org/acme/tfacc-moved-2-51-0.git",
+            "clone_ssh": "git@ssh.bitbucket.org:acme/tfacc-moved-2-51-0.git",
+            "description": "Moved from DrFaust92's provider",
+            "fork_policy": "no_public_forks",
+            "has_issues": false,
+            "has_wiki": false,
+            "id": "acme/tfacc-moved-2-51-0",
+            "inherit_branching_model": true,
+            "inherit_default_merge_strategy": true,
+            "is_private": true,
+            "language": "go",
+            "link": [
+              {
+                "avatar": [
+                  {
+                    "href": "https://bytebucket.org/ravatar/%7B00000000-0000-4000-8000-000000000004%7D?ts=go"
+                  }
+                ]
+              }
+            ],
+            "name": "tfacc-moved-2-51-0",
+            "owner": "acme",
+            "pipelines_enabled": true,
+            "project_key": "TFACC_MOVED_2_51_0",
+            "scm": "git",
+            "slug": "tfacc-moved-2-51-0",
+            "uuid": "{00000000-0000-4000-8000-000000000004}",
+            "website": null
+          },
+          "sensitive_attributes": [],
+          "identity_schema_version": 0,
+          "dependencies": [
+            "bitbucket_project.project"
+          ]
+        }
+      ]
+    }
+  ],
+  "check_results": null
+}
