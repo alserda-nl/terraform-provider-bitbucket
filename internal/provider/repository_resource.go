@@ -548,9 +548,9 @@ func (r *repositoryResource) read(ctx context.Context, workspace, identifier str
 	return repositoryRead{repository: repository, pipelines: config.Enabled, overrides: *overrides}, nil
 }
 
-// sendUpdate sends what changed of the repository itself, if anything did, and returns the repository
-// as the update answers it, nil when nothing was sent. The name goes only when it changes: Bitbucket
-// refuses the unchanged name of a repository at a slug its name does not make.
+// sendUpdate sends what changed of the repository itself and returns the answer, with a nil repository
+// when nothing was sent. The name goes only when it changes: Bitbucket refuses the unchanged name of a
+// repository at a slug its name does not make.
 func (r *repositoryResource) sendUpdate(ctx context.Context, plan, state repositoryModel, diags *diag.Diagnostics) (repositoryRead, bool) {
 	written := repositoryRead{pipelines: plan.PipelinesEnabled.ValueBool()}
 
@@ -581,7 +581,7 @@ func (r *repositoryResource) sendUpdate(ctx context.Context, plan, state reposit
 	repository, err := r.data.client.Repositories.Update(ctx, plan.Workspace.ValueString(), state.UUID.ValueString(), update)
 	if err != nil {
 		diags.Append(callError("Cannot update repository "+state.Slug.ValueString(), err, r.data.credential))
-		return written, false
+		return repositoryRead{}, false
 	}
 
 	written.repository = repository
