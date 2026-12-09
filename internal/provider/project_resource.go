@@ -126,7 +126,8 @@ func (r *projectResource) Schema(ctx context.Context, _ resource.SchemaRequest, 
 				Computed: true,
 				Default:  booldefault.StaticBool(true),
 			},
-			"avatar": avatarAttribute("project"),
+			"avatar": avatarAttribute("The project's picture: a PNG, JPEG or GIF image, as its address, which Bitbucket " +
+				"downloads, or as a data URL, such as `data:image/png;base64,...`."),
 			"uuid": schema.StringAttribute{
 				MarkdownDescription: "The project's UUID, in braces, which a change of `key` keeps.",
 				Computed:            true,

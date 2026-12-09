@@ -41,7 +41,7 @@ resource "bitbucket_project" "open_source" {
 
 ### Optional
 
-- `avatar` (String) The project's picture: a PNG, JPEG or GIF image as a data URL, such as `data:image/png;base64,...`. The provider sends it with the create and whenever it changes, and never compares it, as Bitbucket answers an address of its own instead: a picture changed outside Terraform does not show in a plan.
+- `avatar` (String) The project's picture: a PNG, JPEG or GIF image, as its address, which Bitbucket downloads, or as a data URL, such as `data:image/png;base64,...`. The provider sends it with the create and whenever it changes, and never compares it, as Bitbucket answers an address of its own instead: a picture changed outside Terraform does not show in a plan.
 - `description` (String) The project's description, empty by default.
 - `is_private` (Boolean) Whether only the workspace's members may see the project. True by default. Bitbucket refuses to make a project private while it holds a public repository.
 - `timeouts` (Attributes) (see [below for nested schema](#nestedatt--timeouts))

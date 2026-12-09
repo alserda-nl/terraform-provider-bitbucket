@@ -150,9 +150,9 @@ func repositoryPlace() map[string]schema.Attribute {
 	return map[string]schema.Attribute{
 		"workspace": workspaceAttribute(),
 		"name": schema.StringAttribute{
-			MarkdownDescription: "The repository's name. Bitbucket refuses a name from which it makes the same slug as from " +
-				"another repository's name, such as `Web Site` next to `web-site`. Changing it renames the repository, which " +
-				"Bitbucket moves to the slug its new name makes.",
+			MarkdownDescription: "The repository's name. Bitbucket refuses a name that equals another repository's name when " +
+				"case is ignored and a space counts as a dash, such as `Web Site` next to `web-site`. Changing it renames the " +
+				"repository, which Bitbucket moves to the slug its new name makes.",
 			Required:   true,
 			Validators: []validator.String{stringvalidator.LengthAtLeast(1)},
 		},
@@ -249,7 +249,7 @@ func repositorySettings() map[string]schema.Attribute {
 		},
 		"inherit_branching_model":        inheritAttribute("branching model"),
 		"inherit_default_merge_strategy": inheritAttribute("default merge strategy"),
-		"avatar":                         avatarAttribute("repository"),
+		"avatar":                         avatarAttribute("The repository's picture, as a data URL, such as `data:image/png;base64,...`."),
 	}
 }
 
@@ -588,10 +588,9 @@ func (r *repositoryResource) sendUpdate(ctx context.Context, plan, state reposit
 	return written, true
 }
 
-// sendSettings switches Pipelines and sets the override settings, each when the plan changes it from
-// state, or for a new repository, whose state is nil, Pipelines always and the override settings when
-// configured. A new repository's settings can answer 404 for a few seconds, so each is sent again
-// while they do. It reports whether every setting was sent.
+// sendSettings switches Pipelines and sets the override settings: those the plan changes from state, or,
+// for a new repository (nil state), Pipelines always and the override settings when configured. Each goes
+// out again while it answers 404, as a repository can straight after its create; it reports success.
 func (r *repositoryResource) sendSettings(ctx context.Context, settings verifySettings, plan repositoryModel, state *repositoryModel, diags *diag.Diagnostics) bool {
 	workspace, uuid := plan.Workspace.ValueString(), plan.UUID.ValueString()
 	what := "repository " + cmp.Or(plan.Slug.ValueString(), plan.Name.ValueString())

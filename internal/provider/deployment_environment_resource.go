@@ -341,8 +341,8 @@ func (r *deploymentEnvironmentResource) find(ctx context.Context, state deployme
 }
 
 // sendCreate creates the environment, or takes over the hidden default its name and type name, and
-// returns it as Bitbucket answered. A new repository's environments can answer 404 for a few seconds,
-// so the create goes out again while they do.
+// returns it as Bitbucket answered. The create goes out again while it answers 404, as a repository
+// can straight after its create.
 func (r *deploymentEnvironmentResource) sendCreate(ctx context.Context, settings verifySettings, plan deploymentEnvironmentModel, diags *diag.Diagnostics) (*models.DeploymentEnvironment, bool) {
 	workspace, repository, name := plan.Workspace.ValueString(), plan.Repository.ValueString(), plan.Name.ValueString()
 	what := "deployment environment " + name

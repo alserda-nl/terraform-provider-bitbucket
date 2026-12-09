@@ -143,12 +143,12 @@ func repositoryAttribute() schema.Attribute {
 	}
 }
 
-// avatarAttribute is a project's or a repository's picture, which Bitbucket never answers as sent.
-func avatarAttribute(what string) schema.Attribute {
+// avatarAttribute is a project's or a repository's picture, whose description starts with picture.
+// Bitbucket never answers it as sent.
+func avatarAttribute(picture string) schema.Attribute {
 	return schema.StringAttribute{
-		MarkdownDescription: fmt.Sprintf("The %s's picture: a PNG, JPEG or GIF image as a data URL, such as "+
-			"`data:image/png;base64,...`. The provider sends it with the create and whenever it changes, and never compares "+
-			"it, as Bitbucket answers an address of its own instead: a picture changed outside Terraform does not show in a plan.", what),
+		MarkdownDescription: picture + " The provider sends it with the create and whenever it changes, and never compares " +
+			"it, as Bitbucket answers an address of its own instead: a picture changed outside Terraform does not show in a plan.",
 		Optional:   true,
 		Validators: []validator.String{stringvalidator.LengthAtLeast(1)},
 	}

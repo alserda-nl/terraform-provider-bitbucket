@@ -37,12 +37,12 @@ resource "bitbucket_repository" "docs" {
 
 ### Required
 
-- `name` (String) The repository's name. Bitbucket refuses a name from which it makes the same slug as from another repository's name, such as `Web Site` next to `web-site`. Changing it renames the repository, which Bitbucket moves to the slug its new name makes.
+- `name` (String) The repository's name. Bitbucket refuses a name that equals another repository's name when case is ignored and a space counts as a dash, such as `Web Site` next to `web-site`. Changing it renames the repository, which Bitbucket moves to the slug its new name makes.
 - `workspace` (String) The workspace's slug, as in bitbucket.org/acme, or its UUID in braces. Changing it makes a new object.
 
 ### Optional
 
-- `avatar` (String) The repository's picture: a PNG, JPEG or GIF image as a data URL, such as `data:image/png;base64,...`. The provider sends it with the create and whenever it changes, and never compares it, as Bitbucket answers an address of its own instead: a picture changed outside Terraform does not show in a plan.
+- `avatar` (String) The repository's picture, as a data URL, such as `data:image/png;base64,...`. The provider sends it with the create and whenever it changes, and never compares it, as Bitbucket answers an address of its own instead: a picture changed outside Terraform does not show in a plan.
 - `description` (String) The repository's description, empty by default.
 - `fork_policy` (String) Who may fork the repository: `allow_forks`, the default, `no_public_forks` or `no_forks`. Bitbucket refuses `no_public_forks` for a public repository.
 - `has_issues` (Boolean, Deprecated) Bitbucket no longer answers whether a repository has an issue tracker. Accepted for configurations written for DrFaust92/bitbucket, it does nothing; a later major version removes it.
