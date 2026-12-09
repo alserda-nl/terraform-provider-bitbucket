@@ -20,7 +20,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
-	"github.com/hashicorp/terraform-plugin-log/tflog"
 
 	"github.com/alserda-nl/go-bitbucket-cloud/client"
 	"github.com/alserda-nl/go-bitbucket-cloud/models"
@@ -190,13 +189,12 @@ func (r *projectResource) Read(ctx context.Context, req resource.ReadRequest, re
 
 	project, err := r.find(ctx, state)
 	if errors.Is(err, client.ErrNotFound) {
-		tflog.Warn(ctx, "found no project in Bitbucket; removing it from the state", map[string]any{
+		removeMissing(ctx, resp, "project", map[string]any{
 			"workspace": state.Workspace.ValueString(),
 			"key":       state.Key.ValueString(),
 			"uuid":      state.UUID.ValueString(),
 			"error":     err.Error(),
 		})
-		resp.State.RemoveResource(ctx)
 		return
 	}
 	if err != nil {

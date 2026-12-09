@@ -17,6 +17,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-log/tflog"
 
 	"github.com/alserda-nl/go-bitbucket-cloud/models"
 )
@@ -161,6 +162,12 @@ func avatarLinks(avatar types.String) *models.AvatarLinks {
 	}
 
 	return &models.AvatarLinks{Avatar: models.Link{Href: avatar.ValueString()}}
+}
+
+// removeMissing removes an object Bitbucket no longer has from the state, so the next plan creates it.
+func removeMissing(ctx context.Context, resp *resource.ReadResponse, what string, fields map[string]any) {
+	tflog.Warn(ctx, fmt.Sprintf("found no %s in Bitbucket; removing it from the state", what), fields)
+	resp.State.RemoveResource(ctx)
 }
 
 // avatarChange returns the links an update sends for avatar: the picture when the plan changes it to

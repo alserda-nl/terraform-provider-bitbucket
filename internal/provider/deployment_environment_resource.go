@@ -227,13 +227,12 @@ func (r *deploymentEnvironmentResource) Read(ctx context.Context, req resource.R
 
 	environment, err := r.find(ctx, state)
 	if errors.Is(err, client.ErrNotFound) {
-		tflog.Warn(ctx, "found no deployment environment in Bitbucket; removing it from the state", map[string]any{
+		removeMissing(ctx, resp, "deployment environment", map[string]any{
 			"workspace":   state.Workspace.ValueString(),
 			"repository":  state.Repository.ValueString(),
 			"environment": state.Name.ValueString(),
 			"error":       err.Error(),
 		})
-		resp.State.RemoveResource(ctx)
 		return
 	}
 	if err != nil {

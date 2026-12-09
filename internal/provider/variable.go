@@ -178,13 +178,12 @@ func (r *variableResource[M, P]) Read(ctx context.Context, req resource.ReadRequ
 
 	variable, err := r.find(ctx, model, settings)
 	if errors.Is(err, client.ErrNotFound) {
-		tflog.Warn(ctx, fmt.Sprintf("found no %s in Bitbucket; removing it from the state", r.kind.what), map[string]any{
+		removeMissing(ctx, resp, r.kind.what, map[string]any{
 			"parents": r.parentNames(model),
 			"key":     fields.Key.ValueString(),
 			"uuid":    fields.UUID.ValueString(),
 			"error":   err.Error(),
 		})
-		resp.State.RemoveResource(ctx)
 		return
 	}
 	if err != nil {
