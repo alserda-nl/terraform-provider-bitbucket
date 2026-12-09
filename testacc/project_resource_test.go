@@ -28,6 +28,9 @@ const projectKeyRuleMessage = "must start with a letter and hold only ASCII lett
 // onePixel is a PNG of one pixel, as a data URL.
 const onePixel = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
 
+// anotherPixel is a PNG of one pixel of another colour, as a data URL.
+const anotherPixel = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgSDsDAAGcATPhsmC5AAAAAElFTkSuQmCC"
+
 func TestProject_IsCreatedRenamedImportedAndDestroyed(t *testing.T) {
 	t.Parallel()
 	b := newBackend(t)
@@ -69,6 +72,39 @@ func TestProject_IsCreatedRenamedImportedAndDestroyed(t *testing.T) {
 				ImportStateVerify:                    true,
 				ImportStateVerifyIdentifierAttribute: "uuid",
 				ImportStateId:                        b.workspace + "/" + key + "_RENAMED",
+			},
+		},
+	})
+}
+
+func TestProject_KeepsItsRepositoriesWhenItsKeyChanges(t *testing.T) {
+	t.Parallel()
+	b := newBackend(t)
+	key := testKey(t)
+	moved := b.projectConfig(keyArgument(key+"_MOVED"), nameArgument(key))
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(t),
+		CheckDestroy:             b.projectGone(t, key+"_MOVED"),
+		Steps: []resource.TestStep{
+			{
+				Config: b.projectConfig(keyArgument(key), nameArgument(key)),
+			},
+			{
+				PreConfig: func() {
+					b.createRepositoryOutside(t, parents{projectKey: key}, "tfacc-rekeyed", "TFACC Rekeyed")
+				},
+				Config: moved,
+				Check: b.repositoryHolds(t, "tfacc-rekeyed", func(read repositoryState) error {
+					return expect(read.repository.Project.Key == key+"_MOVED", "the repository in the project at its new key")
+				}),
+			},
+			{
+				// Bitbucket deletes only an empty project.
+				PreConfig: func() {
+					require.NoError(t, b.client.Repositories.Delete(t.Context(), b.workspace, "tfacc-rekeyed"))
+				},
+				Config: moved,
 			},
 		},
 	})
@@ -251,16 +287,38 @@ func TestProject_RefusesAKeyBitbucketRefuses(t *testing.T) {
 	t.Parallel()
 	b := newBackend(t)
 
-	for _, key := range []string{"1WEB", "WEB-SITE", "_WEB"} {
-		resource.Test(t, resource.TestCase{
-			ProtoV6ProviderFactories: factories(t),
-			Steps: []resource.TestStep{
-				{
-					Config:      b.projectConfig(keyArgument(key), nameArgument(key)),
-					PlanOnly:    true,
-					ExpectError: wrappedMessage(projectKeyRuleMessage),
+	cases := []struct {
+		name string
+		key  string
+	}{
+		{
+			name: "a digit first",
+			key:  "1WEB",
+		},
+		{
+			name: "a dash",
+			key:  "WEB-SITE",
+		},
+		{
+			name: "an underscore first",
+			key:  "_WEB",
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			resource.Test(t, resource.TestCase{
+				ProtoV6ProviderFactories: factories(t),
+				Steps: []resource.TestStep{
+					{
+						Config:      b.projectConfig(keyArgument(testCase.key), nameArgument(testCase.key)),
+						PlanOnly:    true,
+						ExpectError: wrappedMessage(projectKeyRuleMessage),
+					},
 				},
-			},
+			})
 		})
 	}
 }
@@ -287,6 +345,13 @@ func TestProject_SendsItsAvatarAndNeverComparesIt(t *testing.T) {
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
 				},
+			},
+			{
+				Config: b.projectConfig(keyArgument(key), nameArgument(key), fmt.Sprintf("avatar = %q", anotherPixel)),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(projectAddress, "avatar", anotherPixel),
+					b.sentAvatar(http.MethodPut, anotherPixel),
+				),
 			},
 		},
 	})

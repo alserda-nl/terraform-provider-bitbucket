@@ -105,6 +105,34 @@ func TestRepository_IsCreatedRenamedImportedAndDestroyed(t *testing.T) {
 	})
 }
 
+func TestRepository_MovesToTheSlugItsNewNameMakes(t *testing.T) {
+	// Dashes and spaces in a row, signs, and letters outside a to z.
+	t.Parallel()
+	b := newBackend(t)
+	p := b.parents(t)
+	name := "TFACC -- Odd_Name.v2 & Ünïcode!"
+	slug := models.RepositorySlug(name)
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(t),
+		CheckDestroy:             b.repositoryGone(t, slug),
+		Steps: []resource.TestStep{
+			{
+				Config: b.repositoryConfig(p, `name = "TFACC Odd"`),
+			},
+			{
+				Config: b.repositoryConfig(p, fmt.Sprintf("name = %q", name)),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(repositoryAddress, "slug", slug),
+					b.repositoryHolds(t, slug, func(read repositoryState) error {
+						return expect(read.repository.Name == name, "the new name at its slug")
+					}),
+				),
+			},
+		},
+	})
+}
+
 func TestRepository_RefusesASlugNoCallCanGiveIt(t *testing.T) {
 	t.Parallel()
 	b := newBackend(t)
@@ -181,7 +209,14 @@ func TestRepository_ShowsAChangeMadeOutsideTerraform(t *testing.T) {
 	t.Parallel()
 	b := newBackend(t)
 	p := b.parents(t)
-	config := b.repositoryConfig(p, `name = "TFACC Outside"`, `description = "configured"`)
+	config := b.repositoryConfig(p,
+		`name                           = "TFACC Outside"`,
+		`description                    = "configured"`,
+		`website                        = "https://example.com"`,
+		`language                       = "go"`,
+		`fork_policy                    = "no_public_forks"`,
+		`inherit_default_merge_strategy = false`,
+	)
 	var uuid string
 
 	resource.Test(t, resource.TestCase{
@@ -193,7 +228,17 @@ func TestRepository_ShowsAChangeMadeOutsideTerraform(t *testing.T) {
 			},
 			{
 				PreConfig: func() {
-					b.changeRepositoryOutside(t, uuid, models.RepositoryUpdate{Description: new("changed"), Name: new("TFACC Outside Renamed")})
+					b.changeRepositoryOutside(t, uuid, models.RepositoryUpdate{
+						Name:        new("TFACC Outside Renamed"),
+						Description: new("changed"),
+						Website:     new("https://example.org"),
+						Language:    new("python"),
+						ForkPolicy:  new(models.ForkPolicyAllowForks),
+					})
+					require.NoError(t, b.client.Repositories.UpdateOverrideSettings(t.Context(), b.workspace, uuid, models.OverrideSettingsRequest{
+						BranchingModel:       new(true),
+						DefaultMergeStrategy: new(true),
+					}))
 					_, err := b.client.Pipelines.UpdateConfig(t.Context(), b.workspace, uuid, models.PipelinesConfigRequest{Enabled: true})
 					require.NoError(t, err)
 				},
@@ -204,7 +249,10 @@ func TestRepository_ShowsAChangeMadeOutsideTerraform(t *testing.T) {
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr(repositoryAddress, "slug", "tfacc-outside"),
 					b.repositoryHolds(t, "tfacc-outside", func(read repositoryState) error {
-						return expect(read.repository.Description == "configured" && !read.pipelines, "the configured description and pipelines off")
+						return expect(read.repository.Description == "configured" && read.repository.Website == "https://example.com" &&
+							read.repository.Language == "go" && read.repository.ForkPolicy == models.ForkPolicyNoPublicForks &&
+							!read.overrides.DefaultMergeStrategy && !read.pipelines,
+							"the configured description, website, language, fork policy and merge strategy, and pipelines off")
 					}),
 				),
 			},
@@ -336,9 +384,12 @@ func TestRepository_MovesToAnotherProject(t *testing.T) {
 	b := newBackend(t)
 	p := b.parents(t)
 	key := testKey(t)
-	project := fmt.Sprintf("resource \"bitbucket_project\" \"other\" {\n  workspace = %q\n  key = %q\n  name = %q\n}\n", b.workspace, key, nameOf(key))
-	config := func(projectKey string) string {
-		return b.repositoryConfig(p, `name = "TFACC Mover"`, "project_key = "+projectKey) + project
+	project := fmt.Sprintf(
+		"resource \"bitbucket_project\" \"other\" {\n  workspace  = %q\n  key        = %q\n  name       = %q\n  is_private = false\n}\n",
+		b.workspace, key, nameOf(key),
+	)
+	config := func(arguments ...string) string {
+		return b.repositoryConfig(p, append([]string{`name = "TFACC Mover"`}, arguments...)...) + project
 	}
 
 	resource.Test(t, resource.TestCase{
@@ -346,15 +397,25 @@ func TestRepository_MovesToAnotherProject(t *testing.T) {
 		CheckDestroy:             b.projectGone(t, key),
 		Steps: []resource.TestStep{
 			{
-				Config: config(fmt.Sprintf("%q", p.projectKey)),
+				Config: config(fmt.Sprintf("project_key = %q", p.projectKey)),
 			},
 			{
 				// The repository moves into the project, which the destroy deletes after it.
-				Config: config("bitbucket_project.other.key"),
+				Config: config("project_key = bitbucket_project.other.key"),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr(repositoryAddress, "project_key", key),
 					b.repositoryHolds(t, "tfacc-mover", func(read repositoryState) error {
 						return expect(read.repository.Project.Key == key, "the repository in the other project")
+					}),
+				),
+			},
+			{
+				// In a public project the repository can turn public.
+				Config: config("project_key = bitbucket_project.other.key", "is_private  = false"),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(repositoryAddress, "is_private", "false"),
+					b.repositoryHolds(t, "tfacc-mover", func(read repositoryState) error {
+						return expect(!read.repository.IsPrivate, "a public repository")
 					}),
 				),
 			},
@@ -380,6 +441,10 @@ func TestRepository_SendsItsAvatarAndNeverComparesIt(t *testing.T) {
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
 				},
+			},
+			{
+				Config: b.repositoryConfig(p, `name = "TFACC Avatar"`, fmt.Sprintf("avatar = %q", anotherPixel)),
+				Check:  b.sentAvatar(http.MethodPut, anotherPixel),
 			},
 		},
 	})
