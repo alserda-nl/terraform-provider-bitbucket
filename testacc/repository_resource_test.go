@@ -159,7 +159,7 @@ func TestRepository_RefusesASlugNoCallCanGiveIt(t *testing.T) {
 	})
 }
 
-func TestRepository_UpdatesARepositoryAtASlugItsNameDoesNotMake(t *testing.T) {
+func TestRepository_TakesOnlyAMoveAtASlugItsNameDoesNotMake(t *testing.T) {
 	t.Parallel()
 	b := newBackend(t)
 	p := b.parents(t)
@@ -172,11 +172,18 @@ func TestRepository_UpdatesARepositoryAtASlugItsNameDoesNotMake(t *testing.T) {
 				Check:  resource.TestCheckResourceAttr(repositoryAddress, "slug", "tfacc-own-slug"),
 			},
 			{
-				// The update leaves the unchanged name out, which Bitbucket would refuse.
-				Config: b.repositoryConfig(p, `name = "TFACC Own Name"`, `slug = "tfacc-own-slug"`, `description = "changed"`),
-				Check: b.repositoryHolds(t, "tfacc-own-slug", func(read repositoryState) error {
-					return expect(read.repository.Description == "changed", "the description changed")
-				}),
+				// Bitbucket refuses the update, though it leaves the unchanged name out.
+				Config:      b.repositoryConfig(p, `name = "TFACC Own Name"`, `slug = "tfacc-own-slug"`, `description = "changed"`),
+				ExpectError: wrappedMessage(`as "TFACC Own Name" makes tfacc-own-name, other than a rename to a name whose slug is free`),
+			},
+			{
+				Config: b.repositoryConfig(p, `name = "TFACC Own Slug Moved"`),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(repositoryAddress, "slug", "tfacc-own-slug-moved"),
+					b.repositoryHolds(t, "tfacc-own-slug-moved", func(read repositoryState) error {
+						return expect(read.repository.Name == "TFACC Own Slug Moved", "the rename moved it")
+					}),
+				),
 			},
 		},
 	})

@@ -164,8 +164,10 @@ func repositoryPlace() map[string]schema.Attribute {
 		"slug": schema.StringAttribute{
 			MarkdownDescription: "The repository's slug, as in bitbucket.org/acme/website: lowercase letters, digits, " +
 				"underscores, dashes and dots. Left out, the create takes the slug Bitbucket makes from `name`: lower case, " +
-				"spaces as dashes, other signs left out, at most 62 characters. A rename moves the repository to the slug of its " +
-				"new name, so a slug set here must be that one; no call changes the slug alone.",
+				"a dash for every other character, one where several meet and none at the ends, at most 62 characters. " +
+				"Bitbucket refuses every change to a repository at a slug its name does not make, other than a rename to a " +
+				"name whose slug is free. A rename moves the repository to the slug of its new name, so a slug set with a new " +
+				"name must be that one; no call changes the slug alone.",
 			Optional:   true,
 			Computed:   true,
 			Validators: []validator.String{stringvalidator.RegexMatches(repositorySlug, repositorySlugRule)},
@@ -564,8 +566,7 @@ func (r *repositoryResource) read(ctx context.Context, workspace, identifier str
 }
 
 // sendUpdate sends what changed of the repository itself and returns the answer, with a nil repository
-// when nothing was sent. The name goes only when it changes: Bitbucket refuses the unchanged name of a
-// repository at a slug its name does not make.
+// when nothing was sent.
 func (r *repositoryResource) sendUpdate(ctx context.Context, plan, state repositoryModel, diags *diag.Diagnostics) (repositoryRead, bool) {
 	written := repositoryRead{pipelines: plan.PipelinesEnabled.ValueBool()}
 
@@ -595,7 +596,7 @@ func (r *repositoryResource) sendUpdate(ctx context.Context, plan, state reposit
 
 	repository, err := r.data.client.Repositories.Update(ctx, plan.Workspace.ValueString(), state.UUID.ValueString(), update)
 	if err != nil {
-		diags.Append(callError(fmt.Sprintf("Cannot update repository %s", state.Slug.ValueString()), err, r.data.credential))
+		diags.Append(updateError(state, err, r.data.credential))
 		return repositoryRead{}, false
 	}
 
@@ -723,6 +724,31 @@ func projectKeyOf(key types.String) *models.ProjectKey {
 	}
 
 	return &models.ProjectKey{Key: key.ValueString()}
+}
+
+// updateError is the error of a repository's update, which says what Bitbucket still takes when it refused
+// the name of a repository at a slug its name does not make.
+func updateError(state repositoryModel, err error, credential string) diag.Diagnostic {
+	summary := fmt.Sprintf("Cannot update repository %s", state.Slug.ValueString())
+	name, slug := state.Name.ValueString(), state.Slug.ValueString()
+	made := models.RepositorySlug(name)
+	if made == slug || !repositoryNameRefused(err) {
+		return callError(summary, err, credential)
+	}
+
+	return diag.NewErrorDiagnostic(summary, fmt.Sprintf(
+		"%s\n\nBitbucket refuses every change to a repository at a slug its name does not make, as %q makes %s, "+
+			"other than a rename to a name whose slug is free, which moves the repository there. To keep the slug, "+
+			"rename the repository in Bitbucket's web interface to a name that makes %s, such as %q, and set name to it.",
+		err, name, made, slug, slug,
+	))
+}
+
+// repositoryNameRefused reports whether err is Bitbucket's refusal of a repository's name.
+func repositoryNameRefused(err error) bool {
+	var apiErr *client.APIError
+
+	return errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusBadRequest && len(apiErr.Fields["name"]) > 0
 }
 
 // repositorySlugTaken reports whether err is Bitbucket's refusal of a slug the workspace has.
