@@ -106,10 +106,11 @@ func TestRepository_IsCreatedRenamedImportedAndDestroyed(t *testing.T) {
 }
 
 func TestRepository_MovesToTheSlugItsNewNameMakes(t *testing.T) {
-	// Dashes and spaces in a row, signs, and letters outside a to z.
 	t.Parallel()
 	b := newBackend(t)
 	p := b.parents(t)
+
+	// Dashes and spaces in a row, signs, and letters outside a to z.
 	name := "TFACC -- Odd_Name.v2 & Ünïcode!"
 	slug := models.RepositorySlug(name)
 
@@ -209,7 +210,8 @@ func TestRepository_ShowsAChangeMadeOutsideTerraform(t *testing.T) {
 	t.Parallel()
 	b := newBackend(t)
 	p := b.parents(t)
-	config := b.repositoryConfig(p,
+	config := b.repositoryConfig(
+		p,
 		`name                           = "TFACC Outside"`,
 		`description                    = "configured"`,
 		`website                        = "https://example.com"`,
@@ -485,12 +487,17 @@ func (b *backend) repositoryHolds(t *testing.T, slug string, check func(reposito
 		if err != nil && !errors.Is(err, client.ErrNotFound) {
 			return err
 		}
+
 		overrides, err := b.client.Repositories.GetOverrideSettings(ctx, b.workspace, slug)
 		if err != nil {
 			return err
 		}
 
-		return check(repositoryState{repository: repository, pipelines: config != nil && config.Enabled, overrides: overrides})
+		return check(repositoryState{
+			repository: repository,
+			pipelines:  config != nil && config.Enabled,
+			overrides:  overrides,
+		})
 	})
 }
 

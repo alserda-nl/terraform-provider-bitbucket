@@ -169,10 +169,10 @@ func (r *projectResource) Create(ctx context.Context, req resource.CreateRequest
 	})
 	switch {
 	case projectKeyTaken(err):
-		resp.Diagnostics.Append(projectImportID().alreadyThere("project "+key, workspace, key))
+		resp.Diagnostics.Append(projectImportID().alreadyThere(fmt.Sprintf("project %s", key), workspace, key))
 		return
 	case err != nil:
-		resp.Diagnostics.Append(callError("Cannot create project "+key, err, r.data.credential))
+		resp.Diagnostics.Append(callError(fmt.Sprintf("Cannot create project %s", key), err, r.data.credential))
 		return
 	}
 
@@ -198,7 +198,7 @@ func (r *projectResource) Read(ctx context.Context, req resource.ReadRequest, re
 		return
 	}
 	if err != nil {
-		resp.Diagnostics.Append(callError("Cannot read project "+state.Key.ValueString(), err, r.data.credential))
+		resp.Diagnostics.Append(callError(fmt.Sprintf("Cannot read project %s", state.Key.ValueString()), err, r.data.credential))
 		return
 	}
 
@@ -261,11 +261,12 @@ func (r *projectResource) Delete(ctx context.Context, req resource.DeleteRequest
 		return
 	}
 	if err != nil {
-		resp.Diagnostics.Append(callError("Cannot delete project "+state.Key.ValueString(), err, r.data.credential))
+		resp.Diagnostics.Append(callError(fmt.Sprintf("Cannot delete project %s", state.Key.ValueString()), err, r.data.credential))
 		return
 	}
 
 	workspace, key := state.Workspace.ValueString(), project.Key
+
 	// Bitbucket can refuse the delete as non-empty for a moment after the delete of the project's last
 	// repository, which Terraform sends first.
 	verifyErr := client.Verify(
@@ -286,7 +287,7 @@ func (r *projectResource) Delete(ctx context.Context, req resource.DeleteRequest
 		err = verifyErr
 	}
 	if err != nil && !errors.Is(err, client.ErrNotFound) {
-		resp.Diagnostics.Append(callError("Cannot delete project "+key, err, r.data.credential))
+		resp.Diagnostics.Append(callError(fmt.Sprintf("Cannot delete project %s", key), err, r.data.credential))
 	}
 }
 
@@ -312,7 +313,7 @@ func (r *projectResource) importForm() importID {
 // update answers it.
 func (r *projectResource) sendUpdate(ctx context.Context, plan, state projectModel, diags *diag.Diagnostics) (*models.Project, bool) {
 	workspace, key := state.Workspace.ValueString(), state.Key.ValueString()
-	summary := "Cannot update project " + key
+	summary := fmt.Sprintf("Cannot update project %s", key)
 
 	current, err := r.data.client.Projects.Get(ctx, workspace, key)
 	switch {
@@ -355,7 +356,7 @@ func (r *projectResource) readBack(ctx context.Context, plan projectModel, writt
 		ctx,
 		r.data.verify,
 		plan.Verify,
-		"project "+key,
+		fmt.Sprintf("project %s", key),
 		written,
 		func(ctx context.Context) (*models.Project, error) {
 			return r.data.client.Projects.Get(ctx, workspace, key)

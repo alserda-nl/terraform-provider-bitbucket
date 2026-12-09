@@ -148,8 +148,8 @@ func repositoryAttribute() schema.Attribute {
 // Bitbucket never answers it as sent.
 func avatarAttribute(picture string) schema.Attribute {
 	return schema.StringAttribute{
-		MarkdownDescription: picture + " The provider sends it with the create and whenever it changes, and never compares " +
-			"it, as Bitbucket answers an address of its own instead: a picture changed outside Terraform does not show in a plan.",
+		MarkdownDescription: fmt.Sprintf("%s The provider sends it with the create and whenever it changes, and never compares "+
+			"it, as Bitbucket answers an address of its own instead: a picture changed outside Terraform does not show in a plan.", picture),
 		Optional:   true,
 		Validators: []validator.String{stringvalidator.LengthAtLeast(1)},
 	}

@@ -118,7 +118,13 @@ func repositoryImportID() importID {
 		resourceType: repositoryType,
 		parts: []importPart{
 			{attribute: "workspace", slug: true},
-			{attribute: "uuid", uuid: true, otherwise: "slug", otherwiseForm: repositorySlug, otherwiseRule: repositorySlugRule},
+			{
+				attribute:     "uuid",
+				uuid:          true,
+				otherwise:     "slug",
+				otherwiseForm: repositorySlug,
+				otherwiseRule: repositorySlugRule,
+			},
 		},
 	}
 }
@@ -288,6 +294,7 @@ func (r *repositoryResource) ModifyPlan(ctx context.Context, req resource.Modify
 		if config.Slug.IsNull() && !plan.Name.IsUnknown() {
 			r.slugOfName(ctx, plan.Name.ValueString(), resp)
 		}
+
 		return
 	}
 
@@ -376,6 +383,7 @@ func (r *repositoryResource) Create(ctx context.Context, req resource.CreateRequ
 
 	workspace := plan.Workspace.ValueString()
 	slug := plan.Slug.ValueString()
+	// Left out, the slug is the one Bitbucket makes from the name at a rename.
 	if plan.Slug.IsUnknown() {
 		slug = models.RepositorySlug(plan.Name.ValueString())
 	}
@@ -393,15 +401,20 @@ func (r *repositoryResource) Create(ctx context.Context, req resource.CreateRequ
 	})
 	switch {
 	case repositorySlugTaken(err):
-		resp.Diagnostics.Append(repositoryImportID().alreadyThere("repository "+slug, workspace, slug))
+		resp.Diagnostics.Append(repositoryImportID().alreadyThere(fmt.Sprintf("repository %s", slug), workspace, slug))
 		return
 	case err != nil:
-		resp.Diagnostics.Append(callError("Cannot create repository "+slug, err, r.data.credential))
+		resp.Diagnostics.Append(callError(fmt.Sprintf("Cannot create repository %s", slug), err, r.data.credential))
 		return
 	}
 
-	written := repositoryRead{repository: created, pipelines: plan.PipelinesEnabled.ValueBool(), overrides: created.OverrideSettings}
+	written := repositoryRead{
+		repository: created,
+		pipelines:  plan.PipelinesEnabled.ValueBool(),
+		overrides:  created.OverrideSettings,
+	}
 	plan.UUID = types.StringValue(created.UUID)
+
 	// A setting that fails leaves the repository in the state, which Terraform then marks for replacement.
 	if r.sendSettings(ctx, settings, plan, nil, &resp.Diagnostics) {
 		written = r.readBack(ctx, plan, written, &resp.Diagnostics)
@@ -430,7 +443,7 @@ func (r *repositoryResource) Read(ctx context.Context, req resource.ReadRequest,
 		return
 	}
 	if err != nil {
-		resp.Diagnostics.Append(callError("Cannot read repository "+identifier, err, r.data.credential))
+		resp.Diagnostics.Append(callError(fmt.Sprintf("Cannot read repository %s", identifier), err, r.data.credential))
 		return
 	}
 
@@ -500,7 +513,7 @@ func (r *repositoryResource) Delete(ctx context.Context, req resource.DeleteRequ
 
 	err := r.data.client.Repositories.Delete(ctx, state.Workspace.ValueString(), state.UUID.ValueString())
 	if err != nil && !errors.Is(err, client.ErrNotFound) {
-		resp.Diagnostics.Append(callError("Cannot delete repository "+state.Slug.ValueString(), err, r.data.credential))
+		resp.Diagnostics.Append(callError(fmt.Sprintf("Cannot delete repository %s", state.Slug.ValueString()), err, r.data.credential))
 	}
 }
 
@@ -543,7 +556,11 @@ func (r *repositoryResource) read(ctx context.Context, workspace, identifier str
 		return repositoryRead{}, err
 	}
 
-	return repositoryRead{repository: repository, pipelines: config.Enabled, overrides: *overrides}, nil
+	return repositoryRead{
+		repository: repository,
+		pipelines:  config.Enabled,
+		overrides:  *overrides,
+	}, nil
 }
 
 // sendUpdate sends what changed of the repository itself and returns the answer, with a nil repository
@@ -578,7 +595,7 @@ func (r *repositoryResource) sendUpdate(ctx context.Context, plan, state reposit
 
 	repository, err := r.data.client.Repositories.Update(ctx, plan.Workspace.ValueString(), state.UUID.ValueString(), update)
 	if err != nil {
-		diags.Append(callError("Cannot update repository "+state.Slug.ValueString(), err, r.data.credential))
+		diags.Append(callError(fmt.Sprintf("Cannot update repository %s", state.Slug.ValueString()), err, r.data.credential))
 		return repositoryRead{}, false
 	}
 
@@ -591,14 +608,14 @@ func (r *repositoryResource) sendUpdate(ctx context.Context, plan, state reposit
 // out again while it answers 404, as a repository can straight after its create; it reports success.
 func (r *repositoryResource) sendSettings(ctx context.Context, settings verifySettings, plan repositoryModel, state *repositoryModel, diags *diag.Diagnostics) bool {
 	workspace, uuid := plan.Workspace.ValueString(), plan.UUID.ValueString()
-	what := "repository " + cmp.Or(plan.Slug.ValueString(), plan.Name.ValueString())
+	what := fmt.Sprintf("repository %s", cmp.Or(plan.Slug.ValueString(), plan.Name.ValueString()))
 
 	if state == nil || !plan.PipelinesEnabled.Equal(state.PipelinesEnabled) {
 		_, err := callAgain(ctx, settings, what, func() (*models.PipelinesConfig, error) {
 			return r.data.client.Pipelines.UpdateConfig(ctx, workspace, uuid, models.PipelinesConfigRequest{Enabled: plan.PipelinesEnabled.ValueBool()})
 		})
 		if err != nil {
-			diags.Append(callError("Cannot switch the Pipelines of "+what, err, r.data.credential))
+			diags.Append(callError(fmt.Sprintf("Cannot switch the Pipelines of %s", what), err, r.data.credential))
 			return false
 		}
 	}
@@ -618,7 +635,7 @@ func (r *repositoryResource) sendSettings(ctx context.Context, settings verifySe
 		return struct{}{}, r.data.client.Repositories.UpdateOverrideSettings(ctx, workspace, uuid, overrides)
 	})
 	if err != nil {
-		diags.Append(callError("Cannot change the override settings of "+what, err, r.data.credential))
+		diags.Append(callError(fmt.Sprintf("Cannot change the override settings of %s", what), err, r.data.credential))
 		return false
 	}
 
@@ -643,7 +660,7 @@ func (r *repositoryResource) readBack(ctx context.Context, plan repositoryModel,
 		ctx,
 		r.data.verify,
 		plan.Verify,
-		"repository "+cmp.Or(plan.Slug.ValueString(), plan.Name.ValueString()),
+		fmt.Sprintf("repository %s", cmp.Or(plan.Slug.ValueString(), plan.Name.ValueString())),
 		written,
 		func(ctx context.Context) (repositoryRead, error) {
 			return r.read(ctx, workspace, uuid)
@@ -720,10 +737,10 @@ func repositorySlugTaken(err error) bool {
 // nothing and warns, so a configuration written for DrFaust92 keeps working.
 func droppedArgument(gone string) schema.Attribute {
 	return schema.BoolAttribute{
-		MarkdownDescription: gone + " Accepted for configurations written for DrFaust92/bitbucket, it does nothing; a later " +
-			"major version removes it.",
+		MarkdownDescription: fmt.Sprintf("%s Accepted for configurations written for DrFaust92/bitbucket, it does nothing; a later "+
+			"major version removes it.", gone),
 		Optional:           true,
-		DeprecationMessage: gone + " The argument does nothing; remove it.",
+		DeprecationMessage: fmt.Sprintf("%s The argument does nothing; remove it.", gone),
 	}
 }
 

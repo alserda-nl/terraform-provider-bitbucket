@@ -267,7 +267,11 @@ func TestProject_NamesTheImportIDOfAKeyBitbucketHas(t *testing.T) {
 	t.Parallel()
 	b := newBackend(t)
 	key := testKey(t)
-	_, err := b.client.Projects.Create(t.Context(), b.workspace, models.ProjectRequest{Key: key, Name: nameOf(key), IsPrivate: true})
+	_, err := b.client.Projects.Create(t.Context(), b.workspace, models.ProjectRequest{
+		Key:       key,
+		Name:      nameOf(key),
+		IsPrivate: true,
+	})
 	require.NoError(t, err)
 	t.Cleanup(func() { b.removeProject(t, key) })
 
@@ -384,6 +388,7 @@ func keptIn(address, attribute string, value *string) resource.TestCheckFunc {
 		}
 
 		*value = resource.Primary.Attributes[attribute]
+
 		return nil
 	}
 }

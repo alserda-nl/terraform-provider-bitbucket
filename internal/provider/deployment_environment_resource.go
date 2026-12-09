@@ -92,7 +92,13 @@ func environmentImportID() importID {
 		parts: []importPart{
 			{attribute: "workspace", slug: true},
 			{attribute: "repository"},
-			{attribute: "uuid", uuid: true, otherwise: "name", otherwiseForm: environmentName, otherwiseRule: environmentNameRule},
+			{
+				attribute:     "uuid",
+				uuid:          true,
+				otherwise:     "name",
+				otherwiseForm: environmentName,
+				otherwiseRule: environmentNameRule,
+			},
 		},
 	}
 }
@@ -172,6 +178,7 @@ func restrictionsAttribute() schema.Attribute {
 
 // ModifyPlan plans a rename's slug as unknown: Bitbucket moves it to the new name's.
 func (r *deploymentEnvironmentResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	// A create or a destroy has no rename to plan.
 	if req.Plan.Raw.IsNull() || req.State.Raw.IsNull() {
 		return
 	}
@@ -236,7 +243,7 @@ func (r *deploymentEnvironmentResource) Read(ctx context.Context, req resource.R
 		return
 	}
 	if err != nil {
-		resp.Diagnostics.Append(callError("Cannot read deployment environment "+state.Name.ValueString(), err, r.data.credential))
+		resp.Diagnostics.Append(callError(fmt.Sprintf("Cannot read deployment environment %s", state.Name.ValueString()), err, r.data.credential))
 		return
 	}
 
@@ -300,7 +307,7 @@ func (r *deploymentEnvironmentResource) Delete(ctx context.Context, req resource
 
 	err := r.data.client.Deployments.DeleteEnvironment(ctx, state.Workspace.ValueString(), state.Repository.ValueString(), state.UUID.ValueString())
 	if err != nil && !errors.Is(err, client.ErrNotFound) {
-		resp.Diagnostics.Append(callError("Cannot delete deployment environment "+state.Name.ValueString(), err, r.data.credential))
+		resp.Diagnostics.Append(callError(fmt.Sprintf("Cannot delete deployment environment %s", state.Name.ValueString()), err, r.data.credential))
 	}
 }
 
@@ -344,7 +351,7 @@ func (r *deploymentEnvironmentResource) find(ctx context.Context, state deployme
 // can straight after its create.
 func (r *deploymentEnvironmentResource) sendCreate(ctx context.Context, settings verifySettings, plan deploymentEnvironmentModel, diags *diag.Diagnostics) (*models.DeploymentEnvironment, bool) {
 	workspace, repository, name := plan.Workspace.ValueString(), plan.Repository.ValueString(), plan.Name.ValueString()
-	what := "deployment environment " + name
+	what := fmt.Sprintf("deployment environment %s", name)
 
 	created, err := callAgain(ctx, settings, what, func() (*models.DeploymentEnvironment, error) {
 		return r.data.client.Deployments.CreateEnvironment(ctx, workspace, repository, models.DeploymentEnvironmentRequest{
@@ -357,14 +364,14 @@ func (r *deploymentEnvironmentResource) sendCreate(ctx context.Context, settings
 	case environmentSlugTaken(err):
 		return r.takeOver(ctx, plan, diags)
 	case errors.Is(err, client.ErrNotFound):
-		diags.AddError("Cannot create "+what, fmt.Sprintf(
+		diags.AddError(fmt.Sprintf("Cannot create %s", what), fmt.Sprintf(
 			"Bitbucket does not find the workspace %s, repository %s, which does not exist or does not show yet: %v. The create "+
 				"went out up to %d times, every %s; `verify` sets how long it waits for a repository made moments before.",
 			workspace, repository, err, settings.maxAttempts, settings.interval,
 		))
 		return nil, false
 	case err != nil:
-		diags.Append(callError("Cannot create "+what, err, r.data.credential))
+		diags.Append(callError(fmt.Sprintf("Cannot create %s", what), err, r.data.credential))
 		return nil, false
 	}
 
@@ -376,11 +383,11 @@ func (r *deploymentEnvironmentResource) sendCreate(ctx context.Context, settings
 // written. Any other environment of that slug is an error with its import id.
 func (r *deploymentEnvironmentResource) takeOver(ctx context.Context, plan deploymentEnvironmentModel, diags *diag.Diagnostics) (*models.DeploymentEnvironment, bool) {
 	workspace, repository, name := plan.Workspace.ValueString(), plan.Repository.ValueString(), plan.Name.ValueString()
-	what := "deployment environment " + name
+	what := fmt.Sprintf("deployment environment %s", name)
 
 	environments, err := r.data.client.Deployments.ListEnvironments(ctx, workspace, repository)
 	if err != nil {
-		diags.Append(callError("Cannot create "+what, err, r.data.credential))
+		diags.Append(callError(fmt.Sprintf("Cannot create %s", what), err, r.data.credential))
 		return nil, false
 	}
 
@@ -397,7 +404,7 @@ func (r *deploymentEnvironmentResource) takeOver(ctx context.Context, plan deplo
 	if change, changed := plan.changeFrom(taken.Name, taken.Restrictions.AdminOnly); changed {
 		err := r.data.client.Deployments.UpdateEnvironment(ctx, workspace, repository, taken.UUID, change)
 		if err != nil {
-			diags.Append(callError("Cannot take over "+what, err, r.data.credential))
+			diags.Append(callError(fmt.Sprintf("Cannot take over %s", what), err, r.data.credential))
 			return nil, false
 		}
 	}
@@ -421,7 +428,7 @@ func (r *deploymentEnvironmentResource) sendChange(ctx context.Context, plan, st
 
 	err := r.data.client.Deployments.UpdateEnvironment(ctx, plan.Workspace.ValueString(), plan.Repository.ValueString(), state.UUID.ValueString(), change)
 	if err != nil {
-		diags.Append(callError("Cannot change deployment environment "+state.Name.ValueString(), err, r.data.credential))
+		diags.Append(callError(fmt.Sprintf("Cannot change deployment environment %s", state.Name.ValueString()), err, r.data.credential))
 		return false
 	}
 
@@ -436,7 +443,7 @@ func (r *deploymentEnvironmentResource) readBack(ctx context.Context, plan deplo
 		ctx,
 		r.data.verify,
 		plan.Verify,
-		"deployment environment "+plan.Name.ValueString(),
+		fmt.Sprintf("deployment environment %s", plan.Name.ValueString()),
 		written,
 		func(ctx context.Context) (*models.DeploymentEnvironment, error) {
 			return r.data.client.Deployments.GetEnvironment(ctx, workspace, repository, uuid)
