@@ -641,11 +641,12 @@ func changedFrom(planned types.Bool, state *repositoryModel, stated func(*reposi
 // not. It returns the last answer, or written when no read answered.
 func (r *repositoryResource) readBack(ctx context.Context, plan repositoryModel, written repositoryRead, diags *diag.Diagnostics) repositoryRead {
 	workspace, uuid := plan.Workspace.ValueString(), plan.UUID.ValueString()
-	read, answered, readDiags := verifyWrite(
+	read, readDiags := verifyWriteOr(
 		ctx,
 		r.data.verify,
 		plan.Verify,
 		"repository "+cmp.Or(plan.Slug.ValueString(), plan.Name.ValueString()),
+		written,
 		func(ctx context.Context) (repositoryRead, error) {
 			return r.read(ctx, workspace, uuid)
 		},
@@ -667,10 +668,6 @@ func (r *repositoryResource) readBack(ctx context.Context, plan repositoryModel,
 		},
 	)
 	diags.Append(readDiags...)
-
-	if !answered {
-		return written
-	}
 
 	return read
 }

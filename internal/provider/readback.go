@@ -15,6 +15,25 @@ import (
 	"github.com/alserda-nl/go-bitbucket-cloud/client"
 )
 
+// verifyWriteOr reads an object back as verifyWrite does, and returns the last object a read answered,
+// or written when none did.
+func verifyWriteOr[T any](
+	ctx context.Context,
+	providerVerify verifySettings,
+	resourceVerify types.Object,
+	what string,
+	written T,
+	read func(context.Context) (T, error),
+	compare func(T) checks,
+) (T, diag.Diagnostics) {
+	last, answered, diags := verifyWrite(ctx, providerVerify, resourceVerify, what, read, compare)
+	if !answered {
+		return written, diags
+	}
+
+	return last, diags
+}
+
 // verifyWrite reads an object back after a create or an update until compare finds it as configured,
 // at the provider's verify settings overridden by the resource's, and warns when the reads end first.
 // It returns the last object a read answered, and whether one did. read must call the client with the

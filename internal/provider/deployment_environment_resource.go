@@ -446,11 +446,12 @@ func (r *deploymentEnvironmentResource) sendChange(ctx context.Context, plan, st
 // not. It returns the last answer, or written when no read answered.
 func (r *deploymentEnvironmentResource) readBack(ctx context.Context, plan deploymentEnvironmentModel, written *models.DeploymentEnvironment, diags *diag.Diagnostics) *models.DeploymentEnvironment {
 	workspace, repository, uuid := plan.Workspace.ValueString(), plan.Repository.ValueString(), plan.UUID.ValueString()
-	read, answered, readDiags := verifyWrite(
+	read, readDiags := verifyWriteOr(
 		ctx,
 		r.data.verify,
 		plan.Verify,
 		"deployment environment "+plan.Name.ValueString(),
+		written,
 		func(ctx context.Context) (*models.DeploymentEnvironment, error) {
 			return r.data.client.Deployments.GetEnvironment(ctx, workspace, repository, uuid)
 		},
@@ -463,10 +464,6 @@ func (r *deploymentEnvironmentResource) readBack(ctx context.Context, plan deplo
 		},
 	)
 	diags.Append(readDiags...)
-
-	if !answered {
-		return written
-	}
 
 	return read
 }

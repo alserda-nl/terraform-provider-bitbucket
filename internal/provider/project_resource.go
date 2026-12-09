@@ -355,11 +355,12 @@ func (r *projectResource) sendUpdate(ctx context.Context, plan, state projectMod
 // It returns the last answer, or written when no read answered.
 func (r *projectResource) readBack(ctx context.Context, plan projectModel, written *models.Project, diags *diag.Diagnostics) *models.Project {
 	workspace, key := plan.Workspace.ValueString(), plan.Key.ValueString()
-	project, answered, readDiags := verifyWrite(
+	project, readDiags := verifyWriteOr(
 		ctx,
 		r.data.verify,
 		plan.Verify,
 		"project "+key,
+		written,
 		func(ctx context.Context) (*models.Project, error) {
 			return r.data.client.Projects.Get(ctx, workspace, key)
 		},
@@ -373,10 +374,6 @@ func (r *projectResource) readBack(ctx context.Context, plan projectModel, writt
 		},
 	)
 	diags.Append(readDiags...)
-
-	if !answered {
-		return written
-	}
 
 	return project
 }
