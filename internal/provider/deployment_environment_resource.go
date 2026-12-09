@@ -395,14 +395,7 @@ func (r *deploymentEnvironmentResource) takeOver(ctx context.Context, plan deplo
 		return nil, false
 	}
 
-	var change models.DeploymentEnvironmentChange
-	if taken.Name != name {
-		change.Name = new(name)
-	}
-	if adminOnly := adminOnlyOf(plan.Restrictions).ValueBool(); taken.Restrictions.AdminOnly != adminOnly {
-		change.Restrictions = &models.DeploymentEnvironmentRestrictionsRequest{AdminOnly: adminOnly}
-	}
-	if change.Name != nil || change.Restrictions != nil {
+	if change, changed := plan.changeFrom(taken.Name, taken.Restrictions.AdminOnly); changed {
 		err := r.data.client.Deployments.UpdateEnvironment(ctx, workspace, repository, taken.UUID, change)
 		if err != nil {
 			diags.Append(callError("Cannot take over "+what, err, r.data.credential))
@@ -419,17 +412,11 @@ func (r *deploymentEnvironmentResource) takeOver(ctx context.Context, plan deplo
 	return taken, true
 }
 
-// sendChange sends what changed of the name and the restrictions, and reports whether it was sent.
-// Bitbucket refuses an empty change, so nothing goes out when neither changed.
+// sendChange sends what changed of the name and the restrictions, and reports whether the update went
+// well: when neither changed, nothing goes out.
 func (r *deploymentEnvironmentResource) sendChange(ctx context.Context, plan, state deploymentEnvironmentModel, diags *diag.Diagnostics) bool {
-	var change models.DeploymentEnvironmentChange
-	if !plan.Name.Equal(state.Name) {
-		change.Name = new(plan.Name.ValueString())
-	}
-	if adminOnly := adminOnlyOf(plan.Restrictions); !adminOnly.Equal(adminOnlyOf(state.Restrictions)) {
-		change.Restrictions = &models.DeploymentEnvironmentRestrictionsRequest{AdminOnly: adminOnly.ValueBool()}
-	}
-	if change.Name == nil && change.Restrictions == nil {
+	change, changed := plan.changeFrom(state.Name.ValueString(), adminOnlyOf(state.Restrictions).ValueBool())
+	if !changed {
 		return true
 	}
 
@@ -508,6 +495,20 @@ func environmentSlugTaken(err error) bool {
 	var apiErr *client.APIError
 
 	return errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusBadRequest && apiErr.Arguments["environment.slug.unique"] != nil
+}
+
+// changeFrom returns the change that gives an environment of name and adminOnly the configured ones,
+// and whether there is one: Bitbucket refuses an empty change.
+func (m deploymentEnvironmentModel) changeFrom(name string, adminOnly bool) (models.DeploymentEnvironmentChange, bool) {
+	var change models.DeploymentEnvironmentChange
+	if configured := m.Name.ValueString(); name != configured {
+		change.Name = new(configured)
+	}
+	if configured := adminOnlyOf(m.Restrictions).ValueBool(); adminOnly != configured {
+		change.Restrictions = &models.DeploymentEnvironmentRestrictionsRequest{AdminOnly: configured}
+	}
+
+	return change, change.Name != nil || change.Restrictions != nil
 }
 
 // restrictionsOf returns the restrictions object of admin_only.
