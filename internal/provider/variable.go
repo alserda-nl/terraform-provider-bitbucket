@@ -388,9 +388,9 @@ func (r *variableResource[M, P]) readByUUID(ctx context.Context, model P) (*mode
 
 // callAgain calls call again at settings' interval, as often as they allow, while it answers 404,
 // and returns the last call's answer. call keeps its own context, so the client's own retries of a
-// 429 or a 5xx stay on; a variable every call missed is an error matching client.ErrNotFound.
-func callAgain(ctx context.Context, settings verifySettings, what string, call func() (*models.PipelineVariable, error)) (*models.PipelineVariable, error) {
-	var answer *models.PipelineVariable
+// 429 or a 5xx stay on; an object every call missed is an error matching client.ErrNotFound.
+func callAgain[T any](ctx context.Context, settings verifySettings, what string, call func() (T, error)) (T, error) {
+	var answer, none T
 	var lastErr error
 	calls := 0
 	err := client.Verify(
@@ -417,10 +417,10 @@ func callAgain(ctx context.Context, settings verifySettings, what string, call f
 	}
 	switch {
 	case err != nil && ctx.Err() != nil:
-		// The context ended while the calls waited: that says nothing about whether the variable exists.
-		return nil, fmt.Errorf("%w; the last of %d calls answered: %v", context.Cause(ctx), calls, lastErr)
+		// The context ended while the calls waited: that says nothing about whether the object exists.
+		return none, fmt.Errorf("%w; the last of %d calls answered: %v", context.Cause(ctx), calls, lastErr)
 	case err != nil && lastErr == nil:
-		return nil, err
+		return none, err
 	}
 
 	return answer, lastErr

@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
+	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -16,6 +17,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+
+	"github.com/alserda-nl/go-bitbucket-cloud/models"
 )
 
 // schemaVersion is every resource's schema version. DrFaust92 2.51.0 and 2.52.0 declare none, so
@@ -140,6 +143,26 @@ func repositoryAttribute() schema.Attribute {
 	}
 }
 
+// avatarAttribute is a project's or a repository's picture, which Bitbucket never answers as sent.
+func avatarAttribute(what string) schema.Attribute {
+	return schema.StringAttribute{
+		MarkdownDescription: fmt.Sprintf("The %s's picture: a PNG, JPEG or GIF image as a data URL, such as "+
+			"`data:image/png;base64,...`. The provider sends it with the create and whenever it changes, and never compares "+
+			"it, as Bitbucket answers an address of its own instead: a picture changed outside Terraform does not show in a plan.", what),
+		Optional:   true,
+		Validators: []validator.String{stringvalidator.LengthAtLeast(1)},
+	}
+}
+
+// avatarLinks are the links a write sends for avatar: none when the configuration has no avatar.
+func avatarLinks(avatar types.String) *models.AvatarLinks {
+	if avatar.IsNull() || avatar.IsUnknown() {
+		return nil
+	}
+
+	return &models.AvatarLinks{Avatar: models.Link{Href: avatar.ValueString()}}
+}
+
 // hasCapitals reports whether a workspace is written with capitals, which Bitbucket never writes in its
 // slug or its UUID.
 func hasCapitals(workspace string) bool {
@@ -171,4 +194,22 @@ func (lowercaseSlug) ValidateString(_ context.Context, req validator.StringReque
 			fmt.Sprintf("%s is %q; a workspace's slug and UUID are lowercase, such as %q.", req.Path, value, strings.ToLower(value)),
 		)
 	}
+}
+
+// knownOr returns planned, or answered when the plan does not know the value yet.
+func knownOr(planned types.String, answered string) types.String {
+	if planned.IsUnknown() {
+		return types.StringValue(answered)
+	}
+
+	return planned
+}
+
+// knownBoolOr returns planned, or answered when the plan does not know the value yet.
+func knownBoolOr(planned types.Bool, answered bool) types.Bool {
+	if planned.IsUnknown() {
+		return types.BoolValue(answered)
+	}
+
+	return planned
 }

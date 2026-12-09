@@ -261,7 +261,8 @@ func (b *backend) checkEmpty(ctx context.Context) error {
 
 	return fmt.Errorf(
 		"the test workspace is not empty: %s holds %s. A run stopped before its cleanup leaves the project %s with "+
-			"the repository %s, and workspace variables whose keys start with TFACC_; delete the repository before its project",
+			"the repository %s and repositories whose slugs start with tfacc-, projects whose keys start with TFACC_, and "+
+			"workspace variables whose keys start with TFACC_; delete the repositories before their projects",
 		b.workspace, strings.Join(held, ", and "), testProjectKey, testRepository,
 	)
 }

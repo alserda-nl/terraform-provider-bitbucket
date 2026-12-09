@@ -147,6 +147,30 @@ func (s drfaust92State) StringAt(name string) types.String {
 	return types.StringValue(value)
 }
 
+// TextAt returns a string attribute as StringAt does, but keeps an empty one: for an attribute whose
+// empty value Bitbucket answers too, such as a repository's language.
+func (s drfaust92State) TextAt(name string) types.String {
+	value, ok := s[name].(string)
+	if !ok {
+		return types.StringNull()
+	}
+
+	return types.StringValue(value)
+}
+
+// BlockAt returns the one entry of a block DrFaust92 keeps as a list of at most one, such as link,
+// and nil when the list is missing or empty: old.BlockAt("link").BlockAt("avatar").StringAt("href").
+func (s drfaust92State) BlockAt(name string) drfaust92State {
+	entries, _ := s[name].([]any)
+	if len(entries) == 0 {
+		return nil
+	}
+
+	entry, _ := entries[0].(map[string]any)
+
+	return entry
+}
+
 // BoolAt returns a bool attribute, null when it is missing or not a bool.
 func (s drfaust92State) BoolAt(name string) types.Bool {
 	value, ok := s[name].(bool)
