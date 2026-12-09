@@ -736,11 +736,16 @@ func updateError(state repositoryModel, err error, credential string) diag.Diagn
 		return callError(summary, err, credential)
 	}
 
+	// A slug no name makes cannot be kept: every rename moves the repository.
+	keep := ""
+	if models.RepositorySlug(slug) == slug {
+		keep = fmt.Sprintf(" To keep the slug, rename the repository to %q in Bitbucket's web interface and set name to it.", slug)
+	}
+
 	return diag.NewErrorDiagnostic(summary, fmt.Sprintf(
 		"%s\n\nBitbucket refuses every change to a repository at a slug its name does not make, as %q makes %s, "+
-			"other than a rename to a name whose slug is free, which moves the repository there. To keep the slug, "+
-			"rename the repository in Bitbucket's web interface to a name that makes %s, such as %q, and set name to it.",
-		err, name, made, slug, slug,
+			"other than a rename to a name whose slug is free, which moves the repository there.%s",
+		err, name, made, keep,
 	))
 }
 
