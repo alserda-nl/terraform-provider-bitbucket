@@ -469,51 +469,41 @@ func (b *backend) repositoryConfig(p parents, arguments ...string) string {
 	}
 	lines = append(lines, arguments...)
 
-	return b.providerBlock() + fmt.Sprintf("resource \"bitbucket_repository\" \"test\" {\n  %s\n}\n", strings.Join(lines, "\n  "))
+	return b.providerBlock() + resourceBlock("bitbucket_repository", lines...)
 }
 
 // repositoryHolds checks what Bitbucket holds of the repository at slug, waiting while it shows an
 // older version or none.
 func (b *backend) repositoryHolds(t *testing.T, slug string, check func(repositoryState) error) resource.TestCheckFunc {
-	return func(*terraform.State) error {
-		ctx, cancel := context.WithTimeout(context.Background(), checkTimeout)
-		defer cancel()
+	return eventually(func(ctx context.Context) error {
+		repository, err := b.client.Repositories.Get(ctx, b.workspace, slug)
+		if err != nil {
+			return err
+		}
 
-		return untilNoError(ctx, func(ctx context.Context) error {
-			repository, err := b.client.Repositories.Get(ctx, b.workspace, slug)
-			if err != nil {
-				return err
-			}
+		config, err := b.client.Pipelines.GetConfig(ctx, b.workspace, slug)
+		if err != nil && !errors.Is(err, client.ErrNotFound) {
+			return err
+		}
+		overrides, err := b.client.Repositories.GetOverrideSettings(ctx, b.workspace, slug)
+		if err != nil {
+			return err
+		}
 
-			config, err := b.client.Pipelines.GetConfig(ctx, b.workspace, slug)
-			if err != nil && !errors.Is(err, client.ErrNotFound) {
-				return err
-			}
-			overrides, err := b.client.Repositories.GetOverrideSettings(ctx, b.workspace, slug)
-			if err != nil {
-				return err
-			}
-
-			return check(repositoryState{repository: repository, pipelines: config != nil && config.Enabled, overrides: overrides})
-		})
-	}
+		return check(repositoryState{repository: repository, pipelines: config != nil && config.Enabled, overrides: overrides})
+	})
 }
 
 // repositoryGone checks that Bitbucket holds no repository at slug, waiting while it still shows one.
 func (b *backend) repositoryGone(t *testing.T, slug string) resource.TestCheckFunc {
-	return func(*terraform.State) error {
-		ctx, cancel := context.WithTimeout(context.Background(), checkTimeout)
-		defer cancel()
+	return eventually(func(ctx context.Context) error {
+		_, err := b.client.Repositories.Get(ctx, b.workspace, slug)
+		if errors.Is(err, client.ErrNotFound) {
+			return nil
+		}
 
-		return untilNoError(ctx, func(ctx context.Context) error {
-			_, err := b.client.Repositories.Get(ctx, b.workspace, slug)
-			if errors.Is(err, client.ErrNotFound) {
-				return nil
-			}
-
-			return fmt.Errorf("Bitbucket still holds the repository %s: %v", slug, err)
-		})
-	}
+		return fmt.Errorf("Bitbucket still holds the repository %s: %v", slug, err)
+	})
 }
 
 // changeRepositoryOutside changes the repository with uuid outside Terraform.

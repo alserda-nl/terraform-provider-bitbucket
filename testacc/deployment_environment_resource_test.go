@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
-	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
@@ -242,46 +241,36 @@ func TestDeploymentEnvironment_RefusesANameOrTypeBitbucketRefuses(t *testing.T) 
 func (b *backend) environmentConfig(repository string, arguments ...string) string {
 	lines := append([]string{fmt.Sprintf("workspace = %q", b.workspace), fmt.Sprintf("repository = %q", repository)}, arguments...)
 
-	return b.providerBlock() + fmt.Sprintf("resource \"bitbucket_deployment_environment\" \"test\" {\n  %s\n}\n", strings.Join(lines, "\n  "))
+	return b.providerBlock() + resourceBlock("bitbucket_deployment_environment", lines...)
 }
 
 // environmentHolds checks that Bitbucket holds the environment with the UUID uuid points at, with the
 // name, type and restrictions given, waiting while it shows an older version.
 func (b *backend) environmentHolds(t *testing.T, repository string, uuid *string, name, environmentType string, adminOnly bool) resource.TestCheckFunc {
-	return func(*terraform.State) error {
-		ctx, cancel := context.WithTimeout(context.Background(), checkTimeout)
-		defer cancel()
+	return eventually(func(ctx context.Context) error {
+		environment, err := b.client.Deployments.GetEnvironment(ctx, b.workspace, repository, *uuid)
+		switch {
+		case err != nil:
+			return err
+		case environment.Name != name || environment.EnvironmentType.Name != environmentType || environment.Restrictions.AdminOnly != adminOnly:
+			return fmt.Errorf("Bitbucket holds the environment as %q, %s, admin only %t", environment.Name, environment.EnvironmentType.Name, environment.Restrictions.AdminOnly)
+		}
 
-		return untilNoError(ctx, func(ctx context.Context) error {
-			environment, err := b.client.Deployments.GetEnvironment(ctx, b.workspace, repository, *uuid)
-			switch {
-			case err != nil:
-				return err
-			case environment.Name != name || environment.EnvironmentType.Name != environmentType || environment.Restrictions.AdminOnly != adminOnly:
-				return fmt.Errorf("Bitbucket holds the environment as %q, %s, admin only %t", environment.Name, environment.EnvironmentType.Name, environment.Restrictions.AdminOnly)
-			}
-
-			return nil
-		})
-	}
+		return nil
+	})
 }
 
 // environmentGone checks that Bitbucket holds no environment with the UUID uuid points at, waiting
 // while it still shows one.
 func (b *backend) environmentGone(t *testing.T, repository string, uuid *string) resource.TestCheckFunc {
-	return func(*terraform.State) error {
-		ctx, cancel := context.WithTimeout(context.Background(), checkTimeout)
-		defer cancel()
+	return eventually(func(ctx context.Context) error {
+		_, err := b.client.Deployments.GetEnvironment(ctx, b.workspace, repository, *uuid)
+		if errors.Is(err, client.ErrNotFound) {
+			return nil
+		}
 
-		return untilNoError(ctx, func(ctx context.Context) error {
-			_, err := b.client.Deployments.GetEnvironment(ctx, b.workspace, repository, *uuid)
-			if errors.Is(err, client.ErrNotFound) {
-				return nil
-			}
-
-			return fmt.Errorf("Bitbucket still holds the environment %s: %v", *uuid, err)
-		})
-	}
+		return fmt.Errorf("Bitbucket still holds the environment %s: %v", *uuid, err)
+	})
 }
 
 // changeEnvironmentOutside renames the environment and sets its restrictions outside Terraform, and

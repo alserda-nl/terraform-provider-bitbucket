@@ -197,8 +197,12 @@ func (kind variableKind) config(b *backend, p parents, arguments ...string) stri
 
 // resource returns a variable of kind named test, with its arguments added one a line.
 func (kind variableKind) resource(b *backend, p parents, arguments ...string) string {
-	lines := append(kind.parentArguments(b, p), arguments...)
-	return fmt.Sprintf("resource %q \"test\" {\n  %s\n}\n", kind.resourceType, strings.Join(lines, "\n  "))
+	return resourceBlock(kind.resourceType, append(kind.parentArguments(b, p), arguments...)...)
+}
+
+// resourceBlock is a resource of resourceType named test, with its arguments one a line.
+func resourceBlock(resourceType string, arguments ...string) string {
+	return fmt.Sprintf("resource %q \"test\" {\n  %s\n}\n", resourceType, strings.Join(arguments, "\n  "))
 }
 
 // address is the test variable's address in the configuration.

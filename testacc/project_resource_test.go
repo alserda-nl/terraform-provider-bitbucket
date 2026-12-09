@@ -361,7 +361,7 @@ func TestProject_SendsItsAvatarAndNeverComparesIt(t *testing.T) {
 func (b *backend) projectConfig(arguments ...string) string {
 	lines := append([]string{fmt.Sprintf("workspace = %q", b.workspace)}, arguments...)
 
-	return b.providerBlock() + fmt.Sprintf("resource \"bitbucket_project\" \"test\" {\n  %s\n}\n", strings.Join(lines, "\n  "))
+	return b.providerBlock() + resourceBlock("bitbucket_project", lines...)
 }
 
 // nameOf is the name a test gives the object of key: names are unique in the workspace, and a run's
@@ -391,39 +391,29 @@ func keptIn(address, attribute string, value *string) resource.TestCheckFunc {
 // projectHolds checks that Bitbucket holds the project with key, with the name, description and
 // privacy given, waiting while it shows an older version.
 func (b *backend) projectHolds(t *testing.T, key, name, description string, private bool) resource.TestCheckFunc {
-	return func(*terraform.State) error {
-		ctx, cancel := context.WithTimeout(context.Background(), checkTimeout)
-		defer cancel()
+	return eventually(func(ctx context.Context) error {
+		project, err := b.client.Projects.Get(ctx, b.workspace, key)
+		switch {
+		case err != nil:
+			return err
+		case project.Name != name || project.Description != description || project.IsPrivate != private:
+			return fmt.Errorf("Bitbucket holds the project %s as %q, %q, private %t", key, project.Name, project.Description, project.IsPrivate)
+		}
 
-		return untilNoError(ctx, func(ctx context.Context) error {
-			project, err := b.client.Projects.Get(ctx, b.workspace, key)
-			switch {
-			case err != nil:
-				return err
-			case project.Name != name || project.Description != description || project.IsPrivate != private:
-				return fmt.Errorf("Bitbucket holds the project %s as %q, %q, private %t", key, project.Name, project.Description, project.IsPrivate)
-			}
-
-			return nil
-		})
-	}
+		return nil
+	})
 }
 
 // projectGone checks that Bitbucket holds no project with key, waiting while it still shows one.
 func (b *backend) projectGone(t *testing.T, key string) resource.TestCheckFunc {
-	return func(*terraform.State) error {
-		ctx, cancel := context.WithTimeout(context.Background(), checkTimeout)
-		defer cancel()
+	return eventually(func(ctx context.Context) error {
+		_, err := b.client.Projects.Get(ctx, b.workspace, key)
+		if errors.Is(err, client.ErrNotFound) {
+			return nil
+		}
 
-		return untilNoError(ctx, func(ctx context.Context) error {
-			_, err := b.client.Projects.Get(ctx, b.workspace, key)
-			if errors.Is(err, client.ErrNotFound) {
-				return nil
-			}
-
-			return fmt.Errorf("Bitbucket still holds the project %s: %v", key, err)
-		})
-	}
+		return fmt.Errorf("Bitbucket still holds the project %s: %v", key, err)
+	})
 }
 
 // changeProjectOutside changes the project with key outside Terraform.
@@ -451,22 +441,17 @@ func (b *backend) createProjectOutside(t *testing.T, key string) *models.Project
 
 // projectIs checks that key names the project whose UUID uuid points at, waiting while it does not.
 func (b *backend) projectIs(t *testing.T, key string, uuid *string) resource.TestCheckFunc {
-	return func(*terraform.State) error {
-		ctx, cancel := context.WithTimeout(context.Background(), checkTimeout)
-		defer cancel()
+	return eventually(func(ctx context.Context) error {
+		project, err := b.client.Projects.Get(ctx, b.workspace, key)
+		switch {
+		case err != nil:
+			return err
+		case !strings.EqualFold(project.UUID, *uuid):
+			return fmt.Errorf("the key %s names the project %s, not %s", key, project.UUID, *uuid)
+		}
 
-		return untilNoError(ctx, func(ctx context.Context) error {
-			project, err := b.client.Projects.Get(ctx, b.workspace, key)
-			switch {
-			case err != nil:
-				return err
-			case !strings.EqualFold(project.UUID, *uuid):
-				return fmt.Errorf("the key %s names the project %s, not %s", key, project.UUID, *uuid)
-			}
-
-			return nil
-		})
-	}
+		return nil
+	})
 }
 
 // removeProject deletes the project with key, which a test made outside Terraform; a 404 counts as deleted.

@@ -18,6 +18,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/stretchr/testify/require"
 
 	"github.com/alserda-nl/go-bitbucket-cloud/client"
@@ -83,6 +84,16 @@ func (b *backend) waitUntilEmpty() error {
 	}
 
 	return nil
+}
+
+// eventually is a check that passes once check returns no error, called until checkTimeout runs out.
+func eventually(check func(context.Context) error) resource.TestCheckFunc {
+	return func(*terraform.State) error {
+		ctx, cancel := context.WithTimeout(context.Background(), checkTimeout)
+		defer cancel()
+
+		return untilNoError(ctx, check)
+	}
 }
 
 // untilNoError calls call through client.Verify until it returns no error, and returns its last
