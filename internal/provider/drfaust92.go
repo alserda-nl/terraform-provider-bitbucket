@@ -170,8 +170,8 @@ func (s drfaust92State) TextAt(name string) types.String {
 	return types.StringValue(value)
 }
 
-// BlockAt returns the one entry of a block DrFaust92 keeps as a list of at most one, such as link,
-// and nil when the list is missing or empty: old.BlockAt("link").BlockAt("avatar").StringAt("href").
+// BlockAt returns the one entry of a block DrFaust92 keeps as a list of at most one, such as
+// restrictions, and nil when the list is missing or empty: old.BlockAt("restrictions").BoolAt("admin_only").
 func (s drfaust92State) BlockAt(name string) drfaust92State {
 	entries, _ := s[name].([]any)
 	if len(entries) == 0 {

@@ -23,17 +23,17 @@ func TestProjectConversion_ConvertsDrFaust92sProject(t *testing.T) {
 		expected projectModel
 	}{
 		{
-			name: "with an avatar",
+			name: "with the avatar address Bitbucket answers",
 			entry: `{"description": "The website.", "has_publicly_visible_repos": true, "id": "acme/WEB", "is_private": false,
-				"key": "WEB", "link": [{"avatar": [{"href": "data:image/png;base64,iVBORw0KGgo="}]}], "name": "Website",
-				"owner": "acme", "uuid": "` + projectUUID + `"}`,
+				"key": "WEB", "link": [{"avatar": [{"href": "https://bitbucket.org/account/user/acme/projects/WEB/avatar/32?ts=1"}]}],
+				"name": "Website", "owner": "acme", "uuid": "` + projectUUID + `"}`,
 			expected: projectModel{
 				Workspace:               types.StringValue("acme"),
 				Key:                     types.StringValue("WEB"),
 				Name:                    types.StringValue("Website"),
 				Description:             types.StringValue("The website."),
 				IsPrivate:               types.BoolValue(false),
-				Avatar:                  types.StringValue("data:image/png;base64,iVBORw0KGgo="),
+				Avatar:                  types.StringNull(),
 				UUID:                    types.StringValue(projectUUID),
 				HasPubliclyVisibleRepos: types.BoolValue(true),
 				resourceSettings:        noSettings(t.Context()),
@@ -155,7 +155,8 @@ func drfaust92StateOf(t *testing.T, entry string) drfaust92State {
 func repositoryEntry(varying string) string {
 	return `{"clone_https": "https://bitbucket.org/acme/website.git", "clone_ssh": "git@bitbucket.org:acme/website.git",
 		"description": "", "id": "acme/website", "inherit_branching_model": true, "inherit_default_merge_strategy": false,
-		"is_private": true, "link": [], "name": "Website", "owner": "acme", "pipelines_enabled": true, "project_key": "WEB",
+		"is_private": true, "link": [{"avatar": [{"href": "https://bytebucket.org/ravatar/%7B0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f%7D?ts=default"}]}],
+		"name": "Website", "owner": "acme", "pipelines_enabled": true, "project_key": "WEB",
 		"scm": "git", "slug": "website", "uuid": "` + repositoryUUID + `", "website": "", ` + varying + `}`
 }
 

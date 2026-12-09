@@ -426,8 +426,8 @@ func projectNotEmpty(err error) bool {
 	return errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusForbidden && apiErr.Message == "Non-empty project deletion forbidden"
 }
 
-// projectConversion converts DrFaust92's bitbucket_project: owner becomes workspace, and the avatar
-// its link block sent becomes avatar.
+// projectConversion converts DrFaust92's bitbucket_project: owner becomes workspace, and avatar stays
+// null, as DrFaust92's link block holds the address Bitbucket answers, never a picture that was sent.
 func projectConversion() drfaust92Conversion[projectModel] {
 	return drfaust92Conversion[projectModel]{
 		typeName:     projectType,
@@ -440,7 +440,7 @@ func projectConversion() drfaust92Conversion[projectModel] {
 				// Bitbucket answers a description never set as null, which means the same as "".
 				Description:             types.StringValue(old.StringAt("description").ValueString()),
 				IsPrivate:               old.BoolAt("is_private"),
-				Avatar:                  old.BlockAt("link").BlockAt("avatar").StringAt("href"),
+				Avatar:                  types.StringNull(),
 				UUID:                    old.StringAt("uuid"),
 				HasPubliclyVisibleRepos: old.BoolAt("has_publicly_visible_repos"),
 				resourceSettings:        noSettings(ctx),

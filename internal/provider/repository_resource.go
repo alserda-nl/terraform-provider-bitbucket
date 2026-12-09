@@ -755,8 +755,8 @@ func inheritAttribute(setting string) schema.Attribute {
 	}
 }
 
-// repositoryConversion converts DrFaust92's bitbucket_repository: owner becomes workspace, and the
-// avatar its link block sent becomes avatar.
+// repositoryConversion converts DrFaust92's bitbucket_repository: owner becomes workspace, and avatar
+// stays null, as DrFaust92's link block holds the address Bitbucket answers, never a picture that was sent.
 func repositoryConversion() drfaust92Conversion[repositoryModel] {
 	return drfaust92Conversion[repositoryModel]{
 		typeName:     repositoryType,
@@ -780,7 +780,7 @@ func repositoryConversion() drfaust92Conversion[repositoryModel] {
 				PipelinesEnabled:            old.BoolAt("pipelines_enabled"),
 				InheritBranchingModel:       old.BoolAt("inherit_branching_model"),
 				InheritDefaultMergeStrategy: old.BoolAt("inherit_default_merge_strategy"),
-				Avatar:                      old.BlockAt("link").BlockAt("avatar").StringAt("href"),
+				Avatar:                      types.StringNull(),
 				UUID:                        old.StringAt("uuid"),
 				CloneHTTPS:                  old.StringAt("clone_https"),
 				CloneSSH:                    old.StringAt("clone_ssh"),
