@@ -2,7 +2,6 @@ package testacc
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -480,33 +479,17 @@ func (b *backend) removeProject(t *testing.T, key string) {
 	}
 }
 
-// sentAvatar checks the avatar the last write of method sent, as the fake recorded it; against the
-// test workspace, which records nothing, it checks nothing.
+// sentAvatar checks the avatar the last write of method sent, as the fake recorded it.
 func (b *backend) sentAvatar(method, avatar string) resource.TestCheckFunc {
-	return func(*terraform.State) error {
-		if b.againstTestWorkspace() {
-			return nil
-		}
-
-		requests := b.fake.Requests()
-		for i := len(requests) - 1; i >= 0; i-- {
-			if requests[i].Method != method || requests[i].Body == nil {
-				continue
-			}
-
-			var body struct {
-				Links *models.AvatarLinks `json:"links"`
-			}
-			if err := json.Unmarshal(requests[i].Body, &body); err != nil {
-				return err
-			}
-			if body.Links == nil || body.Links.Avatar.Href != avatar {
-				return fmt.Errorf("the last %s sent another avatar", method)
-			}
-
-			return nil
-		}
-
-		return fmt.Errorf("no %s reached the fake", method)
+	type avatarBody struct {
+		Links *models.AvatarLinks `json:"links"`
 	}
+
+	return lastSent(b, method, func(body avatarBody) error {
+		if body.Links == nil || body.Links.Avatar.Href != avatar {
+			return fmt.Errorf("the last %s sent another avatar", method)
+		}
+
+		return nil
+	})
 }

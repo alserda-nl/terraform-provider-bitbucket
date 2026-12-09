@@ -303,9 +303,20 @@ func (b *backend) sentUpdates() int {
 	return updates
 }
 
-// sent checks the value the last write of method sent, as the fake recorded it; against the test
-// workspace, which records nothing, it checks nothing.
+// sent checks the value the last write of method sent, as the fake recorded it.
 func (b *backend) sent(method, value string) resource.TestCheckFunc {
+	return lastSent(b, method, func(body models.PipelineVariableRequest) error {
+		if body.Value != value {
+			return fmt.Errorf("the last %s sent another value than %q", method, value)
+		}
+
+		return nil
+	})
+}
+
+// lastSent checks with check the body the last write of method sent, as the fake recorded it; against
+// the test workspace, which records nothing, it checks nothing.
+func lastSent[T any](b *backend, method string, check func(T) error) resource.TestCheckFunc {
 	return func(*terraform.State) error {
 		if b.againstTestWorkspace() {
 			return nil
@@ -317,15 +328,12 @@ func (b *backend) sent(method, value string) resource.TestCheckFunc {
 				continue
 			}
 
-			var body models.PipelineVariableRequest
+			var body T
 			if err := json.Unmarshal(requests[i].Body, &body); err != nil {
 				return err
 			}
-			if body.Value != value {
-				return fmt.Errorf("the last %s sent another value than %q", method, value)
-			}
 
-			return nil
+			return check(body)
 		}
 
 		return fmt.Errorf("no %s reached the fake", method)
