@@ -287,7 +287,7 @@ func (r *repositoryResource) ModifyPlan(ctx context.Context, req resource.Modify
 
 	if req.State.Raw.IsNull() {
 		if config.Slug.IsNull() && !plan.Name.IsUnknown() {
-			resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("slug"), models.RepositorySlug(plan.Name.ValueString()))...)
+			r.slugOfName(ctx, plan.Name.ValueString(), resp)
 		}
 		return
 	}
@@ -328,6 +328,22 @@ func (r *repositoryResource) ModifyPlan(ctx context.Context, req resource.Modify
 
 		r.slugMoves(ctx, resp, config)
 	}
+}
+
+// slugOfName plans a create's slug from the name, as Bitbucket makes a renamed repository's slug, and
+// refuses a name that makes none.
+func (r *repositoryResource) slugOfName(ctx context.Context, name string, resp *resource.ModifyPlanResponse) {
+	slug := models.RepositorySlug(name)
+	if slug == "" {
+		resp.Diagnostics.AddAttributeError(path.Root("name"), "Cannot make a slug from the name", fmt.Sprintf(
+			"Left out, the slug is made from the name as Bitbucket makes it at a rename, and %q makes an empty one: "+
+				"it holds no letter or digit. Set slug.",
+			name,
+		))
+		return
+	}
+
+	resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("slug"), slug)...)
 }
 
 // slugMoves plans a rename: the slug, unless configured, and the clone addresses are known after it.

@@ -267,18 +267,23 @@ func TestRepository_RefusesAtPlanTimeWhatBitbucketWouldRefuse(t *testing.T) {
 	}{
 		{
 			name:          "a public repository without public forks",
-			arguments:     []string{"is_private = false", `fork_policy = "no_public_forks"`},
+			arguments:     []string{`name = "TFACC Refused"`, "is_private = false", `fork_policy = "no_public_forks"`},
 			expectedError: `refuses the fork policy no_public_forks for a public repository`,
 		},
 		{
 			name:          "a slug in capitals",
-			arguments:     []string{`slug = "TFACC-Capitals"`},
+			arguments:     []string{`name = "TFACC Refused"`, `slug = "TFACC-Capitals"`},
 			expectedError: `must hold only lowercase letters, digits, underscores, dashes and dots`,
 		},
 		{
 			name:          "Mercurial",
-			arguments:     []string{`scm = "hg"`},
+			arguments:     []string{`name = "TFACC Refused"`, `scm = "hg"`},
 			expectedError: `value must be one of: ["git"]`,
+		},
+		{
+			name:          "a name that makes no slug",
+			arguments:     []string{`name = "!!!"`},
+			expectedError: `"!!!" makes an empty one`,
 		},
 	}
 
@@ -290,7 +295,7 @@ func TestRepository_RefusesAtPlanTimeWhatBitbucketWouldRefuse(t *testing.T) {
 				ProtoV6ProviderFactories: factories(t),
 				Steps: []resource.TestStep{
 					{
-						Config:      b.repositoryConfig(p, append([]string{`name = "TFACC Refused"`}, testCase.arguments...)...),
+						Config:      b.repositoryConfig(p, testCase.arguments...),
 						PlanOnly:    true,
 						ExpectError: wrappedMessage(testCase.expectedError),
 					},
