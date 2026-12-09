@@ -138,6 +138,60 @@ func TestProject_RefusesAStaleKeyWithoutARefresh(t *testing.T) {
 	run.terraform("destroy", "-auto-approve", "-input=false")
 }
 
+func TestProject_RefreshesPastAnotherProjectAtItsOldKey(t *testing.T) {
+	t.Parallel()
+	b := newBackend(t)
+	key := testKey(t)
+	var uuid, other string
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(t),
+		CheckDestroy: resource.ComposeAggregateTestCheckFunc(
+			b.projectGone(t, key+"_OUTSIDE"),
+			b.projectIs(t, key, &other),
+		),
+		Steps: []resource.TestStep{
+			{
+				Config: b.projectConfig(keyArgument(key), nameArgument(key)),
+				Check:  keptIn(projectAddress, "uuid", &uuid),
+			},
+			{
+				// The refresh keeps the project of the state's UUID, found at its new key.
+				PreConfig: func() {
+					b.changeProjectOutside(t, key, models.ProjectUpdate{Key: new(key + "_OUTSIDE")})
+					other = b.createProjectOutside(t, key).UUID
+				},
+				RefreshState:       true,
+				ExpectNonEmptyPlan: true,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttrPtr(projectAddress, "uuid", &uuid),
+					resource.TestCheckResourceAttr(projectAddress, "key", key+"_OUTSIDE"),
+				),
+			},
+		},
+	})
+}
+
+func TestProject_DestroysItselfAndNotAnotherProjectAtItsOldKey(t *testing.T) {
+	// Without a refresh the state still holds the old key, which now names another project.
+	t.Parallel()
+	b := newBackend(t)
+	key := testKey(t)
+	t.Cleanup(func() { b.removeProject(t, key+"_OUTSIDE") })
+	run := newTerraformRun(t)
+
+	run.write("main.tf", terraformBlock(ourProvider())+b.projectConfig(keyArgument(key), nameArgument(key)))
+	run.terraform("init", "-input=false")
+	run.terraform("apply", "-auto-approve", "-input=false")
+	b.changeProjectOutside(t, key, models.ProjectUpdate{Key: new(key + "_OUTSIDE")})
+	other := b.createProjectOutside(t, key).UUID
+
+	run.terraform("destroy", "-auto-approve", "-input=false", "-refresh=false")
+
+	require.NoError(t, b.projectGone(t, key+"_OUTSIDE")(nil))
+	require.NoError(t, b.projectIs(t, key, &other)(nil))
+}
+
 func TestProject_ShowsAChangeMadeOutsideTerraform(t *testing.T) {
 	t.Parallel()
 	b := newBackend(t)
@@ -314,6 +368,41 @@ func (b *backend) changeProjectOutside(t *testing.T, key string, update models.P
 
 	_, err := b.client.Projects.Update(t.Context(), b.workspace, key, update)
 	require.NoError(t, err)
+}
+
+// createProjectOutside makes a project with key outside Terraform, which the test's cleanup deletes.
+func (b *backend) createProjectOutside(t *testing.T, key string) *models.Project {
+	t.Helper()
+
+	project, err := b.client.Projects.Create(t.Context(), b.workspace, models.ProjectRequest{
+		Key:       key,
+		Name:      "tfacc other " + strings.ToLower(key),
+		IsPrivate: true,
+	})
+	require.NoError(t, err)
+	t.Cleanup(func() { b.removeProject(t, key) })
+
+	return project
+}
+
+// projectIs checks that key names the project whose UUID uuid points at, waiting while it does not.
+func (b *backend) projectIs(t *testing.T, key string, uuid *string) resource.TestCheckFunc {
+	return func(*terraform.State) error {
+		ctx, cancel := context.WithTimeout(context.Background(), checkTimeout)
+		defer cancel()
+
+		return untilNoError(ctx, func(ctx context.Context) error {
+			project, err := b.client.Projects.Get(ctx, b.workspace, key)
+			switch {
+			case err != nil:
+				return err
+			case !strings.EqualFold(project.UUID, *uuid):
+				return fmt.Errorf("the key %s names the project %s, not %s", key, project.UUID, *uuid)
+			}
+
+			return nil
+		})
+	}
 }
 
 // removeProject deletes the project with key, which a test made outside Terraform; a 404 counts as deleted.

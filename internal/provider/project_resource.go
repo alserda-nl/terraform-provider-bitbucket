@@ -256,10 +256,19 @@ func (r *projectResource) Delete(ctx context.Context, req resource.DeleteRequest
 		return
 	}
 
-	workspace, key := state.Workspace.ValueString(), state.Key.ValueString()
-	var err error
-	// Bitbucket refuses the delete while it still shows a repository in the project, as it can for a
-	// moment after the repository's own delete, which Terraform sends first.
+	// The state's key can name another project by now, when a destroy runs without a refresh.
+	project, err := r.find(ctx, state)
+	if errors.Is(err, client.ErrNotFound) {
+		return
+	}
+	if err != nil {
+		resp.Diagnostics.Append(callError("Cannot delete project "+state.Key.ValueString(), err, r.data.credential))
+		return
+	}
+
+	workspace, key := state.Workspace.ValueString(), project.Key
+	// Bitbucket can refuse the delete as non-empty for a moment after the delete of the project's last
+	// repository, which Terraform sends first.
 	verifyErr := client.Verify(
 		ctx,
 		func(context.Context) (bool, error) {
@@ -372,24 +381,26 @@ func (r *projectResource) readBack(ctx context.Context, plan projectModel, writt
 }
 
 // find reads the project by its key, or else looks for its UUID among the workspace's projects, as a
-// key changed outside Terraform no longer names it. A project found by neither is an error matching
-// client.ErrNotFound.
+// key changed outside Terraform no longer names it, or names another project. A project found by
+// neither is an error matching client.ErrNotFound.
 func (r *projectResource) find(ctx context.Context, state projectModel) (*models.Project, error) {
-	workspace := state.Workspace.ValueString()
-	project, err := r.data.client.Projects.Get(ctx, workspace, state.Key.ValueString())
-	if !errors.Is(err, client.ErrNotFound) || state.UUID.IsNull() {
+	workspace, key, uuid := state.Workspace.ValueString(), state.Key.ValueString(), state.UUID.ValueString()
+	project, err := r.data.client.Projects.Get(ctx, workspace, key)
+	switch {
+	case state.UUID.IsNull(), err == nil && strings.EqualFold(project.UUID, uuid):
 		return project, err
+	case err != nil && !errors.Is(err, client.ErrNotFound):
+		return nil, err
 	}
 
-	projects, listErr := r.data.client.Workspaces.ListProjects(ctx, workspace)
-	if listErr != nil {
-		return nil, listErr
+	projects, err := r.data.client.Workspaces.ListProjects(ctx, workspace)
+	if err != nil {
+		return nil, err
 	}
 
-	uuid := state.UUID.ValueString()
 	i := slices.IndexFunc(projects, func(project models.Project) bool { return strings.EqualFold(project.UUID, uuid) })
 	if i < 0 {
-		return nil, fmt.Errorf("%w; no project of the workspace has the UUID %s either", err, uuid)
+		return nil, fmt.Errorf("%w: the key %s names no project of the UUID %s, and no other key does", client.ErrNotFound, key, uuid)
 	}
 
 	return &projects[i], nil
