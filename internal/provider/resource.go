@@ -163,6 +163,16 @@ func avatarLinks(avatar types.String) *models.AvatarLinks {
 	return &models.AvatarLinks{Avatar: models.Link{Href: avatar.ValueString()}}
 }
 
+// avatarChange returns the links an update sends for avatar: the picture when the plan changes it to
+// one, and none when it keeps it or leaves it out.
+func avatarChange(planned, stated types.String) *models.AvatarLinks {
+	if planned.Equal(stated) {
+		return nil
+	}
+
+	return avatarLinks(planned)
+}
+
 // hasCapitals reports whether a workspace is written with capitals, which Bitbucket never writes in its
 // slug or its UUID.
 func hasCapitals(workspace string) bool {

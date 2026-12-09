@@ -338,9 +338,7 @@ func (r *projectResource) sendUpdate(ctx context.Context, plan, state projectMod
 	if !plan.Key.Equal(state.Key) {
 		update.Key = new(plan.Key.ValueString())
 	}
-	if !plan.Avatar.Equal(state.Avatar) {
-		update.Links = avatarLinks(plan.Avatar)
-	}
+	update.Links = avatarChange(plan.Avatar, state.Avatar)
 
 	written, err := r.data.client.Projects.Update(ctx, workspace, key, update)
 	if err != nil {

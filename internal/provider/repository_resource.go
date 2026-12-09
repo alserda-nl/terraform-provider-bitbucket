@@ -571,8 +571,8 @@ func (r *repositoryResource) sendUpdate(ctx context.Context, plan, state reposit
 	if !plan.ProjectKey.Equal(state.ProjectKey) && !plan.ProjectKey.IsUnknown() {
 		update.Project, changed = projectKeyOf(plan.ProjectKey), true
 	}
-	if !plan.Avatar.Equal(state.Avatar) && !plan.Avatar.IsNull() {
-		update.Links, changed = avatarLinks(plan.Avatar), true
+	if links := avatarChange(plan.Avatar, state.Avatar); links != nil {
+		update.Links, changed = links, true
 	}
 	if !changed {
 		return written, true
