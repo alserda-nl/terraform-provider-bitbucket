@@ -7,7 +7,7 @@ toolchain go1.26.11
 tool github.com/hashicorp/terraform-plugin-docs/cmd/tfplugindocs
 
 require (
-	github.com/alserda-nl/go-bitbucket-cloud v0.0.2-0.20261203201213-92fac4b30f5a
+	github.com/alserda-nl/go-bitbucket-cloud v0.1.0
 	github.com/hashicorp/go-hclog v1.6.3
 	github.com/hashicorp/go-plugin v1.7.0
 	github.com/hashicorp/terraform-exec v0.25.1
