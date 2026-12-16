@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -46,6 +47,36 @@ func TestProjectRepositoryEnvironment_MoveFromDrFaust92WithNothingPlanned(t *tes
 				)
 				last.terraform("destroy", "-auto-approve", "-input=false")
 			}
+		})
+	}
+}
+
+func TestLostObject_NamesTheObjectDrFaust92Dropped(t *testing.T) {
+	cases := []struct {
+		name     string
+		output   string
+		expected string
+	}{
+		{
+			name: "on the lines Terraform wrote for a project",
+			output: "Error: Provider produced inconsistent result after apply\n\nWhen applying changes to bitbucket_project.project, provider\n" +
+				"\"provider[\\\"registry.terraform.io/drfaust92/bitbucket\\\"]\" produced an\nunexpected new value: Root object was present, but now absent.",
+			expected: "bitbucket_project.project",
+		},
+		{
+			name: "with a longer address that pushes the words onto the next line",
+			output: "When applying changes to bitbucket_deployment.environment,\nprovider \"provider[\\\"registry.terraform.io/drfaust92/bitbucket\\\"]\"\n" +
+				"produced an unexpected new value: Root object was present, but now\nabsent.",
+			expected: "bitbucket_deployment.environment",
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			actual := lostObject.FindStringSubmatch(testCase.output)
+
+			require.Len(t, actual, 2)
+			require.Equal(t, testCase.expected, actual[1])
 		})
 	}
 }
@@ -179,12 +210,13 @@ func (b *backend) drfaust92ObjectsState(t *testing.T, release drfaust92Release, 
 	}
 
 	run.installDrFaust92(release.version)
-	run.write("main.tf", objects.drfaust92Configuration(b.workspace, release))
+	configuration := objects.drfaust92Configuration(b.workspace, release)
+	run.write("main.tf", configuration)
 
 	// DrFaust92's provider logs in with the same API token, as its username and password.
 	run.environment = append(run.environment, "BITBUCKET_USERNAME="+os.Getenv("BITBUCKET_EMAIL"), "BITBUCKET_PASSWORD="+os.Getenv("BITBUCKET_API_TOKEN"))
 	run.init()
-	run.terraform("apply", "-auto-approve", "-input=false")
+	b.applyDrFaust92(t, run, objects, configuration)
 
 	state, err := os.ReadFile(filepath.Join(run.dir, "terraform.tfstate"))
 	require.NoError(t, err)
@@ -194,6 +226,72 @@ func (b *backend) drfaust92ObjectsState(t *testing.T, release drfaust92Release, 
 	}
 
 	return string(state)
+}
+
+// lostObject matches DrFaust92's error when the read straight after its create misses the object, and
+// captures the object's address.
+var lostObject = regexp.MustCompile(`(?s)When applying changes to\s+([\w.]+),\s+provider.*?Root\s+object\s+was\s+present,\s+but\s+now\s+absent`)
+
+// applyDrFaust92 applies DrFaust92's configuration. Its provider drops from the state an object that
+// Bitbucket does not show yet straight after the create, so that object is imported and applied again.
+func (b *backend) applyDrFaust92(t *testing.T, run *terraformRun, objects movedObjects, configuration string) {
+	t.Helper()
+
+	for attempt := 1; ; attempt++ {
+		output, err := run.run("apply", "-auto-approve", "-input=false")
+		if err == nil {
+			return
+		}
+
+		lost := lostObject.FindStringSubmatch(output)
+		require.True(t, lost != nil && attempt < 3, "terraform apply:\n%s", output)
+		configuration += fmt.Sprintf("\nimport {\n  to = %s\n  id = %q\n}\n", lost[1], b.drfaust92ImportID(t, objects, lost[1]))
+		run.write("main.tf", configuration)
+	}
+}
+
+// drfaust92ImportID waits until the object at DrFaust92's address shows, and returns its import id in
+// DrFaust92's form.
+func (b *backend) drfaust92ImportID(t *testing.T, objects movedObjects, address string) string {
+	t.Helper()
+
+	lookups := map[string]func(context.Context) (string, error){
+		"bitbucket_project.project": func(ctx context.Context) (string, error) {
+			_, err := b.client.Projects.Get(ctx, b.workspace, objects.key)
+			return b.workspace + "/" + objects.key, err
+		},
+		"bitbucket_repository.repository": func(ctx context.Context) (string, error) {
+			_, err := b.client.Repositories.Get(ctx, b.workspace, objects.slug)
+			return b.workspace + "/" + objects.slug, err
+		},
+		"bitbucket_deployment.environment": func(ctx context.Context) (string, error) {
+			environments, err := b.client.Deployments.ListEnvironments(ctx, b.workspace, objects.slug)
+			if err != nil {
+				return "", err
+			}
+
+			environment, found := environmentNamed(environments, movedEnvironment)
+			if !found {
+				return "", fmt.Errorf("repository %s lists no environment %s yet", objects.slug, movedEnvironment)
+			}
+
+			return fmt.Sprintf("%s/%s:%s", b.workspace, objects.slug, environment.UUID), nil
+		},
+	}
+	lookup, known := lookups[address]
+	require.True(t, known, "DrFaust92 lost %s, which the test cannot import", address)
+
+	ctx, cancel := context.WithTimeout(t.Context(), checkTimeout)
+	defer cancel()
+
+	var id string
+	require.NoError(t, untilNoError(ctx, func(ctx context.Context) error {
+		var err error
+		id, err = lookup(ctx)
+		return err
+	}))
+
+	return id
 }
 
 // makeMovedProject makes the objects' project as DrFaust92's configuration has it, for a release that
