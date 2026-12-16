@@ -621,7 +621,7 @@ func (r *repositoryResource) sendSettings(ctx context.Context, settings verifySe
 		}
 	}
 
-	var overrides models.OverrideSettingsRequest
+	var overrides models.OverrideSettingsUpdate
 	if changedFrom(plan.InheritBranchingModel, state, func(m *repositoryModel) types.Bool { return m.InheritBranchingModel }) {
 		overrides.BranchingModel = new(plan.InheritBranchingModel.ValueBool())
 	}

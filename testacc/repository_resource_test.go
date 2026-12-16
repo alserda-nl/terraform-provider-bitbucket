@@ -244,7 +244,7 @@ func TestRepository_ShowsAChangeMadeOutsideTerraform(t *testing.T) {
 						Language:    new("python"),
 						ForkPolicy:  new(models.ForkPolicyAllowForks),
 					})
-					require.NoError(t, b.client.Repositories.UpdateOverrideSettings(t.Context(), b.workspace, uuid, models.OverrideSettingsRequest{
+					require.NoError(t, b.client.Repositories.UpdateOverrideSettings(t.Context(), b.workspace, uuid, models.OverrideSettingsUpdate{
 						BranchingModel:       new(true),
 						DefaultMergeStrategy: new(true),
 					}))
