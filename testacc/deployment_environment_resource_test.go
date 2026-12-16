@@ -149,6 +149,7 @@ func TestDeploymentEnvironment_NamesTheImportIDOfANameWhoseSlugBitbucketHas(t *t
 	b := newBackend(t)
 	p := b.parents(t)
 	taken := b.createEnvironmentOutside(t, p.repository, "TFACC Taken")
+	b.hideFromTwoLists(*taken)
 
 	// Slugs are unique regardless of case, so tfacc taken has the slug of TFACC Taken.
 	resource.Test(t, resource.TestCase{
@@ -185,7 +186,8 @@ func TestDeploymentEnvironment_TakesOverAHiddenDefaultOfItsType(t *testing.T) {
 				ExpectError: wrappedMessage("one of the hidden environments Bitbucket adds when pipelines are switched on, of the type Staging"),
 			},
 			{
-				Config: b.environmentConfig(repository, `name = "production"`, `environment_type = "Production"`, "restrictions = { admin_only = true }"),
+				PreConfig: func() { b.hideFromTwoLists(production) },
+				Config:    b.environmentConfig(repository, `name = "production"`, `environment_type = "Production"`, "restrictions = { admin_only = true }"),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr(environmentAddress, "uuid", uuid),
 					resource.TestCheckResourceAttr(environmentAddress, "slug", "production"),
@@ -331,6 +333,14 @@ func (b *backend) createEnvironmentOutside(t *testing.T, repository, name string
 	})
 
 	return environment
+}
+
+// hideFromTwoLists keeps the environment out of the fake's next two lists, as Bitbucket's list can leave
+// out an environment created moments before; against the test workspace it does nothing.
+func (b *backend) hideFromTwoLists(environment models.DeploymentEnvironment) {
+	if !b.againstTestWorkspace() {
+		b.fake.HideEnvironment(environment, 2)
+	}
 }
 
 // switchPipelinesOn switches the repository's pipelines on outside Terraform, and returns its

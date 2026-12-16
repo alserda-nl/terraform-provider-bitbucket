@@ -362,7 +362,7 @@ func (r *deploymentEnvironmentResource) sendCreate(ctx context.Context, settings
 	})
 	switch {
 	case environmentSlugTaken(err):
-		return r.takeOver(ctx, plan, diags)
+		return r.takeOver(ctx, settings, plan, diags)
 	case errors.Is(err, client.ErrNotFound):
 		diags.AddError(fmt.Sprintf("Cannot create %s", what), fmt.Sprintf(
 			"Bitbucket does not find the workspace %s, repository %s, which does not exist or does not show yet: %v. The create "+
@@ -380,21 +380,31 @@ func (r *deploymentEnvironmentResource) sendCreate(ctx context.Context, settings
 
 // takeOver takes over the environment whose slug the configured name makes when it is a hidden default
 // of the configured type, sending the name and restrictions where they differ, and returns it as
-// written. Any other environment of that slug is an error with its import id.
-func (r *deploymentEnvironmentResource) takeOver(ctx context.Context, plan deploymentEnvironmentModel, diags *diag.Diagnostics) (*models.DeploymentEnvironment, bool) {
+// written. Any other environment of that slug is an error with its import id. The list goes out again
+// while it leaves the slug out, as it can for an environment created moments before.
+func (r *deploymentEnvironmentResource) takeOver(ctx context.Context, settings verifySettings, plan deploymentEnvironmentModel, diags *diag.Diagnostics) (*models.DeploymentEnvironment, bool) {
 	workspace, repository, name := plan.Workspace.ValueString(), plan.Repository.ValueString(), plan.Name.ValueString()
 	what := fmt.Sprintf("deployment environment %s", name)
 
-	environments, err := r.data.client.Deployments.ListEnvironments(ctx, workspace, repository)
-	if err != nil {
-		diags.Append(callError(fmt.Sprintf("Cannot create %s", what), err, r.data.credential))
-		return nil, false
-	}
+	taken, err := callAgain(ctx, settings, what, func() (*models.DeploymentEnvironment, error) {
+		environments, err := r.data.client.Deployments.ListEnvironments(ctx, workspace, repository)
+		if err != nil {
+			return nil, err
+		}
 
-	taken, found := withSlugOf(environments, name)
+		taken, found := withSlugOf(environments, name)
+		if !found {
+			return nil, fmt.Errorf("%w: repository %s lists no environment named %s", client.ErrNotFound, repository, name)
+		}
+
+		return taken, nil
+	})
 	switch {
-	case !found:
+	case errors.Is(err, client.ErrNotFound):
 		diags.Append(environmentImportID().alreadyThere(what, workspace, repository, name))
+		return nil, false
+	case err != nil:
+		diags.Append(callError(fmt.Sprintf("Cannot create %s", what), err, r.data.credential))
 		return nil, false
 	case !taken.Hidden || taken.EnvironmentType.Name != plan.EnvironmentType.ValueString():
 		diags.Append(environmentTaken(what, taken, workspace, repository))
