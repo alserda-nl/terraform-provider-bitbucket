@@ -22,7 +22,8 @@ import (
 // ignoring it unless a request needs it to tell providers apart.
 const drfaust92Address = "/drfaust92/bitbucket"
 
-// drfaust92Conversion turns a DrFaust92 state entry into one of ours, both ways Terraform hands one
+// drfaust92Conversion turns a state entry of DrFaust92's, the community provider DrFaust92/bitbucket
+// that users move from, into one of ours, both ways Terraform hands one
 // over: a moved block calls MoveState, and a provider switch at the same address or `terraform state
 // replace-provider` calls UpgradeState from version 0. A type we renamed, such as bitbucket_deployment
 // or bitbucket_pipeline_ssh_key, arrives through a moved block only: a switch keeps DrFaust92's name.
@@ -171,16 +172,47 @@ func (s drfaust92State) Int64At(name string) types.Int64 {
 	return types.Int64Value(value)
 }
 
+// WorkspaceAt returns a workspace's slug attribute in lowercase, as every resource takes it, null as
+// StringAt gives it.
+func (s drfaust92State) WorkspaceAt(name string) types.String {
+	workspace := s.StringAt(name)
+	if workspace.IsNull() {
+		return workspace
+	}
+
+	return types.StringValue(strings.ToLower(workspace.ValueString()))
+}
+
 // WorkspaceAndRepository splits DrFaust92's "workspace/slug" form of a repository into our two
-// attributes; both are null when the attribute does not have that form. It reads that form only: a
-// deployment's "workspace/slug:{uuid}" needs a split of its own.
+// attributes, the workspace in lowercase; both are null when the attribute does not have that form.
 //
 //	"acme/website"  -> "acme", "website"
 func (s drfaust92State) WorkspaceAndRepository(name string) (types.String, types.String) {
-	workspace, repository, found := strings.Cut(s.StringAt(name).ValueString(), "/")
+	return splitRepository(s.StringAt(name).ValueString())
+}
+
+// WorkspaceRepositoryAndEnvironment splits DrFaust92's "workspace/slug:{uuid}" form of a deployment
+// environment into the workspace and the environment's UUID, both in lowercase, and the repository;
+// all three are null when the attribute does not have that form.
+//
+//	"acme/website:{0b9e...}"  -> "acme", "website", "{0b9e...}"
+func (s drfaust92State) WorkspaceRepositoryAndEnvironment(name string) (types.String, types.String, types.String) {
+	repository, environment, found := strings.Cut(s.StringAt(name).ValueString(), ":")
+	workspace, slug := splitRepository(repository)
+	if !found || workspace.IsNull() || !bracedUUID.MatchString(environment) {
+		return types.StringNull(), types.StringNull(), types.StringNull()
+	}
+
+	return workspace, slug, types.StringValue(strings.ToLower(environment))
+}
+
+// splitRepository splits DrFaust92's "workspace/slug" into the workspace, in lowercase, and the slug;
+// both are null when value does not have that form.
+func splitRepository(value string) (types.String, types.String) {
+	workspace, repository, found := strings.Cut(value, "/")
 	if !found || workspace == "" || repository == "" || strings.Contains(repository, "/") {
 		return types.StringNull(), types.StringNull()
 	}
 
-	return types.StringValue(workspace), types.StringValue(repository)
+	return types.StringValue(strings.ToLower(workspace)), types.StringValue(repository)
 }

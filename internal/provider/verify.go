@@ -16,9 +16,11 @@ import (
 )
 
 // verifyDescription describes a verify setting, in the provider block and in a resource.
-const verifyDescription = "How the provider reads an object back after creating or updating it: until it answers as configured, " +
-	"every `interval`, at most `max_attempts` times. Bitbucket can answer with an old version, or not at all, for a while " +
-	"after a write. When the reads run out the provider warns and keeps the configured values in the state."
+const verifyDescription = "How the provider waits for Bitbucket to show a write. It reads an object back after creating or " +
+	"updating it until it answers as configured, every `interval`, at most `max_attempts` times, and paces its other waits " +
+	"the same way, such as a create sent again while Bitbucket answers 404 for a parent made moments before. Bitbucket can " +
+	"answer with an old version, or not at all, for a while after a write. " +
+	"When the reads run out the provider warns and keeps the configured values in the state."
 
 // verifySettings are the reads after a create or an update.
 type verifySettings struct {

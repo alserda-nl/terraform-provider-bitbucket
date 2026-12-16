@@ -1,12 +1,17 @@
 // Package testacc runs Terraform against the provider: against a fake Bitbucket of each test's own,
 // or against the test workspace when BITBUCKET_TEST_WORKSPACE and a credential are in the environment.
-// That workspace must hold no project, and so no repository, before the tests and after them, or the run fails.
+// That workspace must hold no project, and so no repository, no pipeline variable, webhook or runner,
+// before the tests and after them, or the run fails.
 package testacc
 
 import (
+	"cmp"
 	"context"
+	"errors"
 	"fmt"
+	"net/http"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -47,20 +52,52 @@ func run(m *testing.M) int {
 		return 1
 	}
 
-	code := m.Run()
+	code := 1
+	made, err := b.makeParents()
+	workspaceParents = made
+	if err == nil {
+		code = m.Run()
+	} else {
+		fmt.Fprintf(os.Stderr, "testacc: no test ran: %v\n", err)
+	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), checkTimeout)
-	defer cancel()
-	err = client.Verify(ctx, func(ctx context.Context) (bool, error) {
-		err := b.checkEmpty(ctx)
-		return err == nil, err
-	})
-	if err != nil {
+	if err := b.removeParents(made); err != nil {
+		fmt.Fprintf(os.Stderr, "testacc: after the tests: %v\n", err)
+		return 1
+	}
+	if err := b.waitUntilEmpty(); err != nil {
 		fmt.Fprintf(os.Stderr, "testacc: after the tests: %v\n", err)
 		return 1
 	}
 
 	return code
+}
+
+// waitUntilEmpty waits until the workspace is empty, as Bitbucket can show a delete late.
+func (b *backend) waitUntilEmpty() error {
+	ctx, cancel := context.WithTimeout(context.Background(), checkTimeout)
+	defer cancel()
+
+	if err := untilNoError(ctx, b.checkEmpty); err != nil {
+		return fmt.Errorf("after the tests, within %s: %w", checkTimeout, err)
+	}
+
+	return nil
+}
+
+// untilNoError calls call through client.Verify until it returns no error, and returns its last
+// error when the calls run out.
+func untilNoError(ctx context.Context, call func(context.Context) error) error {
+	var last error
+	err := client.Verify(ctx, func(ctx context.Context) (bool, error) {
+		last = call(ctx)
+		return last == nil, last
+	})
+	if err != nil && last != nil {
+		return last
+	}
+
+	return err
 }
 
 // checkedTestWorkspace returns the backend of the workspace BITBUCKET_TEST_WORKSPACE names, once it
@@ -85,11 +122,39 @@ func checkedTestWorkspace(workspace string) (*backend, error) {
 	return b, nil
 }
 
-// factories serve the provider in the tests' own process.
-func factories() map[string]func() (tfprotov6.ProviderServer, error) {
+// factories serve the provider in the tests' own process, and fail t on a warning an apply returns:
+// terraform-plugin-testing checks a step's errors, but not its warnings.
+func factories(t *testing.T) map[string]func() (tfprotov6.ProviderServer, error) {
 	return map[string]func() (tfprotov6.ProviderServer, error){
-		"bitbucket": providerserver.NewProtocol6WithError(provider.New("test")()),
+		"bitbucket": func() (tfprotov6.ProviderServer, error) {
+			server, err := providerserver.NewProtocol6WithError(provider.New("test")())()
+
+			return warningRecorder{ProviderServer: server, test: t}, err
+		},
 	}
+}
+
+// warningRecorder is the provider's server, failing the test on a warning an apply returns.
+type warningRecorder struct {
+	// ProviderServer is the provider's own server, which answers every call.
+	tfprotov6.ProviderServer
+	// test is what the warnings fail.
+	test interface {
+		Errorf(format string, args ...any)
+	}
+}
+
+func (s warningRecorder) ApplyResourceChange(ctx context.Context, req *tfprotov6.ApplyResourceChangeRequest) (*tfprotov6.ApplyResourceChangeResponse, error) {
+	resp, err := s.ProviderServer.ApplyResourceChange(ctx, req)
+	if resp != nil {
+		for _, diagnostic := range resp.Diagnostics {
+			if diagnostic.Severity == tfprotov6.DiagnosticSeverityWarning {
+				s.test.Errorf("the apply of %s warned: %s: %s", req.TypeName, diagnostic.Summary, diagnostic.Detail)
+			}
+		}
+	}
+
+	return resp, err
 }
 
 // backend is where a test's Terraform runs go: a fake Bitbucket of the test's own, or the test workspace.
@@ -173,7 +238,7 @@ func testWorkspace(workspace string) (*backend, error) {
 func (b *backend) expectedWorkspace(t *testing.T) models.Workspace {
 	t.Helper()
 
-	if b.fake != nil {
+	if !b.againstTestWorkspace() {
 		return b.seeded
 	}
 
@@ -183,22 +248,221 @@ func (b *backend) expectedWorkspace(t *testing.T) models.Workspace {
 	return *workspace
 }
 
-// checkEmpty returns an error naming a project the workspace holds: it lists the projects, which every
-// repository sits in. A resource whose tests make another kind of object adds its list here.
+// checkEmpty returns an error naming what the workspace holds: its projects, which every repository
+// sits in, its pipeline variables, its webhooks and its runners.
 func (b *backend) checkEmpty(ctx context.Context) error {
-	projects, err := b.client.Workspaces.ListProjects(ctx, b.workspace)
+	held, err := b.held(ctx)
 	if err != nil {
 		return fmt.Errorf("checking that the test workspace is empty: %w", err)
 	}
-
-	switch len(projects) {
-	case 0:
+	if len(held) == 0 {
 		return nil
-	case 1:
-		return fmt.Errorf("the test workspace is not empty: %s holds the project %s", b.workspace, projects[0].Key)
-	default:
-		return fmt.Errorf("the test workspace is not empty: %s holds %d projects, such as %s", b.workspace, len(projects), projects[0].Key)
 	}
+
+	return fmt.Errorf(
+		"the test workspace is not empty: %s holds %s. A run stopped before its cleanup leaves the project %s with "+
+			"the repository %s, and workspace variables whose keys start with TFACC_; delete the repository before its project",
+		b.workspace, strings.Join(held, ", and "), testProjectKey, testRepository,
+	)
+}
+
+// held names what the workspace holds of what a run could leave: projects, which every repository
+// sits in, workspace variables, webhooks and runners.
+func (b *backend) held(ctx context.Context) ([]string, error) {
+	projects, err := b.client.Workspaces.ListProjects(ctx, b.workspace)
+	if err != nil {
+		return nil, err
+	}
+	variables, err := b.client.Pipelines.ListWorkspaceVariables(ctx, b.workspace)
+	if err != nil {
+		return nil, err
+	}
+	webhooks, err := b.client.Webhooks.ListWorkspaceHooks(ctx, b.workspace)
+	if err != nil {
+		return nil, err
+	}
+	runners, err := b.client.Pipelines.ListWorkspaceRunners(ctx, b.workspace)
+	if err != nil {
+		return nil, err
+	}
+
+	var held []string
+	held = appendHeld(held, "the project", "projects", namesOf(projects, func(p models.Project) string { return p.Key }))
+	held = appendHeld(held, "the workspace variable", "workspace variables", namesOf(variables, func(v models.PipelineVariable) string { return v.Key }))
+	held = appendHeld(held, "the webhook", "webhooks", namesOf(webhooks, func(w models.WebhookSubscription) string { return cmp.Or(w.Description, w.UUID) }))
+	held = appendHeld(held, "the runner", "runners", namesOf(runners, func(r models.PipelineRunner) string { return r.Name }))
+
+	return held, nil
+}
+
+// appendHeld adds to held what a workspace holds of one kind, named one for one object and many for
+// more: "the project ABC", or "3 projects, such as ABC".
+func appendHeld(held []string, one, many string, names []string) []string {
+	switch len(names) {
+	case 0:
+		return held
+	case 1:
+		return append(held, fmt.Sprintf("%s %s", one, names[0]))
+	default:
+		return append(held, fmt.Sprintf("%d %s, such as %s", len(names), many, names[0]))
+	}
+}
+
+// namesOf returns the name of each of items.
+func namesOf[T any](items []T, name func(T) string) []string {
+	names := make([]string, len(items))
+	for i, item := range items {
+		names[i] = name(item)
+	}
+
+	return names
+}
+
+// parents are the project, repository and deployment environment the variables' tests are in.
+type parents struct {
+	// projectKey is the project's key.
+	projectKey string
+	// repository is the repository's slug.
+	repository string
+	// environment is the deployment environment's UUID, in braces.
+	environment models.UUID
+	// seeded is the repository as the fake stores it, empty against the test workspace.
+	seeded models.Repository
+}
+
+// The parents' names in the test workspace, which is empty before the run.
+const (
+	testProjectKey  = "TFACC"
+	testRepository  = "tfacc"
+	testEnvironment = "tfacc"
+)
+
+// workspaceParents are the parents TestMain made in the test workspace, which every test shares with
+// keys of its own; nil against the fake.
+//
+//nolint:gochecknoglobals // made once per run by TestMain, read by the tests
+var workspaceParents *parents
+
+// againstTestWorkspace reports whether the run is against the test workspace rather than the fake.
+func (b *backend) againstTestWorkspace() bool {
+	return b.fake == nil
+}
+
+// parents returns the parents the test's variables go in: those TestMain made in the test workspace,
+// or a project, repository and environment seeded in the test's own fake.
+func (b *backend) parents(t *testing.T) parents {
+	t.Helper()
+
+	if b.againstTestWorkspace() {
+		require.NotNil(t, workspaceParents, "TestMain made no parents in the test workspace")
+		return *workspaceParents
+	}
+
+	project := b.fake.SeedProject(fakebitbucket.NewProject(fakebitbucket.Project.WithWorkspace(b.seeded), fakebitbucket.Project.WithKey(testProjectKey)))
+	repository := b.fake.SeedRepository(fakebitbucket.NewRepository(
+		fakebitbucket.Repository.WithWorkspace(b.seeded),
+		fakebitbucket.Repository.WithProject(project),
+		fakebitbucket.Repository.WithSlug(testRepository),
+	))
+	environment := b.fake.SeedEnvironment(repository, fakebitbucket.NewEnvironment(fakebitbucket.Environment.WithName(testEnvironment)))
+
+	return parents{
+		projectKey:  project.Key,
+		repository:  repository.Slug,
+		environment: environment.UUID,
+		seeded:      repository,
+	}
+}
+
+// makeParents makes the parents in the test workspace, each once the one before it reads back: a
+// repository's create is refused in a project Bitbucket does not show yet, and a new repository's
+// endpoints can answer 404. It returns what it made, for removeParents, also when a step fails.
+func (b *backend) makeParents() (*parents, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), checkTimeout)
+	defer cancel()
+	made := &parents{}
+
+	_, err := b.client.Projects.Create(ctx, b.workspace, models.ProjectRequest{
+		Key:       testProjectKey,
+		Name:      "terraform-provider-bitbucket tests",
+		IsPrivate: true,
+	})
+	if err != nil {
+		return made, fmt.Errorf("making the tests' project: %w", err)
+	}
+	made.projectKey = testProjectKey
+
+	err = untilNoError(ctx, func(ctx context.Context) error {
+		_, err := b.client.Projects.Get(ctx, b.workspace, testProjectKey)
+		return err
+	})
+	if err != nil {
+		return made, fmt.Errorf("reading the tests' project back: %w", err)
+	}
+
+	_, err = b.client.Repositories.Create(ctx, b.workspace, testRepository, models.RepositoryRequest{
+		SCM:       "git",
+		IsPrivate: true,
+		Project:   &models.ProjectKey{Key: testProjectKey},
+	})
+	if err != nil {
+		return made, fmt.Errorf("making the tests' repository: %w", err)
+	}
+	made.repository = testRepository
+
+	err = untilNoError(ctx, func(ctx context.Context) error {
+		_, err := b.client.Repositories.Get(ctx, b.workspace, testRepository)
+		return err
+	})
+	if err != nil {
+		return made, fmt.Errorf("reading the tests' repository back: %w", err)
+	}
+
+	environment, err := b.client.Deployments.CreateEnvironment(ctx, b.workspace, testRepository, models.DeploymentEnvironmentRequest{
+		Name:            testEnvironment,
+		EnvironmentType: models.DeploymentEnvironmentTypeName{Name: models.DeploymentEnvironmentTypeTest},
+	})
+	if err != nil {
+		return made, fmt.Errorf("making the tests' environment: %w", err)
+	}
+	made.environment = environment.UUID
+
+	return made, nil
+}
+
+// removeParents deletes what makeParents made, the environment first and the project last, which
+// Bitbucket refuses with 403 while it still shows the repository in it. A 404 counts as deleted.
+func (b *backend) removeParents(made *parents) error {
+	ctx, cancel := context.WithTimeout(context.Background(), checkTimeout)
+	defer cancel()
+
+	if made.environment != "" {
+		if err := b.client.Deployments.DeleteEnvironment(ctx, b.workspace, made.repository, made.environment); err != nil && !errors.Is(err, client.ErrNotFound) {
+			return fmt.Errorf("deleting the tests' environment: %w", err)
+		}
+	}
+	if made.repository != "" {
+		if err := b.client.Repositories.Delete(ctx, b.workspace, made.repository); err != nil && !errors.Is(err, client.ErrNotFound) {
+			return fmt.Errorf("deleting the tests' repository: %w", err)
+		}
+	}
+	if made.projectKey == "" {
+		return nil
+	}
+
+	return client.Verify(ctx, func(ctx context.Context) (bool, error) {
+		err := b.client.Projects.Delete(ctx, b.workspace, made.projectKey)
+		var apiErr *client.APIError
+		switch {
+		case errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusForbidden:
+			// Not wrapped, so Verify tries again: the repository's delete has not shown yet.
+			return false, fmt.Errorf("the tests' project still holds the repository: %s", err.Error())
+		case errors.Is(err, client.ErrNotFound):
+			return true, nil
+		}
+
+		return err == nil, err
+	})
 }
 
 // providerBlock returns the provider block with arguments added, one a line. Against the fake it has
@@ -206,7 +470,7 @@ func (b *backend) checkEmpty(ctx context.Context) error {
 // the test workspace no credential, which stays in the environment: a test run can print its block.
 func (b *backend) providerBlock(arguments ...string) string {
 	block := "provider \"bitbucket\" {\n"
-	if b.fake != nil {
+	if !b.againstTestWorkspace() {
 		block += fmt.Sprintf("  endpoint  = %q\n  email     = %q\n  api_token = %q\n", b.fake.URL, fakebitbucket.Email, fakebitbucket.APIToken)
 	}
 	for _, argument := range arguments {

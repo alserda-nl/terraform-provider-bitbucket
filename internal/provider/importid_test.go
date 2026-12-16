@@ -67,9 +67,9 @@ func TestImportID_Parse(t *testing.T) {
 			expected: []string{"acme", "{0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}"},
 		},
 		{
-			name:     "a UUID in capitals",
+			name:     "a UUID in capitals, kept in lowercase",
 			value:    "acme/{0B9E1B2D-6B4C-4C5F-9F4E-1A2B3C4D5E6F}",
-			expected: []string{"acme", "{0B9E1B2D-6B4C-4C5F-9F4E-1A2B3C4D5E6F}"},
+			expected: []string{"acme", "{0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}"},
 		},
 		{
 			name:          "a part too few",
@@ -305,4 +305,81 @@ func TestImportID_ImportsByTheID(t *testing.T) {
 			},
 		},
 	})
+}
+
+// variableImportID is a form whose last part is a UUID in braces or else a key, and whose workspace
+// is a lowercase slug, as a repository variable's.
+func variableImportID() importID {
+	return importID{
+		resourceType: "bitbucket_repository_variable",
+		parts: []importPart{
+			{attribute: "workspace", slug: true},
+			{attribute: "repository"},
+			variableIDPart(),
+		},
+	}
+}
+
+func TestImportID_FormsNameTheAlternativeOfAUUID(t *testing.T) {
+	assert.Equal(t, "workspace/repository/{uuid} or workspace/repository/key", variableImportID().forms())
+	assert.Equal(t, "workspace/repository/name", branchImportID().forms())
+}
+
+func TestImportID_ParseAUUIDOrAKey(t *testing.T) {
+	cases := []struct {
+		name               string
+		value              string
+		expected           []string
+		expectedAttributes []string
+		expectedError      string
+	}{
+		{
+			name:               "a UUID in braces",
+			value:              "acme/website/{0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}",
+			expected:           []string{"acme", "website", "{0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}"},
+			expectedAttributes: []string{"workspace", "repository", "uuid"},
+		},
+		{
+			name:               "a key",
+			value:              "acme/website/DEPLOY_TOKEN",
+			expected:           []string{"acme", "website", "DEPLOY_TOKEN"},
+			expectedAttributes: []string{"workspace", "repository", "key"},
+		},
+		{
+			name:               "a workspace's UUID",
+			value:              "{0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}/website/TOKEN",
+			expected:           []string{"{0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}", "website", "TOKEN"},
+			expectedAttributes: []string{"workspace", "repository", "key"},
+		},
+		{
+			name:          "a brace without a UUID, which no key starts with",
+			value:         "acme/website/{TOKEN}",
+			expectedError: `"acme/website/{TOKEN}" does not have the form workspace/repository/{uuid} or workspace/repository/key: its uuid, {TOKEN}, is not a UUID in braces`,
+		},
+		{
+			name:          "a key Bitbucket does not take",
+			value:         "acme/website/A-KEY",
+			expectedError: `"acme/website/A-KEY" does not have the form workspace/repository/{uuid} or workspace/repository/key: its key, A-KEY, must hold only ASCII letters, digits and underscores, and not start with a digit`,
+		},
+		{
+			name:          "a workspace in capitals",
+			value:         "ACME/website/TOKEN",
+			expectedError: `"ACME/website/TOKEN" does not have the form workspace/repository/{uuid} or workspace/repository/key: its workspace, ACME, has capitals, which a workspace's slug never has`,
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			actual, err := variableImportID().parse(testCase.value)
+
+			if testCase.expectedError != "" {
+				assert.EqualError(t, err, testCase.expectedError)
+				return
+			}
+
+			require.NoError(t, err)
+			assert.Equal(t, testCase.expected, actual)
+			assert.Equal(t, testCase.expectedAttributes, variableImportID().attributes(actual))
+		})
+	}
 }

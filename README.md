@@ -27,7 +27,7 @@ The [provider's documentation](docs/index.md) explains how it logs in and how it
 
 ## Testing
 
-`make test` runs the unit tests, and Terraform against the fake Bitbucket that go-bitbucket-cloud ships: no credential and no network, and each test has a fake of its own, so the tests run in parallel. `testacc/` holds each resource's and data source's Terraform tests; `internal/provider`'s own tests drive the code every resource shares through `bitbucket_test_object`, a resource only they have. With `BITBUCKET_TEST_WORKSPACE` and a credential in the environment, the tests in `testacc/` run against that workspace instead, and those only the fake can run skip:
+`make test` runs the unit tests, and Terraform against the fake Bitbucket that go-bitbucket-cloud ships: no credential, no network but for the migration tests' first run (below), and each test has a fake of its own, so the tests run in parallel. `testacc/` holds each resource's and data source's Terraform tests; `internal/provider`'s own tests drive the code every resource shares through `bitbucket_test_object`, a resource only they have. With `BITBUCKET_TEST_WORKSPACE` and a credential in the environment, the tests in `testacc/` run against that workspace instead, and those only the fake can run skip:
 
 ```sh
 export BITBUCKET_EMAIL=someone@example.com
@@ -35,7 +35,9 @@ export BITBUCKET_API_TOKEN=...
 BITBUCKET_TEST_WORKSPACE=my-test-workspace make test
 ```
 
-The credential needs the scopes that each tested resource's and data source's page under `docs/` names, and `read:project:bitbucket` for the check that the workspace holds no project. Use a workspace kept for these tests: they refuse to start while it holds a project, and so any repository, and fail when it holds one again after them.
+The credential needs the scopes that each tested resource's and data source's page under `docs/` names, and those of the tests' own calls: `read:project:bitbucket`, `admin:project:bitbucket`, `read:repository:bitbucket`, `admin:repository:bitbucket` and `delete:repository:bitbucket` for the project and repository the variables' tests make once per run, and `read:webhook:bitbucket` and `read:runner:bitbucket` for the check that the workspace is empty. Use a workspace kept for these tests: they refuse to start while it holds a project, and so any repository, a pipeline variable, a webhook or a runner, and fail when it holds one again after them.
+
+The migration tests run the `terraform` binary themselves, from `TF_ACC_TERRAFORM_PATH` or the `PATH`, and need the Terraform Registry on a machine's first run, also against the fake: `terraform init` installs the community provider DrFaust92/bitbucket, which users move from, for a state that names it. They keep each release in the user's cache folder and install it from there later, without the network. Against the test workspace they first make variables with that provider, logged in with the same API token; with `BITBUCKET_DRFAUST92_STATE` set to a folder, they keep there the state it wrote. Against the fake they start from `testacc/testdata`, such state with every name and ID made up.
 
 ## Development
 

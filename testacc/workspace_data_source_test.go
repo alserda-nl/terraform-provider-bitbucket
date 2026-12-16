@@ -16,7 +16,7 @@ func TestWorkspaceDataSource_ReadsTheWorkspaceBySlugInAnyCase(t *testing.T) {
 	workspace := b.expectedWorkspace(t)
 
 	resource.Test(t, resource.TestCase{
-		ProtoV6ProviderFactories: factories(),
+		ProtoV6ProviderFactories: factories(t),
 		Steps: []resource.TestStep{
 			{
 				Config: b.providerBlock() + fmt.Sprintf(`
@@ -43,7 +43,7 @@ func TestWorkspaceDataSource_ReadsTheWorkspaceByUUID(t *testing.T) {
 	workspace := b.expectedWorkspace(t)
 
 	resource.Test(t, resource.TestCase{
-		ProtoV6ProviderFactories: factories(),
+		ProtoV6ProviderFactories: factories(t),
 		Steps: []resource.TestStep{
 			{
 				Config: b.providerBlock() + fmt.Sprintf(`
@@ -64,7 +64,7 @@ func TestWorkspaceDataSource_NamesAWorkspaceThatDoesNotExist(t *testing.T) {
 	b := newFake(t)
 
 	resource.Test(t, resource.TestCase{
-		ProtoV6ProviderFactories: factories(),
+		ProtoV6ProviderFactories: factories(t),
 		Steps: []resource.TestStep{
 			{
 				Config: b.providerBlock() + `
