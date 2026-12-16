@@ -549,6 +549,15 @@ func (b *backend) createRepositoryOutside(t *testing.T, p parents, slug, name st
 			t.Errorf("removing the repository %s: %v", slug, err)
 		}
 	})
+
+	// Bitbucket can answer 404 for a repository for a moment after its create, to the delete above too.
+	ctx, cancel := context.WithTimeout(t.Context(), checkTimeout)
+	defer cancel()
+
+	require.NoError(t, untilNoError(ctx, func(ctx context.Context) error {
+		_, err := b.client.Repositories.Get(ctx, b.workspace, slug)
+		return err
+	}))
 }
 
 // expect returns nil when ok, and otherwise an error saying what was expected.

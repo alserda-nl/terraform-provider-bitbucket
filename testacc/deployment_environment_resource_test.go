@@ -348,14 +348,18 @@ func (b *backend) hideFromTwoLists(environment models.DeploymentEnvironment) {
 func (b *backend) switchPipelinesOn(t *testing.T, repository string) []models.DeploymentEnvironment {
 	t.Helper()
 
-	_, err := b.client.Pipelines.UpdateConfig(t.Context(), b.workspace, repository, models.PipelinesConfigRequest{Enabled: true})
-	require.NoError(t, err)
-
 	ctx, cancel := context.WithTimeout(t.Context(), checkTimeout)
 	defer cancel()
 
+	// A new repository's first switch can answer 404 for a moment, as its read can.
+	require.NoError(t, untilNoError(ctx, func(ctx context.Context) error {
+		_, err := b.client.Pipelines.UpdateConfig(ctx, b.workspace, repository, models.PipelinesConfigRequest{Enabled: true})
+		return err
+	}))
+
 	var environments []models.DeploymentEnvironment
-	err = untilNoError(ctx, func(ctx context.Context) error {
+	err := untilNoError(ctx, func(ctx context.Context) error {
+		var err error
 		environments, err = b.client.Deployments.ListEnvironments(ctx, b.workspace, repository)
 		if err == nil && len(environments) < 3 {
 			err = fmt.Errorf("the repository has %d environments, not the three hidden ones yet", len(environments))
