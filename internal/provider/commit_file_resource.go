@@ -324,7 +324,11 @@ func (r *commitFileResource) importForm() importID {
 
 // splitBranch splits rest into the branch the repository has and the path that follows it.
 func (r *commitFileResource) splitBranch(ctx context.Context, workspace, repository, rest string) (string, string, error) {
-	for i := strings.Index(rest, "/"); i >= 0; i = nextSlash(rest, i) {
+	for i := range len(rest) {
+		if rest[i] != '/' {
+			continue
+		}
+
 		branch, filePath := rest[:i], rest[i+1:]
 
 		_, err := r.data.client.Refs.GetBranch(ctx, workspace, repository, branch)
@@ -341,16 +345,6 @@ func (r *commitFileResource) splitBranch(ctx context.Context, workspace, reposit
 	}
 
 	return "", "", fmt.Errorf("repository %s has no branch that the start of %s names", repository, rest)
-}
-
-// nextSlash returns the index of the next slash in value after the one at i, or -1.
-func nextSlash(value string, i int) int {
-	next := strings.Index(value[i+1:], "/")
-	if next < 0 {
-		return -1
-	}
-
-	return i + 1 + next
 }
 
 // readFile reads the file at filePath on branch by the branch's name, sending ifNoneMatch, or at the
