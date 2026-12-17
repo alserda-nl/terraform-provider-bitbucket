@@ -463,7 +463,9 @@ func modelChecks(sent models.BranchingModelSettingsUpdate, model *models.Branchi
 		{attribute: "production", sent: sent.Production, answered: model.Production},
 	} {
 		c.addString(branch.attribute+".name", types.StringValue(valueOr(branch.sent.Name, "")), valueOr(branch.answered.Name, ""))
-		c.addBool(branch.attribute+".use_mainbranch", types.BoolValue(branch.sent.UseMainBranch), branch.answered.UseMainBranch)
+		if branch.sent.UseMainBranch != nil {
+			c.addBool(branch.attribute+".use_mainbranch", types.BoolValue(*branch.sent.UseMainBranch), branch.answered.UseMainBranch)
+		}
 		if branch.sent.Enabled != nil {
 			c.addBool(branch.attribute+".enabled", types.BoolValue(*branch.sent.Enabled), valueOr(branch.answered.Enabled, false))
 		}
@@ -552,7 +554,7 @@ func (s branchSettings) plannedUseMainBranch() types.Bool {
 
 // branchUpdate is what a write sends for the branch, with enabled when the branch can be switched off.
 func (s branchSettings) branchUpdate(withEnabled bool) *models.BranchingModelBranchUpdate {
-	update := &models.BranchingModelBranchUpdate{UseMainBranch: s.usesMainBranch()}
+	update := &models.BranchingModelBranchUpdate{UseMainBranch: new(s.usesMainBranch())}
 	if !s.name.IsNull() {
 		update.Name = new(s.name.ValueString())
 	}

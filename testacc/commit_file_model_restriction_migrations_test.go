@@ -307,8 +307,8 @@ func drfaust92ModelUpdate(t *testing.T, stated map[string]any) models.BranchingM
 		return held
 	}
 	branch := func(held map[string]any) *models.BranchingModelBranchUpdate {
-		update := &models.BranchingModelBranchUpdate{}
-		update.UseMainBranch, _ = held["use_mainbranch"].(bool)
+		useMainBranch, _ := held["use_mainbranch"].(bool)
+		update := &models.BranchingModelBranchUpdate{UseMainBranch: &useMainBranch}
 		if name, _ := held["name"].(string); name != "" {
 			update.Name = &name
 		}
