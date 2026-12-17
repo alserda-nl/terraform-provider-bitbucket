@@ -376,8 +376,8 @@ func branchExists(err error) bool {
 	return errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusBadRequest && strings.Contains(apiErr.Error(), "BRANCH_ALREADY_EXISTS")
 }
 
-// branchName refuses a name git or Bitbucket refuses for a branch, or by git's rules alone for a pipelines
-// source branch, which Bitbucket checks so.
+// branchName refuses a name Bitbucket refuses for a branch, or with source, for a pipelines source branch,
+// which Bitbucket checks by git's rules alone.
 type branchName struct {
 	// source checks a pipelines source branch.
 	source bool
