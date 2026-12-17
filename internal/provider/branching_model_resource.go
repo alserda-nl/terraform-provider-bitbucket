@@ -68,6 +68,11 @@ var branchTypeTypes = map[string]attr.Type{
 	"prefix":  types.StringType,
 }
 
+// branchTypeElement is the type of an element of the branch_type set.
+//
+//nolint:gochecknoglobals // a fixed table of the schema's
+var branchTypeElement = types.ObjectType{AttrTypes: branchTypeTypes}
+
 // branchingModelModel is bitbucket_branching_model's arguments and attributes. An argument left out
 // stands for Bitbucket's default, which the provider sends.
 type branchingModelModel struct {
@@ -819,10 +824,10 @@ func (m branchingModelModel) answeredBranchTypes(answered []models.BranchType) (
 	}
 
 	if len(elements) == 0 && m.BranchType.IsNull() {
-		return types.SetNull(types.ObjectType{AttrTypes: branchTypeTypes}), diags
+		return types.SetNull(branchTypeElement), diags
 	}
 
-	set, setDiags := types.SetValue(types.ObjectType{AttrTypes: branchTypeTypes}, elements)
+	set, setDiags := types.SetValue(branchTypeElement, elements)
 	diags.Append(setDiags...)
 
 	return set, diags
@@ -932,7 +937,7 @@ func plannedBranchTypes(configured types.Set) (types.Set, diag.Diagnostics) {
 		elements = append(elements, planned)
 	}
 
-	set, setDiags := types.SetValue(types.ObjectType{AttrTypes: branchTypeTypes}, elements)
+	set, setDiags := types.SetValue(branchTypeElement, elements)
 	diags.Append(setDiags...)
 
 	return set, diags
@@ -1000,7 +1005,7 @@ func branchingModelConversion() drfaust92Conversion[branchingModelModel] {
 func drfaust92BranchTypes(old drfaust92State) (types.Set, diag.Diagnostics) {
 	entries, _ := old["branch_type"].([]any)
 	if len(entries) == 0 {
-		return types.SetNull(types.ObjectType{AttrTypes: branchTypeTypes}), nil
+		return types.SetNull(branchTypeElement), nil
 	}
 
 	var diags diag.Diagnostics
@@ -1017,7 +1022,7 @@ func drfaust92BranchTypes(old drfaust92State) (types.Set, diag.Diagnostics) {
 		elements = append(elements, element)
 	}
 
-	set, setDiags := types.SetValue(types.ObjectType{AttrTypes: branchTypeTypes}, elements)
+	set, setDiags := types.SetValue(branchTypeElement, elements)
 	diags.Append(setDiags...)
 
 	return set, diags
