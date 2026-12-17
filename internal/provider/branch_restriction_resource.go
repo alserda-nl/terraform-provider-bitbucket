@@ -712,11 +712,10 @@ func branchRestrictionConversion() drfaust92Conversion[branchRestrictionModel] {
 			}
 
 			var users []attr.Value
-			if listed, _ := old["users"].([]any); len(listed) > 0 {
-				for _, user := range listed {
-					if name, ok := user.(string); ok {
-						users = append(users, types.StringValue(name))
-					}
+			listed, _ := old["users"].([]any)
+			for _, user := range listed {
+				if name, ok := user.(string); ok {
+					users = append(users, types.StringValue(name))
 				}
 			}
 			usersSet := types.SetNull(types.StringType)
