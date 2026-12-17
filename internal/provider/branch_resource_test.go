@@ -1,7 +1,9 @@
 package provider
 
 import (
+	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -14,6 +16,65 @@ import (
 	"github.com/alserda-nl/go-bitbucket-cloud/fakebitbucket"
 	"github.com/alserda-nl/go-bitbucket-cloud/models"
 )
+
+func TestDeleteBranch_ListsTheCommitsOfTheBranchsHeadCommitNotOfItsName(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	repository := seedWebsite(fake)
+	fake.SeedCommit(repository, models.CommitFiles{Branch: "develop", Files: map[string]string{"a.txt": "a"}})
+	branches := &branchResource{data: &providerData{client: fakeClient(t, fake), credential: "the fake's API token"}}
+	head, err := branches.data.client.Refs.GetBranch(t.Context(), "acme", "website", "develop")
+	require.NoError(t, err)
+
+	resp := deleteBranch(t, branches, "acme", "website", "develop")
+
+	require.Len(t, resp.Diagnostics, 1, "develop holds a commit main lacks")
+	listed := slices.IndexFunc(fake.Requests(), func(request fakebitbucket.Request) bool {
+		return strings.HasSuffix(request.Path, fmt.Sprintf("/commits/%s", head.Target.Hash))
+	})
+	assert.GreaterOrEqual(t, listed, 0, "the commits list names the head commit")
+}
+
+func TestDeleteBranch_FailsForARepositoryAnsweredWithoutItsMainBranch(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	repository := seedWebsite(fake)
+	fake.SeedCommit(repository, models.CommitFiles{Branch: "develop", Files: map[string]string{"a.txt": "a"}})
+	answering := clientWithAnswer(t, fake, func(r *http.Request) bool { return r.URL.Path == "/2.0/repositories/acme/website" },
+		http.StatusOK, `{"type": "repository", "slug": "website"}`)
+	branches := &branchResource{data: &providerData{client: answering, credential: "the fake's API token"}}
+
+	resp := deleteBranch(t, branches, "acme", "website", "develop")
+
+	require.Len(t, resp.Diagnostics, 1)
+	assert.Contains(t, resp.Diagnostics[0].Detail(), "Bitbucket answered repository website without its main branch")
+}
+
+func TestDeleteBranch_FailsForABranchAnsweredWithoutItsHeadCommit(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	repository := seedWebsite(fake)
+	fake.SeedCommit(repository, models.CommitFiles{Branch: "develop", Files: map[string]string{"a.txt": "a"}})
+	answering := clientWithAnswer(t, fake, func(r *http.Request) bool { return strings.HasSuffix(r.URL.Path, "/refs/branches/develop") },
+		http.StatusOK, `{"type": "branch", "name": "develop"}`)
+	branches := &branchResource{data: &providerData{client: answering, credential: "the fake's API token"}}
+
+	resp := deleteBranch(t, branches, "acme", "website", "develop")
+
+	require.Len(t, resp.Diagnostics, 1)
+	assert.Equal(t, "Bitbucket answered branch develop without its head commit.", resp.Diagnostics[0].Detail())
+}
+
+// seedWebsite seeds the repository acme/website with its first commit on its main branch.
+func seedWebsite(fake *fakebitbucket.Server) models.Repository {
+	workspace := fake.SeedWorkspace(fakebitbucket.NewWorkspace(fakebitbucket.Workspace.WithSlug("acme")))
+	project := fake.SeedProject(fakebitbucket.NewProject(fakebitbucket.Project.WithWorkspace(workspace), fakebitbucket.Project.WithKey("WEB")))
+	repository := fake.SeedRepository(fakebitbucket.NewRepository(
+		fakebitbucket.Repository.WithWorkspace(workspace),
+		fakebitbucket.Repository.WithProject(project),
+		fakebitbucket.Repository.WithSlug("website"),
+	))
+	fake.SeedCommit(repository, models.CommitFiles{Files: map[string]string{"README.md": "# Website\n"}})
+
+	return repository
+}
 
 func TestDeleteBranch_CallsABranchGoneOnlyWhenItsOwnReadAnswers404(t *testing.T) {
 	cases := []struct {
@@ -35,14 +96,7 @@ func TestDeleteBranch_CallsABranchGoneOnlyWhenItsOwnReadAnswers404(t *testing.T)
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
 			fake := fakebitbucket.New(t)
-			workspace := fake.SeedWorkspace(fakebitbucket.NewWorkspace(fakebitbucket.Workspace.WithSlug("acme")))
-			project := fake.SeedProject(fakebitbucket.NewProject(fakebitbucket.Project.WithWorkspace(workspace), fakebitbucket.Project.WithKey("WEB")))
-			repository := fake.SeedRepository(fakebitbucket.NewRepository(
-				fakebitbucket.Repository.WithWorkspace(workspace),
-				fakebitbucket.Repository.WithProject(project),
-				fakebitbucket.Repository.WithSlug("website"),
-			))
-			fake.SeedCommit(repository, models.CommitFiles{Files: map[string]string{"README.md": "# Website\n"}})
+			repository := seedWebsite(fake)
 			if testCase.seedBranch {
 				fake.SeedCommit(repository, models.CommitFiles{Branch: "develop", Files: map[string]string{"a.txt": "a"}})
 			}

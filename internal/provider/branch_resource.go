@@ -279,37 +279,13 @@ func (r *branchResource) Delete(ctx context.Context, req resource.DeleteRequest,
 	workspace, repository, name := state.Workspace.ValueString(), state.Repository.ValueString(), state.Name.ValueString()
 	summary := fmt.Sprintf("Cannot delete branch %s", name)
 
-	held, err := r.data.client.Repositories.Get(ctx, workspace, repository)
-	if errors.Is(err, client.ErrNotFound) {
-		return
-	}
-	if err != nil {
-		resp.Diagnostics.Append(callError(summary, err, r.data.credential))
+	gone, guardDiags := r.mergedIntoMain(ctx, workspace, repository, name, summary)
+	resp.Diagnostics.Append(guardDiags...)
+	if gone || resp.Diagnostics.HasError() {
 		return
 	}
 
-	mainBranch := held.MainBranch.Name
-	lacking, err := r.data.client.Commits.List(ctx, workspace, repository, name, []string{mainBranch}, client.WithLimit(lackingCounted+1))
-	if errors.Is(err, client.ErrNotFound) {
-		// Only the branch's own 404 says it is gone, not the list's.
-		_, getErr := r.data.client.Refs.GetBranch(ctx, workspace, repository, name)
-		if errors.Is(getErr, client.ErrNotFound) {
-			return
-		}
-		if getErr != nil {
-			err = getErr
-		}
-	}
-	if err != nil {
-		resp.Diagnostics.Append(callError(summary, err, r.data.credential))
-		return
-	}
-	if len(lacking) > 0 {
-		resp.Diagnostics.Append(commitsLacking(summary, mainBranch, len(lacking)))
-		return
-	}
-
-	err = r.data.client.Refs.DeleteBranch(ctx, workspace, repository, name)
+	err := r.data.client.Refs.DeleteBranch(ctx, workspace, repository, name)
 	var apiErr *client.APIError
 	switch {
 	case err == nil, errors.Is(err, client.ErrNotFound):
@@ -323,6 +299,54 @@ func (r *branchResource) Delete(ctx context.Context, req resource.DeleteRequest,
 	default:
 		resp.Diagnostics.Append(callError(summary, err, r.data.credential))
 	}
+}
+
+// mergedIntoMain returns an error unless the repository's main branch holds every commit of branch
+// name; gone reports a branch or repository Bitbucket no longer has.
+func (r *branchResource) mergedIntoMain(ctx context.Context, workspace, repository, name, summary string) (bool, diag.Diagnostics) {
+	var diags diag.Diagnostics
+	held, err := r.data.client.Repositories.Get(ctx, workspace, repository)
+	if errors.Is(err, client.ErrNotFound) {
+		return true, nil
+	}
+	if err != nil {
+		diags.Append(callError(summary, err, r.data.credential))
+		return false, diags
+	}
+
+	mainBranch := held.MainBranch.Name
+	if mainBranch == "" {
+		diags.AddError(summary, fmt.Sprintf(
+			"Bitbucket answered repository %s without its main branch, so the destroy cannot tell whether the main branch "+
+				"holds the branch's commits.", repository,
+		))
+		return false, diags
+	}
+
+	branch, err := r.data.client.Refs.GetBranch(ctx, workspace, repository, name)
+	if errors.Is(err, client.ErrNotFound) {
+		return true, nil
+	}
+	if err != nil {
+		diags.Append(callError(summary, err, r.data.credential))
+		return false, diags
+	}
+	if branch.Target == nil {
+		diags.AddError(summary, fmt.Sprintf("Bitbucket answered branch %s without its head commit.", name))
+		return false, diags
+	}
+
+	// By the head commit's hash: git takes a tag before a branch of the same name.
+	lacking, err := r.data.client.Commits.List(ctx, workspace, repository, branch.Target.Hash, []string{mainBranch}, client.WithLimit(lackingCounted+1))
+	if err != nil {
+		diags.Append(callError(summary, err, r.data.credential))
+		return false, diags
+	}
+	if len(lacking) > 0 {
+		diags.Append(commitsLacking(summary, mainBranch, len(lacking)))
+	}
+
+	return false, diags
 }
 
 func (r *branchResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
