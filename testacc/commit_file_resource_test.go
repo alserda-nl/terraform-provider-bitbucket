@@ -191,6 +191,8 @@ func TestCommitFile_SaysWhatAnImportIDNamesThatBitbucketDoesNotHave(t *testing.T
 
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
 			resource.Test(t, resource.TestCase{
 				ProtoV6ProviderFactories: factories(t),
 				Steps: []resource.TestStep{

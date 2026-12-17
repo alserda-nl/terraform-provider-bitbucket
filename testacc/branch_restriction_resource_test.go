@@ -109,7 +109,7 @@ func TestBranchRestriction_ExceptsTheUsersAndPipelinesItNames(t *testing.T) {
 }
 
 func TestBranchRestriction_MatchesABranchTypeAndWarnsOfOneTheModelSwitchedOff(t *testing.T) {
-	t.Parallel()
+	// Not parallel: the cases share the repository's branching model.
 	b := newBackend(t)
 	p := b.parents(t)
 	switchedOff := resourceBlock("bitbucket_branching_model",
