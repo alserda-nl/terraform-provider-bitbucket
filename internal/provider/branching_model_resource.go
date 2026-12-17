@@ -192,6 +192,7 @@ func branchTypeAttribute() schema.Attribute {
 			"prefix, such as `feature/`. Bitbucket refuses an enabled type's prefix that is empty or holds a `*`, and " +
 			"prefixes of which one starts with another.",
 		Optional: true,
+		Computed: true,
 		NestedObject: schema.NestedAttributeObject{
 			Attributes: map[string]schema.Attribute{
 				"kind": schema.StringAttribute{
@@ -251,6 +252,13 @@ func (r *branchingModelResource) ModifyPlan(ctx context.Context, req resource.Mo
 	}
 
 	resp.Diagnostics.Append(plan.withDefaults(config)...)
+	if !req.State.Raw.IsNull() {
+		var state branchingModelModel
+		resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+		if plan.makesTheBranchTypesOf(state) {
+			plan.BranchType = state.BranchType
+		}
+	}
 	resp.Diagnostics.Append(resp.Plan.Set(ctx, plan)...)
 	if resp.Diagnostics.HasError() || req.State.Raw.IsNull() {
 		return
@@ -611,6 +619,21 @@ func (m branchingModelModel) branchTypes() []configuredBranchType {
 	}
 
 	return configured
+}
+
+// makesTheBranchTypesOf reports whether the model makes the same four branch types as state, which may
+// hold a kind the model leaves out at its default, so that a model Bitbucket already holds plans nothing.
+func (m branchingModelModel) makesTheBranchTypesOf(state branchingModelModel) bool {
+	if m.BranchType.IsUnknown() || state.BranchType.IsNull() {
+		return false
+	}
+	for _, typed := range m.branchTypes() {
+		if !typed.known {
+			return false
+		}
+	}
+
+	return slices.Equal(m.allBranchTypes(), state.allBranchTypes())
 }
 
 // allBranchTypes returns the four branch types as a write sends them: as configured, or at the default.
