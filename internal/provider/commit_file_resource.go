@@ -430,8 +430,8 @@ func (m commitFileModel) tag() string {
 	return models.FileETag([]byte(m.Content.ValueString()))
 }
 
-// filePathRules refuses a path Bitbucket refuses or commits at another path: one ending in a slash, which it
-// answers 500 for, or one starting with a slash or holding two in a row, a `.` or a `..` part.
+// filePathRules refuses a path Bitbucket refuses or commits at another path: one ending in a slash, which
+// it answers 500 for, or one starting with a slash or holding two in a row, a `.` or a `..` part.
 type filePathRules struct{}
 
 func (filePathRules) Description(context.Context) string {

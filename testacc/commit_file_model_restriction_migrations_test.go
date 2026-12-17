@@ -63,7 +63,13 @@ const (
 // slug, importing the restriction by its id, as DrFaust92's creates do not wait for Bitbucket to show a
 // new object; the commit file has no import that keeps its attributes.
 func drfaust92BranchesConfiguration(workspace, release, slug, branch string, restrictionID int) string {
-	return terraformBlock(requiredProvider{name: "bitbucket", source: drfaust92Source, version: release}) + fmt.Sprintf(`
+	drfaust92 := requiredProvider{
+		name:    "bitbucket",
+		source:  drfaust92Source,
+		version: release,
+	}
+
+	return terraformBlock(drfaust92) + fmt.Sprintf(`
 import {
   to = bitbucket_branch_restriction.restriction
   id = "%[1]s/%[2]s/%[3]d"
@@ -281,7 +287,7 @@ func (b *backend) seededDrFaust92Branches(t *testing.T, release, slug string) st
 	})
 	require.NoError(t, err)
 
-	// The model through the fake's API, which switches the repository off its project's model as Bitbucket does.
+	// The model goes through the fake's API, which switches the repository off its project's model.
 	_, err = b.client.BranchingModel.UpdateSettings(ctx, b.workspace, slug, drfaust92ModelUpdate(t, stateAttributes(t, state, "bitbucket_branching_model")))
 	require.NoError(t, err)
 
@@ -323,6 +329,7 @@ func drfaust92ModelUpdate(t *testing.T, stated map[string]any) models.BranchingM
 		Development: branch(block("development")),
 		Production:  branch(block("production")),
 	}
+
 	types, _ := stated["branch_type"].([]any)
 	for _, listed := range types {
 		held, _ := listed.(map[string]any)

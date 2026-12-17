@@ -117,7 +117,10 @@ func newBranchingModelResource() resource.Resource {
 func branchingModelImportID() importID {
 	return importID{
 		resourceType: branchingModelType,
-		parts:        []importPart{{attribute: "workspace", slug: true}, {attribute: "repository"}},
+		parts: []importPart{
+			{attribute: "workspace", slug: true},
+			{attribute: "repository"},
+		},
 	}
 }
 
@@ -265,6 +268,7 @@ func (r *branchingModelResource) ModifyPlan(ctx context.Context, req resource.Mo
 			plan.BranchType = state.BranchType
 		}
 	}
+
 	resp.Diagnostics.Append(resp.Plan.Set(ctx, plan)...)
 	if resp.Diagnostics.HasError() || req.State.Raw.IsNull() {
 		return
@@ -364,7 +368,7 @@ func (r *branchingModelResource) Update(ctx context.Context, req resource.Update
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
 }
 
-// Delete puts back Bitbucket's default model; default_branch_deletion stays, as Bitbucket ignores a null.
+// Delete puts back Bitbucket's default model; default_branch_deletion stays, as Bitbucket ignores null.
 func (r *branchingModelResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
 	var state branchingModelModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
@@ -662,7 +666,7 @@ func (m branchingModelModel) branchTypes() []configuredBranchType {
 }
 
 // makesTheBranchTypesOf reports whether the model makes the same four branch types as state, which may
-// hold a kind the model leaves out at its default, so that a model Bitbucket already holds plans nothing.
+// hold a kind the model leaves out at its default, so a model Bitbucket already holds plans nothing.
 func (m branchingModelModel) makesTheBranchTypesOf(state branchingModelModel) bool {
 	if m.BranchType.IsUnknown() || state.BranchType.IsNull() {
 		return false
@@ -680,7 +684,11 @@ func (m branchingModelModel) makesTheBranchTypesOf(state branchingModelModel) bo
 func (m branchingModelModel) allBranchTypes() []models.BranchType {
 	configured := make([]models.BranchType, 0, len(branchTypeKinds))
 	for _, typed := range m.branchTypes() {
-		configured = append(configured, models.BranchType{Enabled: typed.enabled, Kind: typed.kind, Prefix: typed.prefix})
+		configured = append(configured, models.BranchType{
+			Enabled: typed.enabled,
+			Kind:    typed.kind,
+			Prefix:  typed.prefix,
+		})
 	}
 
 	return withDefaultBranchTypes(configured)
@@ -760,6 +768,7 @@ func (m branchingModelModel) branchTypeProblems() []string {
 		case utf8.RuneCountInString(sent.Prefix) > prefixLimit:
 			problems = append(problems, fmt.Sprintf("The %s branch type's prefix has %d characters, more than %d.", sent.Kind, utf8.RuneCountInString(sent.Prefix), prefixLimit))
 		}
+
 		enabled = append(enabled, sent)
 	}
 
@@ -779,7 +788,7 @@ func (m branchingModelModel) branchTypeProblems() []string {
 	return problems
 }
 
-// answered sets the model from Bitbucket's answer, keeping branch_does_not_exist, which Bitbucket ignores.
+// answered sets the model from Bitbucket's answer, keeping branch_does_not_exist, which it ignores.
 func (m *branchingModelModel) answered(model *models.BranchingModelSettings) diag.Diagnostics {
 	var diags, objectDiags diag.Diagnostics
 	m.Development, objectDiags = types.ObjectValue(developmentTypes, map[string]attr.Value{
@@ -845,7 +854,11 @@ func (m branchingModelModel) answeredBranchTypes(answered []models.BranchType) (
 func withDefaultBranchTypes(answered []models.BranchType) []models.BranchType {
 	all := make([]models.BranchType, 0, len(branchTypeKinds))
 	for _, kind := range branchTypeKinds {
-		typed := models.BranchType{Enabled: true, Kind: kind, Prefix: kind + "/"}
+		typed := models.BranchType{
+			Enabled: true,
+			Kind:    kind,
+			Prefix:  kind + "/",
+		}
 		if i := slices.IndexFunc(answered, func(t models.BranchType) bool { return t.Kind == kind }); i >= 0 {
 			typed = answered[i]
 		}

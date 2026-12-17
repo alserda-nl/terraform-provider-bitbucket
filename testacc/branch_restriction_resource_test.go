@@ -219,6 +219,7 @@ func TestBranchRestriction_FailsAtOnceForAnAccountBitbucketDoesNotKnow(t *testin
 			creates++
 		}
 	}
+
 	assert.Equal(t, 1, creates, "the creates sent")
 }
 

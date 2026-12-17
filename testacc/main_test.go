@@ -163,7 +163,12 @@ func recordWarnings(t *testing.T, allowed ...string) (map[string]func() (tfproto
 		"bitbucket": func() (tfprotov6.ProviderServer, error) {
 			server, err := providerserver.NewProtocol6WithError(provider.New("test")())()
 
-			return warningsRecorder{ProviderServer: server, test: t, allowed: allowed, recorded: recorded}, err
+			return warningsRecorder{
+				ProviderServer: server,
+				test:           t,
+				allowed:        allowed,
+				recorded:       recorded,
+			}, err
 		},
 	}, recorded
 }

@@ -50,7 +50,7 @@ func TestBranchingModel_IsMadeInTheApplyThatMakesItsRepositoryAndBranch(t *testi
 				}),
 			},
 			{
-				// Left out, the branch types and production go back to Bitbucket's defaults; default_branch_deletion is sent as false.
+				// Left out, the branch types and production go back to Bitbucket's defaults.
 				Config: b.modelConfig(p, slug, "development = { name = bitbucket_branch.test.name }\n  default_branch_deletion = false"),
 				Check: b.modelHolds(t, slug, func(model *models.BranchingModelSettings) error {
 					return errors.Join(
@@ -322,7 +322,7 @@ func (b *backend) changeModelOutside(t *testing.T, slug string, update models.Br
 	require.NoError(t, err)
 }
 
-// prefixes lists a model's branch types as kind=prefix, a disabled one as kind(off)=prefix, in kind order.
+// prefixes lists a model's branch types as kind=prefix, a disabled one as kind(off)=prefix.
 func prefixes(model *models.BranchingModelSettings) []string {
 	listed := make([]string, 0, len(model.BranchTypes))
 	for _, branchType := range model.BranchTypes {
@@ -333,6 +333,7 @@ func prefixes(model *models.BranchingModelSettings) []string {
 
 		listed = append(listed, kind+"="+branchType.Prefix)
 	}
+
 	slices.Sort(listed)
 
 	return listed

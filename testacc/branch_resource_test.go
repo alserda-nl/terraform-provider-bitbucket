@@ -90,7 +90,7 @@ func TestBranch_IsMadeAtItsTargetAndNeverComparesIt(t *testing.T) {
 				ExpectError: regexp.MustCompile(`(?s)Cannot delete branch release/.*lacks\s+2\s+of\s+its\s+commits`),
 			},
 			{
-				// Deleted outside Terraform, it is made again, at the main branch, which the destroy then deletes it from.
+				// Deleted outside Terraform, it is made again at the main branch, and the destroy deletes it.
 				PreConfig: func() {
 					b.deleteBranchOutside(t, p.repository, branch)
 				},

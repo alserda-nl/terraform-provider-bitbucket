@@ -332,7 +332,11 @@ func TestWarningsRecorder_FailsTheTestOnAnApplysWarningThatIsNotAllowed(t *testi
 		},
 	}
 	reported := &reports{}
-	recorder := warningsRecorder{ProviderServer: server, test: reported, recorded: &recordedWarnings{}}
+	recorder := warningsRecorder{
+		ProviderServer: server,
+		test:           reported,
+		recorded:       &recordedWarnings{},
+	}
 
 	_, err := recorder.ApplyResourceChange(t.Context(), &tfprotov6.ApplyResourceChangeRequest{TypeName: "bitbucket_repository_variable"})
 
@@ -349,7 +353,12 @@ func TestWarningsRecorder_RecordsAnAllowedWarning(t *testing.T) {
 		},
 	}
 	reported := &reports{}
-	recorder := warningsRecorder{ProviderServer: server, test: reported, allowed: []string{"Branch type switched off"}, recorded: &recordedWarnings{}}
+	recorder := warningsRecorder{
+		ProviderServer: server,
+		test:           reported,
+		allowed:        []string{"Branch type switched off"},
+		recorded:       &recordedWarnings{},
+	}
 
 	_, err := recorder.ApplyResourceChange(t.Context(), &tfprotov6.ApplyResourceChangeRequest{TypeName: "bitbucket_branch_restriction"})
 

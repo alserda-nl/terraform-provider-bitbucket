@@ -250,7 +250,7 @@ func (r *branchResource) Read(ctx context.Context, req resource.ReadRequest, res
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
 }
 
-// Update saves the plan: every argument but target replaces the branch, and target is used only by the create.
+// Update saves the plan: every argument but target replaces the branch, and only the create uses target.
 func (r *branchResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
 	var plan branchModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
@@ -355,7 +355,7 @@ func (m *branchModel) answered(ctx context.Context, branch *models.Branch) diag.
 	return diags
 }
 
-// nonNil returns values, or an empty list when it is nil, so the state holds an empty list rather than null.
+// nonNil returns values, or an empty list when it is nil, so the state holds an empty list, not null.
 func nonNil(values []string) []string {
 	if values == nil {
 		return []string{}
@@ -371,8 +371,8 @@ func branchExists(err error) bool {
 	return errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusBadRequest && strings.Contains(apiErr.Error(), "BRANCH_ALREADY_EXISTS")
 }
 
-// branchName refuses a name Bitbucket refuses for a branch, or with source, for a pipelines source branch,
-// which Bitbucket checks by git's rules alone.
+// branchName refuses a name Bitbucket refuses for a branch. With source, it checks a pipelines source
+// branch, which Bitbucket checks by git's rules alone.
 type branchName struct {
 	// source checks a pipelines source branch.
 	source bool

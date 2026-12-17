@@ -80,7 +80,7 @@ var exceptingKinds = []string{"push", "restrict_merges"}
 //nolint:gochecknoglobals // a fixed table of Bitbucket's
 var restrictionBranchTypes = []string{"development", "production", models.BranchTypeBugfix, models.BranchTypeFeature, models.BranchTypeHotfix, models.BranchTypeRelease}
 
-// duplicateRestriction finds the id in Bitbucket's 409 for a restriction that exists: "... (id=42001001)".
+// duplicateRestriction finds the id in Bitbucket's 409 for an existing restriction: "... (id=42001001)".
 var duplicateRestriction = regexp.MustCompile(`\(id=([0-9]+)\)`)
 
 // branchRestrictionModel is bitbucket_branch_restriction's arguments and attributes.
@@ -133,7 +133,11 @@ func newBranchRestrictionResource() resource.Resource {
 func branchRestrictionImportID() importID {
 	return importID{
 		resourceType: branchRestrictionType,
-		parts:        []importPart{{attribute: "workspace", slug: true}, {attribute: "repository"}, {attribute: "id", number: true}},
+		parts: []importPart{
+			{attribute: "workspace", slug: true},
+			{attribute: "repository"},
+			{attribute: "id", number: true},
+		},
 	}
 }
 
@@ -189,7 +193,7 @@ func restrictionMatchAttributes() map[string]schema.Attribute {
 	}
 }
 
-// restrictionRuleAttributes are the attributes that say what a restriction restricts and whom it excepts.
+// restrictionRuleAttributes are the attributes for what a restriction restricts and whom it excepts.
 func restrictionRuleAttributes() map[string]schema.Attribute {
 	return map[string]schema.Attribute{
 		"kind": schema.StringAttribute{
@@ -598,7 +602,7 @@ func (m branchRestrictionModel) valueProblem() string {
 	return ""
 }
 
-// takesValue reports whether a restriction of kind takes a value: a number of approvals, builds or commits.
+// takesValue reports whether a restriction of kind takes a value: approvals, builds or commits.
 func takesValue(kind string) bool {
 	return kind == commitsBehindKind || slices.Contains(countedKinds, kind)
 }
@@ -718,6 +722,7 @@ func branchRestrictionConversion() drfaust92Conversion[branchRestrictionModel] {
 					users = append(users, types.StringValue(name))
 				}
 			}
+
 			usersSet := types.SetNull(types.StringType)
 			if len(users) > 0 {
 				var setDiags diag.Diagnostics

@@ -279,7 +279,7 @@ func (b *backend) commitFileConfig(p parents, branch, path, content string, argu
 }
 
 // repositoryResource is a provider block that reads again at once against the fake, and a resource of
-// resourceType, named test, in the parents' repository, with arguments after its workspace and repository.
+// resourceType, named test, in the parents' repository, with arguments after the two.
 func (b *backend) repositoryResource(p parents, resourceType string, arguments ...string) string {
 	return b.providerBlock(noWaitsAgainstTheFake(b)...) + resourceBlock(resourceType, slices.Concat([]string{
 		fmt.Sprintf("workspace = %q", b.workspace),
