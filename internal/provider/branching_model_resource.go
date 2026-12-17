@@ -332,6 +332,12 @@ func (r *branchingModelResource) Read(ctx context.Context, req resource.ReadRequ
 	}
 	if overrides.BranchingModel {
 		removeMissing(ctx, resp, "branching model of the repository's own, as it follows its project's", map[string]any{"workspace": workspace, "repository": repository})
+		resp.Diagnostics.AddWarning("Repository follows its project's branching model", fmt.Sprintf(
+			"Repository %s in workspace %s has no branching model of its own, so the plan creates this resource, and the "+
+				"apply switches the repository to a model of its own. A bitbucket_repository with inherit_branching_model "+
+				"true for it switches it back at every apply.",
+			repository, workspace,
+		))
 		return
 	}
 
