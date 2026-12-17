@@ -386,8 +386,11 @@ func (r *deploymentEnvironmentResource) takeOver(ctx context.Context, settings v
 	workspace, repository, name := plan.Workspace.ValueString(), plan.Repository.ValueString(), plan.Name.ValueString()
 	what := fmt.Sprintf("deployment environment %s", name)
 
+	// listed says whether the last list answered, so a list that kept answering 404 shows its own error.
+	listed := false
 	taken, err := callAgain(ctx, settings, what, func() (*models.DeploymentEnvironment, error) {
 		environments, err := r.data.client.Deployments.ListEnvironments(ctx, workspace, repository)
+		listed = err == nil
 		if err != nil {
 			return nil, err
 		}
@@ -400,7 +403,7 @@ func (r *deploymentEnvironmentResource) takeOver(ctx context.Context, settings v
 		return taken, nil
 	})
 	switch {
-	case errors.Is(err, client.ErrNotFound):
+	case listed && errors.Is(err, client.ErrNotFound):
 		diags.Append(environmentImportID().alreadyThere(what, workspace, repository, name))
 		return nil, false
 	case err != nil:
