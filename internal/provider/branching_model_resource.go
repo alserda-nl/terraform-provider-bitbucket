@@ -613,6 +613,16 @@ func (m branchingModelModel) productionOn() bool {
 	return !enabled.IsNull() && !enabled.IsUnknown() && enabled.ValueBool()
 }
 
+// branchTypeValues returns the kind, enabled and prefix of a branch_type element, null when it has none.
+func branchTypeValues(object types.Object) (types.String, types.Bool, types.String) {
+	attributes := object.Attributes()
+	kind, _ := attributes["kind"].(types.String)
+	enabled, _ := attributes["enabled"].(types.Bool)
+	prefix, _ := attributes["prefix"].(types.String)
+
+	return kind, enabled, prefix
+}
+
 // configuredBranchType is a configured branch type with its defaults filled in.
 type configuredBranchType struct {
 	// kind is the type's kind.
@@ -634,10 +644,7 @@ func (m branchingModelModel) branchTypes() []configuredBranchType {
 			continue
 		}
 
-		attributes := object.Attributes()
-		kind, _ := attributes["kind"].(types.String)
-		enabled, _ := attributes["enabled"].(types.Bool)
-		prefix, _ := attributes["prefix"].(types.String)
+		kind, enabled, prefix := branchTypeValues(object)
 		typed := configuredBranchType{
 			kind:    kind.ValueString(),
 			enabled: enabled.IsNull() || enabled.ValueBool(),
@@ -913,10 +920,7 @@ func plannedBranchTypes(configured types.Set) (types.Set, diag.Diagnostics) {
 			continue
 		}
 
-		attributes := object.Attributes()
-		kind, _ := attributes["kind"].(types.String)
-		enabled, _ := attributes["enabled"].(types.Bool)
-		prefix, _ := attributes["prefix"].(types.String)
+		kind, enabled, prefix := branchTypeValues(object)
 		if enabled.IsNull() {
 			enabled = types.BoolValue(true)
 		}
