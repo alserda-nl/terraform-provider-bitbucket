@@ -372,7 +372,7 @@ func TestBranchRestriction_RefusesAtPlanTimeWhatBitbucketWouldRefuse(t *testing.
 		{
 			name:      "a pattern with a branch type",
 			arguments: []string{`kind = "delete"`, `branch_match_kind = "branching_model"`, `branch_type = "feature"`, `pattern = "main"`},
-			expected:  `pattern\s+only\s+with`,
+			expected:  `by\s+branch_type:\s+leave\s+pattern\s+out`,
 		},
 		{
 			name:      "a branching model match without a branch type",

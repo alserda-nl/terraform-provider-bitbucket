@@ -551,7 +551,7 @@ func (m branchRestrictionModel) matchProblems() []restrictionProblem {
 			problems = append(problems, restrictionProblem{attribute: "branch_type", text: "branching_model matches branches by branch_type, which is missing."})
 		}
 		if !pattern.IsNull() && !pattern.IsUnknown() {
-			problems = append(problems, restrictionProblem{attribute: "pattern", text: "Bitbucket takes pattern only with branch_match_kind glob."})
+			problems = append(problems, restrictionProblem{attribute: "pattern", text: "branching_model matches branches by branch_type: leave pattern out."})
 		}
 
 		return problems
