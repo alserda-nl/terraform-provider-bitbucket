@@ -91,5 +91,5 @@ The [`terraform import` command](https://developer.hashicorp.com/terraform/cli/c
 
 ```shell
 # By the workspace, the repository and the restriction's id:
-terraform import bitbucket_branch_restriction.approvals 'acme/website/84001215'
+terraform import bitbucket_branch_restriction.approvals 'acme/website/42001001'
 ```

@@ -80,7 +80,7 @@ var exceptingKinds = []string{"push", "restrict_merges"}
 //nolint:gochecknoglobals // a fixed table of Bitbucket's
 var restrictionBranchTypes = []string{"development", "production", models.BranchTypeBugfix, models.BranchTypeFeature, models.BranchTypeHotfix, models.BranchTypeRelease}
 
-// duplicateRestriction finds the id in Bitbucket's 409 for a restriction that exists: "... (id=84001215)".
+// duplicateRestriction finds the id in Bitbucket's 409 for a restriction that exists: "... (id=42001001)".
 var duplicateRestriction = regexp.MustCompile(`\(id=([0-9]+)\)`)
 
 // branchRestrictionModel is bitbucket_branch_restriction's arguments and attributes.

@@ -158,8 +158,8 @@ func TestImportID_ParseTakesAWholeNumberForANumberPart(t *testing.T) {
 	}{
 		{
 			name:     "a restriction's id",
-			value:    "acme/website/84001215",
-			expected: []string{"acme", "website", "84001215"},
+			value:    "acme/website/42001001",
+			expected: []string{"acme", "website", "42001001"},
 		},
 		{
 			name:          "an id with a letter",

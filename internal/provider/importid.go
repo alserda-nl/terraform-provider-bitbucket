@@ -16,7 +16,7 @@ import (
 // bracedUUID is a UUID in braces, as Bitbucket writes them: {0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}.
 var bracedUUID = regexp.MustCompile(`^\{[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\}$`)
 
-// wholeNumber is a whole number without a sign, as an id Bitbucket counts up: 84001215.
+// wholeNumber is a whole number without a sign, as an id Bitbucket counts up: 42001001.
 var wholeNumber = regexp.MustCompile(`^[0-9]+$`)
 
 // lowercaseUUID is a UUID in braces as Bitbucket writes it, in lowercase.
