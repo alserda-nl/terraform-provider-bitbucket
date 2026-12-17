@@ -894,6 +894,9 @@ func (m *branchingModelModel) withDefaults(config branchingModelModel) diag.Diag
 		"branch_does_not_exist": development.branchDoesNotExist,
 	})
 	diags.Append(objectDiags...)
+	if config.Development.IsUnknown() {
+		m.Development = types.ObjectUnknown(developmentTypes)
+	}
 
 	production := branchSettingsOf(config.Production)
 	enabled := production.enabled
@@ -907,6 +910,9 @@ func (m *branchingModelModel) withDefaults(config branchingModelModel) diag.Diag
 		"branch_does_not_exist": production.branchDoesNotExist,
 	})
 	diags.Append(objectDiags...)
+	if config.Production.IsUnknown() {
+		m.Production = types.ObjectUnknown(productionTypes)
+	}
 
 	branchTypes, typesDiags := plannedBranchTypes(config.BranchType)
 	diags.Append(typesDiags...)

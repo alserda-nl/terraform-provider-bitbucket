@@ -79,6 +79,31 @@ func TestBranchingModel_IsMadeInTheApplyThatMakesItsRepositoryAndBranch(t *testi
 	})
 }
 
+func TestBranchingModel_TakesABranchThatIsKnownOnlyAtTheApply(t *testing.T) {
+	t.Parallel()
+	b := newBackend(t)
+	p := b.parents(t)
+	slug := "tfacc-model-unknown"
+	// terraform_data's output is unknown until the apply, so the whole development object is too.
+	config := b.modelConfig(p, slug, "development = terraform_data.development.output") + `
+resource "terraform_data" "development" {
+  input = { name = bitbucket_branch.test.name }
+}
+`
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(t),
+		Steps: []resource.TestStep{
+			{
+				Config: config,
+				Check: b.modelHolds(t, slug, func(model *models.BranchingModelSettings) error {
+					return expect(model.Development.Name != nil && *model.Development.Name == "develop", "development on develop")
+				}),
+			},
+		},
+	})
+}
+
 func TestBranchingModel_TurnsEveryTypeOffAndLeavesDefaultBranchDeletionAsBitbucketHasIt(t *testing.T) {
 	t.Parallel()
 	b := newBackend(t)
