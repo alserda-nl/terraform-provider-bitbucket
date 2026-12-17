@@ -306,6 +306,51 @@ func TestBranchingModel_RefusesAtPlanTimeWhatBitbucketWouldRefuse(t *testing.T) 
 	}
 }
 
+func TestBranchingModel_LeavesWhatIsOffOutOfItsPlanTimeRules(t *testing.T) {
+	t.Parallel()
+	b := newBackend(t)
+	p := b.parents(t)
+
+	cases := []struct {
+		name  string
+		model string
+	}{
+		{
+			name:  "a type that is off with an empty prefix",
+			model: `branch_type = [{ kind = "release", enabled = false, prefix = "" }]`,
+		},
+		{
+			name:  "a type that is off with a prefix starting with another's",
+			model: `branch_type = [{ kind = "feature", prefix = "x/" }, { kind = "bugfix", enabled = false, prefix = "x/y/" }]`,
+		},
+		{
+			name:  "a production that is off without a branch",
+			model: `production = { enabled = false, use_mainbranch = false }`,
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			resource.Test(t, resource.TestCase{
+				ProtoV6ProviderFactories: factories(t),
+				Steps: []resource.TestStep{
+					{
+						Config: b.providerBlock() + resourceBlock("bitbucket_branching_model",
+							fmt.Sprintf("workspace = %q", b.workspace),
+							fmt.Sprintf("repository = %q", p.repository),
+							testCase.model,
+						),
+						PlanOnly:           true,
+						ExpectNonEmptyPlan: true,
+					},
+				},
+			})
+		})
+	}
+}
+
 // modelConfig is a repository called slug in the parents' project, with its first commit, a develop
 // branch, and the test model holding the model's arguments; an empty model leaves the model out.
 func (b *backend) modelConfig(p parents, slug, model string) string {
