@@ -1,0 +1,187 @@
+package provider
+
+import (
+	"testing"
+
+	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// The UUIDs of the conversions' entries.
+const (
+	projectUUID     = "{6d1e4b2a-8c3f-4e5d-9a7b-1c2d3e4f5a6b}"
+	repositoryUUID  = "{0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}"
+	environmentUUID = "{4f9c2a71-3d8e-4b6a-9c0d-2e7f1a5b8c3d}"
+)
+
+func TestProjectConversion_ConvertsDrFaust92sProject(t *testing.T) {
+	cases := []struct {
+		name     string
+		entry    string
+		expected projectModel
+	}{
+		{
+			name: "with the avatar address Bitbucket answers",
+			entry: `{"description": "The website.", "has_publicly_visible_repos": true, "id": "acme/WEB", "is_private": false,
+				"key": "WEB", "link": [{"avatar": [{"href": "https://bitbucket.org/account/user/acme/projects/WEB/avatar/32?ts=1"}]}],
+				"name": "Website", "owner": "acme", "uuid": "` + projectUUID + `"}`,
+			expected: projectModel{
+				Workspace:               types.StringValue("acme"),
+				Key:                     types.StringValue("WEB"),
+				Name:                    types.StringValue("Website"),
+				Description:             types.StringValue("The website."),
+				IsPrivate:               types.BoolValue(false),
+				Avatar:                  types.StringNull(),
+				UUID:                    types.StringValue(projectUUID),
+				HasPubliclyVisibleRepos: types.BoolValue(true),
+				resourceSettings:        noSettings(t.Context()),
+			},
+		},
+		{
+			name: "without a description or a link",
+			entry: `{"description": null, "has_publicly_visible_repos": false, "id": "acme/WEB", "is_private": true,
+				"key": "WEB", "link": [], "name": "Website", "owner": "acme", "uuid": "` + projectUUID + `"}`,
+			expected: projectModel{
+				Workspace:               types.StringValue("acme"),
+				Key:                     types.StringValue("WEB"),
+				Name:                    types.StringValue("Website"),
+				Description:             types.StringValue(""),
+				IsPrivate:               types.BoolValue(true),
+				Avatar:                  types.StringNull(),
+				UUID:                    types.StringValue(projectUUID),
+				HasPubliclyVisibleRepos: types.BoolValue(false),
+				resourceSettings:        noSettings(t.Context()),
+			},
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			actual, diags := projectConversion().convert(t.Context(), drfaust92StateOf(t, testCase.entry))
+
+			require.Empty(t, diags)
+			assert.Equal(t, testCase.expected, actual)
+		})
+	}
+}
+
+func TestRepositoryConversion_ConvertsDrFaust92sRepository(t *testing.T) {
+	cases := []struct {
+		name     string
+		entry    string
+		expected repositoryModel
+	}{
+		{
+			name:     "with the arguments DrFaust92 defaults",
+			entry:    repositoryEntry(`"fork_policy": "allow_forks", "has_issues": false, "has_wiki": false, "language": ""`),
+			expected: convertedRepository(t, "", types.BoolNull(), types.BoolNull()),
+		},
+		{
+			name:     "with a language and the dropped arguments set",
+			entry:    repositoryEntry(`"fork_policy": "allow_forks", "has_issues": true, "has_wiki": true, "language": "go"`),
+			expected: convertedRepository(t, "go", types.BoolValue(true), types.BoolValue(true)),
+		},
+		{
+			name:     "without a fork policy",
+			entry:    repositoryEntry(`"fork_policy": "", "has_issues": false, "has_wiki": false, "language": ""`),
+			expected: convertedRepository(t, "", types.BoolNull(), types.BoolNull()),
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			actual, diags := repositoryConversion().convert(t.Context(), drfaust92StateOf(t, testCase.entry))
+
+			require.Empty(t, diags)
+			assert.Equal(t, testCase.expected, actual)
+		})
+	}
+}
+
+func TestDeploymentEnvironmentConversion_ConvertsDrFaust92sDeployment(t *testing.T) {
+	cases := []struct {
+		name              string
+		restrictions      string
+		expectedAdminOnly bool
+	}{
+		{
+			name:              "only admins may deploy",
+			restrictions:      `[{"admin_only": true}]`,
+			expectedAdminOnly: true,
+		},
+		{
+			name:              "without restrictions",
+			restrictions:      `[]`,
+			expectedAdminOnly: false,
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			entry := `{"id": "acme/website:` + environmentUUID + `", "name": "My Review App", "repository": "acme/website",
+				"restrictions": ` + testCase.restrictions + `, "stage": "Test", "uuid": "` + environmentUUID + `"}`
+
+			actual, diags := deploymentEnvironmentConversion().convert(t.Context(), drfaust92StateOf(t, entry))
+
+			require.Empty(t, diags)
+			assert.Equal(t, deploymentEnvironmentModel{
+				Workspace:        types.StringValue("acme"),
+				Repository:       types.StringValue("website"),
+				Name:             types.StringValue("My Review App"),
+				EnvironmentType:  types.StringValue("Test"),
+				Restrictions:     restrictionsOf(testCase.expectedAdminOnly),
+				Slug:             types.StringValue("my-review-app"),
+				Hidden:           types.BoolValue(false),
+				UUID:             types.StringValue(environmentUUID),
+				resourceSettings: noSettings(t.Context()),
+			}, actual)
+		})
+	}
+}
+
+// drfaust92StateOf reads an entry of DrFaust92's state as Terraform stores it.
+func drfaust92StateOf(t *testing.T, entry string) drfaust92State {
+	t.Helper()
+
+	state, err := readDrFaust92State(&tfprotov6.RawState{JSON: []byte(entry)})
+	require.NoError(t, err)
+
+	return state
+}
+
+// repositoryEntry is DrFaust92's entry of a repository, with the arguments that vary added.
+func repositoryEntry(varying string) string {
+	return `{"clone_https": "https://bitbucket.org/acme/website.git", "clone_ssh": "git@bitbucket.org:acme/website.git",
+		"description": "", "id": "acme/website", "inherit_branching_model": true, "inherit_default_merge_strategy": false,
+		"is_private": true, "link": [{"avatar": [{"href": "https://bytebucket.org/ravatar/%7B0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f%7D?ts=default"}]}],
+		"name": "Website", "owner": "acme", "pipelines_enabled": true, "project_key": "WEB",
+		"scm": "git", "slug": "website", "uuid": "` + repositoryUUID + `", "website": "", ` + varying + `}`
+}
+
+// convertedRepository is repositoryEntry's repository converted, with the values that vary.
+func convertedRepository(t *testing.T, language string, hasIssues, hasWiki types.Bool) repositoryModel {
+	return repositoryModel{
+		Workspace:                   types.StringValue("acme"),
+		Name:                        types.StringValue("Website"),
+		Slug:                        types.StringValue("website"),
+		ProjectKey:                  types.StringValue("WEB"),
+		IsPrivate:                   types.BoolValue(true),
+		Description:                 types.StringValue(""),
+		Website:                     types.StringValue(""),
+		ForkPolicy:                  types.StringValue("allow_forks"),
+		Language:                    types.StringValue(language),
+		HasIssues:                   hasIssues,
+		HasWiki:                     hasWiki,
+		SCM:                         types.StringValue("git"),
+		PipelinesEnabled:            types.BoolValue(true),
+		InheritBranchingModel:       types.BoolValue(true),
+		InheritDefaultMergeStrategy: types.BoolValue(false),
+		Avatar:                      types.StringNull(),
+		UUID:                        types.StringValue(repositoryUUID),
+		CloneHTTPS:                  types.StringValue("https://bitbucket.org/acme/website.git"),
+		CloneSSH:                    types.StringValue("git@bitbucket.org:acme/website.git"),
+		resourceSettings:            noSettings(t.Context()),
+	}
+}

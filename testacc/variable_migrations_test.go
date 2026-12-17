@@ -21,7 +21,7 @@ import (
 // made, one file per release, from which the fake's runs are made.
 const envDrFaust92State = "BITBUCKET_DRFAUST92_STATE"
 
-// drfaust92Release is a DrFaust92 release a migration starts from, and the variables it can make.
+// drfaust92Release is a DrFaust92 release a migration starts from, and what it can make.
 type drfaust92Release struct {
 	// version is the release.
 	version string
@@ -305,15 +305,18 @@ func (b *backend) seededDrFaust92Start(t *testing.T, release drfaust92Release, p
 // name, and each instance's attributes.
 type drfaust92Entries struct {
 	// Resources are the state's resources.
-	Resources []struct {
-		// Type is the resource's type.
-		Type string `json:"type"`
-		// Name is the resource's name in DrFaust92's configuration.
-		Name string `json:"name"`
-		// Instances are the resource's instances, with their attributes.
-		Instances []struct {
-			// Attributes are the instance's attributes as DrFaust92's provider wrote them.
-			Attributes map[string]any `json:"attributes"`
-		} `json:"instances"`
-	} `json:"resources"`
+	Resources []drfaust92Resource `json:"resources"`
+}
+
+// drfaust92Resource is one resource of DrFaust92's state.
+type drfaust92Resource struct {
+	// Type is the resource's type.
+	Type string `json:"type"`
+	// Name is the resource's name in DrFaust92's configuration.
+	Name string `json:"name"`
+	// Instances are the resource's instances, with their attributes.
+	Instances []struct {
+		// Attributes are the instance's attributes as DrFaust92's provider wrote them.
+		Attributes map[string]any `json:"attributes"`
+	} `json:"instances"`
 }

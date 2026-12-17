@@ -1,6 +1,7 @@
 package testacc
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -193,8 +194,10 @@ func (r *terraformRun) migrate(route route, release, providerBlock string, resou
 
 // migrated is one resource of a migration test.
 type migrated struct {
-	// resourceType is the type, the same in both providers.
+	// resourceType is our type.
 	resourceType string
+	// drfaust92Type is DrFaust92's type where it differs, such as bitbucket_deployment.
+	drfaust92Type string
 	// name is the resource's name in DrFaust92's configuration.
 	name string
 	// arguments are our arguments, one a line, such as `key = "TOKEN"`.
@@ -202,15 +205,18 @@ type migrated struct {
 }
 
 // ourConfiguration returns the configuration with our provider: each resource at the address it had,
-// or with a moved block to a new one, ours_ and its name. It pins DrFaust92's provider at release,
-// which init installs for the state, as it would otherwise take DrFaust92's latest.
+// or with a moved block to a new one, ours_ and its name; a renamed type moves with a moved block on
+// every route. It pins DrFaust92's provider at release, which init installs for the state, as it would
+// otherwise take DrFaust92's latest.
 func ourConfiguration(route route, release string, resources []migrated) string {
 	configuration := terraformBlock(ourProvider(), requiredProvider{name: "drfaust92", source: drfaust92Source, version: release})
 	for _, resource := range resources {
-		name := resource.name
+		from, name := cmp.Or(resource.drfaust92Type, resource.resourceType), resource.name
 		if route == movedBlock {
 			name = "ours_" + resource.name
-			configuration += fmt.Sprintf("\nmoved {\n  from = %s.%s\n  to   = %s.%s\n}\n", resource.resourceType, resource.name, resource.resourceType, name)
+		}
+		if route == movedBlock || from != resource.resourceType {
+			configuration += fmt.Sprintf("\nmoved {\n  from = %s.%s\n  to   = %s.%s\n}\n", from, resource.name, resource.resourceType, name)
 		}
 
 		configuration += fmt.Sprintf("\nresource %q %q {\n  %s\n}\n", resource.resourceType, name, strings.Join(resource.arguments, "\n  "))

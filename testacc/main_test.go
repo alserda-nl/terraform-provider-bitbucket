@@ -18,6 +18,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/stretchr/testify/require"
 
 	"github.com/alserda-nl/go-bitbucket-cloud/client"
@@ -85,6 +86,16 @@ func (b *backend) waitUntilEmpty() error {
 	return nil
 }
 
+// eventually is a check that passes once check returns no error, called until checkTimeout runs out.
+func eventually(check func(context.Context) error) resource.TestCheckFunc {
+	return func(*terraform.State) error {
+		ctx, cancel := context.WithTimeout(context.Background(), checkTimeout)
+		defer cancel()
+
+		return untilNoError(ctx, check)
+	}
+}
+
 // untilNoError calls call through client.Verify until it returns no error, and returns its last
 // error when the calls run out.
 func untilNoError(ctx context.Context, call func(context.Context) error) error {
@@ -98,6 +109,17 @@ func untilNoError(ctx context.Context, call func(context.Context) error) error {
 	}
 
 	return err
+}
+
+// untilShown waits until get reads an object the test made outside Terraform: Bitbucket can answer 404
+// for one for a moment after its create, to a clean-up's delete too.
+func untilShown(t *testing.T, get func(context.Context) error) {
+	t.Helper()
+
+	ctx, cancel := context.WithTimeout(t.Context(), checkTimeout)
+	defer cancel()
+
+	require.NoError(t, untilNoError(ctx, get))
 }
 
 // checkedTestWorkspace returns the backend of the workspace BITBUCKET_TEST_WORKSPACE names, once it
@@ -261,7 +283,8 @@ func (b *backend) checkEmpty(ctx context.Context) error {
 
 	return fmt.Errorf(
 		"the test workspace is not empty: %s holds %s. A run stopped before its cleanup leaves the project %s with "+
-			"the repository %s, and workspace variables whose keys start with TFACC_; delete the repository before its project",
+			"the repository %s and repositories whose slugs start with tfacc-, projects whose keys start with TFACC_, and "+
+			"workspace variables whose keys start with TFACC_; delete the repositories before their projects",
 		b.workspace, strings.Join(held, ", and "), testProjectKey, testRepository,
 	)
 }

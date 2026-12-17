@@ -22,11 +22,15 @@ import (
 // ignoring it unless a request needs it to tell providers apart.
 const drfaust92Address = "/drfaust92/bitbucket"
 
+// ourAddress is the end of our own provider's address, which terraform state replace-provider gives
+// DrFaust92's entries while they keep its schema version 0.
+const ourAddress = "/alserda-nl/bitbucket"
+
 // drfaust92Conversion turns a state entry of DrFaust92's, the community provider DrFaust92/bitbucket
 // that users move from, into one of ours, both ways Terraform hands one
 // over: a moved block calls MoveState, and a provider switch at the same address or `terraform state
 // replace-provider` calls UpgradeState from version 0. A type we renamed, such as bitbucket_deployment
-// or bitbucket_pipeline_ssh_key, arrives through a moved block only: a switch keeps DrFaust92's name.
+// or bitbucket_pipeline_ssh_key, arrives through a moved block on every route: a switch keeps its name.
 // The test resource's objectConversion, in drfaust92_test.go, shows how a resource uses it.
 type drfaust92Conversion[T any] struct {
 	// typeName is DrFaust92's type, such as bitbucket_deployment for our bitbucket_deployment_environment.
@@ -45,7 +49,7 @@ func (c drfaust92Conversion[T]) movers() []resource.StateMover {
 	return []resource.StateMover{
 		{
 			StateMover: func(ctx context.Context, req resource.MoveStateRequest, resp *resource.MoveStateResponse) {
-				if req.SourceTypeName != c.typeName || !strings.HasSuffix(strings.ToLower(req.SourceProviderAddress), drfaust92Address) {
+				if req.SourceTypeName != c.typeName || !fromDrFaust92(req.SourceProviderAddress, req.SourceSchemaVersion) {
 					return
 				}
 
@@ -53,6 +57,14 @@ func (c drfaust92Conversion[T]) movers() []resource.StateMover {
 			},
 		},
 	}
+}
+
+// fromDrFaust92 reports whether an entry under address at version was written by DrFaust92's provider:
+// under its address, or under ours at its version 0, after terraform state replace-provider.
+func fromDrFaust92(address string, version int64) bool {
+	address = strings.ToLower(address)
+
+	return strings.HasSuffix(address, drfaust92Address) || (strings.HasSuffix(address, ourAddress) && version == 0)
 }
 
 // upgraders returns the resource's UpgradeState, which converts an entry at version 0.
@@ -145,6 +157,30 @@ func (s drfaust92State) StringAt(name string) types.String {
 	}
 
 	return types.StringValue(value)
+}
+
+// TextAt returns a string attribute as StringAt does, but keeps an empty one: for an attribute whose
+// empty value Bitbucket answers too, such as a repository's language.
+func (s drfaust92State) TextAt(name string) types.String {
+	value, ok := s[name].(string)
+	if !ok {
+		return types.StringNull()
+	}
+
+	return types.StringValue(value)
+}
+
+// BlockAt returns the one entry of a block DrFaust92 keeps as a list of at most one, such as
+// restrictions, and nil when the list is missing or empty: old.BlockAt("restrictions").BoolAt("admin_only").
+func (s drfaust92State) BlockAt(name string) drfaust92State {
+	entries, _ := s[name].([]any)
+	if len(entries) == 0 {
+		return nil
+	}
+
+	entry, _ := entries[0].(map[string]any)
+
+	return entry
 }
 
 // BoolAt returns a bool attribute, null when it is missing or not a bool.

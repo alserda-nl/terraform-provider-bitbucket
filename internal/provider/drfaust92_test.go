@@ -277,6 +277,10 @@ func TestDrFaust92Conversion_MovesDrFaust92sEntry(t *testing.T) {
 			name:    "from another host",
 			address: "terraform.example.com/drfaust92/bitbucket",
 		},
+		{
+			name:    "under our address, at DrFaust92's version, as terraform state replace-provider leaves it",
+			address: "registry.terraform.io/alserda-nl/bitbucket",
+		},
 	}
 
 	for _, testCase := range cases {
@@ -300,9 +304,10 @@ func TestDrFaust92Conversion_MovesDrFaust92sEntry(t *testing.T) {
 
 func TestDrFaust92Conversion_LeavesAnotherProvidersEntry(t *testing.T) {
 	cases := []struct {
-		name     string
-		address  string
-		typeName string
+		name          string
+		address       string
+		typeName      string
+		schemaVersion int64
 	}{
 		{
 			name:     "another provider's entry of the same type",
@@ -314,6 +319,12 @@ func TestDrFaust92Conversion_LeavesAnotherProvidersEntry(t *testing.T) {
 			address:  "registry.terraform.io/drfaust92/bitbucket",
 			typeName: "bitbucket_repository",
 		},
+		{
+			name:          "an entry of ours, past DrFaust92's version",
+			address:       "registry.terraform.io/alserda-nl/bitbucket",
+			typeName:      "bitbucket_test_object",
+			schemaVersion: 1,
+		},
 	}
 
 	for _, testCase := range cases {
@@ -323,6 +334,7 @@ func TestDrFaust92Conversion_LeavesAnotherProvidersEntry(t *testing.T) {
 			resp, err := server.MoveResourceState(t.Context(), &tfprotov6.MoveResourceStateRequest{
 				SourceProviderAddress: testCase.address,
 				SourceTypeName:        testCase.typeName,
+				SourceSchemaVersion:   testCase.schemaVersion,
 				SourceState:           &tfprotov6.RawState{JSON: []byte(drfaust92Entry)},
 				TargetTypeName:        "bitbucket_test_object",
 			})
