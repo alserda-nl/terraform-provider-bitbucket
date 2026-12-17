@@ -57,7 +57,7 @@ resource "bitbucket_branching_model" "website" {
 
 ### Optional
 
-- `branch_type` (Attributes Set) The branch types and their prefixes. A kind left out is on, with its kind and a slash as its prefix, such as `feature/`. Bitbucket refuses an enabled type's prefix that is empty or holds a `*`, and prefixes of which one starts with another. (see [below for nested schema](#nestedatt--branch_type))
+- `branch_type` (Attributes Set) The branch types and their prefixes. A kind left out is on, with its kind and a slash as its prefix, such as `feature/`. Bitbucket refuses an enabled type's prefix that is empty, holds a `*` or starts another enabled type's prefix. (see [below for nested schema](#nestedatt--branch_type))
 - `default_branch_deletion` (Boolean) Whether merging a pull request deletes its source branch by default. Left out, it stays as Bitbucket has it: null until someone sets it.
 - `development` (Attributes) The branch that features are merged into. Left out, the main branch. (see [below for nested schema](#nestedatt--development))
 - `production` (Attributes) The branch that is deployed to production. Left out, off. (see [below for nested schema](#nestedatt--production))
@@ -83,7 +83,7 @@ Optional:
 Optional:
 
 - `branch_does_not_exist` (Boolean, Deprecated) Accepted for configurations written for other providers; Bitbucket ignores it.
-- `name` (String) The branch's name, with `use_mainbranch` false. Bitbucket refuses a model that names a branch the repository does not have.
+- `name` (String) The branch's name, with `use_mainbranch` false. Bitbucket refuses a name the repository has no branch of, except for a production branch that is off.
 - `use_mainbranch` (Boolean) Whether the branch is the repository's main branch. Left out, true when `name` is left out and false otherwise.
 
 
@@ -94,7 +94,7 @@ Optional:
 
 - `branch_does_not_exist` (Boolean, Deprecated) Accepted for configurations written for other providers; Bitbucket ignores it.
 - `enabled` (Boolean) Whether the model has a production branch. False by default; Bitbucket keeps what it is sent for a production branch that is off.
-- `name` (String) The branch's name, with `use_mainbranch` false. Bitbucket refuses a model that names a branch the repository does not have.
+- `name` (String) The branch's name, with `use_mainbranch` false. Bitbucket refuses a name the repository has no branch of, except for a production branch that is off.
 - `use_mainbranch` (Boolean) Whether the branch is the repository's main branch. Left out, true when `name` is left out and false otherwise.
 
 

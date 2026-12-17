@@ -167,8 +167,8 @@ func (r *branchingModelResource) Schema(ctx context.Context, _ resource.SchemaRe
 func modelBranchAttribute(description string, more map[string]schema.Attribute) schema.Attribute {
 	attributes := map[string]schema.Attribute{
 		"name": schema.StringAttribute{
-			MarkdownDescription: "The branch's name, with `use_mainbranch` false. Bitbucket refuses a model that names a " +
-				"branch the repository does not have.",
+			MarkdownDescription: "The branch's name, with `use_mainbranch` false. Bitbucket refuses a name the repository " +
+				"has no branch of, except for a production branch that is off.",
 			Optional:   true,
 			Validators: []validator.String{stringvalidator.LengthAtLeast(1)},
 		},
@@ -198,8 +198,8 @@ func modelBranchAttribute(description string, more map[string]schema.Attribute) 
 func branchTypeAttribute() schema.Attribute {
 	return schema.SetNestedAttribute{
 		MarkdownDescription: "The branch types and their prefixes. A kind left out is on, with its kind and a slash as its " +
-			"prefix, such as `feature/`. Bitbucket refuses an enabled type's prefix that is empty or holds a `*`, and " +
-			"prefixes of which one starts with another.",
+			"prefix, such as `feature/`. Bitbucket refuses an enabled type's prefix that is empty, holds a `*` or starts " +
+			"another enabled type's prefix.",
 		Optional: true,
 		Computed: true,
 		NestedObject: schema.NestedAttributeObject{
