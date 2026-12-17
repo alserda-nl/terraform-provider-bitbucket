@@ -235,6 +235,71 @@ func TestBranchingModelConversion_ConvertsDrFaust92sBranchingModel(t *testing.T)
 	}
 }
 
+func TestBranchRestrictionConversion_ConvertsDrFaust92sBranchRestriction(t *testing.T) {
+	cases := []struct {
+		name     string
+		entry    string
+		expected branchRestrictionModel
+	}{
+		{
+			name: "by pattern, with a value",
+			entry: `{"branch_match_kind": "glob", "branch_type": "", "groups": [], "id": "84001215", "kind": "require_approvals_to_merge",
+				"owner": "Acme", "pattern": "main", "repository": "website", "users": [], "value": 2}`,
+			expected: branchRestrictionModel{
+				Workspace:               types.StringValue("acme"),
+				Repository:              types.StringValue("website"),
+				Kind:                    types.StringValue("require_approvals_to_merge"),
+				BranchMatchKind:         types.StringValue("glob"),
+				Pattern:                 types.StringValue("main"),
+				BranchType:              types.StringNull(),
+				Value:                   types.Int64Value(2),
+				Users:                   types.SetNull(types.StringType),
+				PipelinesSourceBranches: types.SetNull(types.StringType),
+				ID:                      types.Int64Value(84001215),
+				resourceSettings:        noSettings(t.Context()),
+			},
+		},
+		{
+			name: "by branch type, with users",
+			entry: `{"branch_match_kind": "branching_model", "branch_type": "production", "id": "84001216", "kind": "push",
+				"owner": "acme", "pattern": "", "repository": "website", "users": ["{0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}"], "value": 0}`,
+			expected: branchRestrictionModel{
+				Workspace:               types.StringValue("acme"),
+				Repository:              types.StringValue("website"),
+				Kind:                    types.StringValue("push"),
+				BranchMatchKind:         types.StringValue("branching_model"),
+				Pattern:                 types.StringNull(),
+				BranchType:              types.StringValue("production"),
+				Value:                   types.Int64Value(0),
+				Users:                   types.SetValueMust(types.StringType, []attr.Value{types.StringValue("{0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}")}),
+				PipelinesSourceBranches: types.SetNull(types.StringType),
+				ID:                      types.Int64Value(84001216),
+				resourceSettings:        noSettings(t.Context()),
+			},
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			actual, diags := branchRestrictionConversion().convert(t.Context(), drfaust92StateOf(t, testCase.entry))
+
+			require.Empty(t, diags)
+			assert.Equal(t, testCase.expected, actual)
+		})
+	}
+}
+
+func TestBranchRestrictionConversion_RefusesARestrictionThatExceptsGroups(t *testing.T) {
+	entry := `{"branch_match_kind": "glob", "groups": [{"owner": "acme", "slug": "developers"}], "id": "84001215",
+		"kind": "restrict_merges", "owner": "acme", "pattern": "main", "repository": "website"}`
+
+	_, diags := branchRestrictionConversion().convert(t.Context(), drfaust92StateOf(t, entry))
+
+	require.True(t, diags.HasError())
+	assert.Equal(t, "Cannot move a branch restriction that excepts groups", diags[0].Summary())
+	assert.Equal(t, "DrFaust92's entry 84001215 excepts groups, which this provider does not manage yet: keep it on the provider that made it.", diags[0].Detail())
+}
+
 // drfaust92StateOf reads an entry of DrFaust92's state as Terraform stores it.
 func drfaust92StateOf(t *testing.T, entry string) drfaust92State {
 	t.Helper()

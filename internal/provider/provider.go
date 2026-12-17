@@ -194,6 +194,7 @@ func (p *bitbucketProvider) Configure(ctx context.Context, req provider.Configur
 func (p *bitbucketProvider) Resources(context.Context) []func() resource.Resource {
 	return []func() resource.Resource{
 		newBranchResource,
+		newBranchRestrictionResource,
 		newBranchingModelResource,
 		newCommitFileResource,
 		newDeploymentEnvironmentResource,

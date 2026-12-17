@@ -16,6 +16,9 @@ import (
 // bracedUUID is a UUID in braces, as Bitbucket writes them: {0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}.
 var bracedUUID = regexp.MustCompile(`^\{[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\}$`)
 
+// wholeNumber is a whole number without a sign, as an id Bitbucket counts up: 84001215.
+var wholeNumber = regexp.MustCompile(`^[0-9]+$`)
+
 // lowercaseUUID is a UUID in braces as Bitbucket writes it, in lowercase.
 var lowercaseUUID = regexp.MustCompile(`^\{[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\}$`)
 
@@ -51,6 +54,8 @@ type importPart struct {
 	slug bool
 	// rest says the part keeps the rest of the id, slashes included; only the last part's counts.
 	rest bool
+	// number says the part is a whole number, which sets an Int64 attribute, as a branch restriction's id.
+	number bool
 }
 
 // String returns the form as the documentation and the errors show it: workspace/repository/{uuid}.
@@ -143,6 +148,8 @@ func (id importID) parse(value string) ([]string, error) {
 			return nil, fmt.Errorf("%q does not have the form %s: its %s, %s, %s", value, id.forms(), part.otherwise, values[i], part.otherwiseRule)
 		case part.slug && !bracedUUID.MatchString(values[i]) && hasCapitals(values[i]):
 			return nil, fmt.Errorf("%q does not have the form %s: its %s, %s, has capitals, which a workspace's slug never has", value, id.forms(), part.attribute, values[i])
+		case part.number && !wholeNumber.MatchString(values[i]):
+			return nil, fmt.Errorf("%q does not have the form %s: its %s, %s, is not a whole number", value, id.forms(), part.attribute, values[i])
 		}
 
 		if (mustBeUUID || part.slug) && bracedUUID.MatchString(values[i]) {
@@ -204,6 +211,17 @@ func (id importID) importState(ctx context.Context, req resource.ImportStateRequ
 	}
 
 	for i, attribute := range id.attributes(values) {
+		if id.parts[i].number {
+			number, err := strconv.ParseInt(values[i], 10, 64)
+			if err != nil {
+				resp.Diagnostics.AddError(fmt.Sprintf("Invalid import id for %s", id.resourceType), fmt.Sprintf("Its %s, %s, is too big.", attribute, values[i]))
+				return
+			}
+
+			resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root(attribute), number)...)
+			continue
+		}
+
 		resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root(attribute), values[i])...)
 	}
 }

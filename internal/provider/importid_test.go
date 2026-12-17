@@ -149,6 +149,45 @@ func TestImportID_ParseKeepsTheRestOfTheIDInTheLastPart(t *testing.T) {
 	}
 }
 
+func TestImportID_ParseTakesAWholeNumberForANumberPart(t *testing.T) {
+	cases := []struct {
+		name          string
+		value         string
+		expected      []string
+		expectedError string
+	}{
+		{
+			name:     "a restriction's id",
+			value:    "acme/website/84001215",
+			expected: []string{"acme", "website", "84001215"},
+		},
+		{
+			name:          "an id with a letter",
+			value:         "acme/website/8400x",
+			expectedError: `"acme/website/8400x" does not have the form workspace/repository/id: its id, 8400x, is not a whole number`,
+		},
+		{
+			name:          "a negative id",
+			value:         "acme/website/-1",
+			expectedError: `"acme/website/-1" does not have the form workspace/repository/id: its id, -1, is not a whole number`,
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			actual, err := branchRestrictionImportID().parse(testCase.value)
+
+			if testCase.expectedError != "" {
+				assert.EqualError(t, err, testCase.expectedError)
+				return
+			}
+
+			require.NoError(t, err)
+			assert.Equal(t, testCase.expected, actual)
+		})
+	}
+}
+
 func TestImportID_OfIsTheInverseOfParse(t *testing.T) {
 	cases := []struct {
 		name   string
