@@ -405,12 +405,7 @@ func TestBranchRestriction_RefusesAtPlanTimeWhatBitbucketWouldRefuse(t *testing.
 
 // restrictionConfig is the test branch restriction in the parents' repository, with arguments.
 func (b *backend) restrictionConfig(p parents, arguments ...string) string {
-	lines := slices.Concat([]string{
-		fmt.Sprintf("workspace = %q", b.workspace),
-		fmt.Sprintf("repository = %q", p.repository),
-	}, arguments)
-
-	return b.providerBlock(noWaitsAgainstTheFake(b)...) + resourceBlock("bitbucket_branch_restriction", lines...)
+	return b.repositoryResource(p, "bitbucket_branch_restriction", arguments...)
 }
 
 // restrictionHolds checks the test restriction Bitbucket holds, by the id in the state, waiting while

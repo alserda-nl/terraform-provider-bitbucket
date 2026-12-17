@@ -272,15 +272,20 @@ func TestCommitFile_RefusesAtPlanTimeWhatBitbucketWouldRefuseOrMove(t *testing.T
 
 // commitFileConfig is the test file at path on branch of the parents' repository, holding content.
 func (b *backend) commitFileConfig(p parents, branch, path, content string, arguments ...string) string {
-	lines := slices.Concat([]string{
-		fmt.Sprintf("workspace = %q", b.workspace),
-		fmt.Sprintf("repository = %q", p.repository),
+	return b.repositoryResource(p, "bitbucket_commit_file", slices.Concat([]string{
 		fmt.Sprintf("branch = %q", branch),
 		fmt.Sprintf("path = %q", path),
 		fmt.Sprintf("content = %q", content),
-	}, arguments)
+	}, arguments)...)
+}
 
-	return b.providerBlock(noWaitsAgainstTheFake(b)...) + resourceBlock("bitbucket_commit_file", lines...)
+// repositoryResource is a provider block that reads again at once against the fake, and a resource of
+// resourceType, named test, in the parents' repository, with arguments after its workspace and repository.
+func (b *backend) repositoryResource(p parents, resourceType string, arguments ...string) string {
+	return b.providerBlock(noWaitsAgainstTheFake(b)...) + resourceBlock(resourceType, slices.Concat([]string{
+		fmt.Sprintf("workspace = %q", b.workspace),
+		fmt.Sprintf("repository = %q", p.repository),
+	}, arguments)...)
 }
 
 // noWaitsAgainstTheFake returns the provider block's verify that reads again at once against the fake,
