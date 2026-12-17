@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"regexp"
 	"slices"
 	"strings"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/alserda-nl/go-bitbucket-cloud/client"
@@ -300,45 +302,73 @@ func TestBranch_RefusesAtPlanTimeANameBitbucketRefuses(t *testing.T) {
 // branchConfig is the test branch called name in the parents' repository.
 func TestBranchRules_SayWhenTheirRepositoryNeverShows(t *testing.T) {
 	t.Parallel()
-	b := newFake(t)
 	missing := parents{repository: "nosuchrepository"}
 
 	cases := []struct {
 		name   string
-		config string
+		config func(b *backend) string
+		// method and path are the resource's first call, which goes out again while Bitbucket answers 404.
+		method string
+		path   string
 	}{
 		{
-			name:   "a commit file",
-			config: b.commitFileConfig(missing, "main", "README.md", "x"),
+			name: "a commit file",
+			config: func(b *backend) string {
+				return b.commitFileConfig(missing, "main", "README.md", "x")
+			},
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/nosuchrepository/src",
 		},
 		{
-			name:   "a branch",
-			config: b.branchConfig(missing, "feature"),
+			name: "a branch",
+			config: func(b *backend) string {
+				return b.branchConfig(missing, "feature")
+			},
+			method: http.MethodGet,
+			path:   "/2.0/repositories/acme/nosuchrepository",
 		},
 		{
-			name:   "a branching model",
-			config: b.repositoryResource(missing, "bitbucket_branching_model"),
+			name: "a branching model",
+			config: func(b *backend) string {
+				return b.repositoryResource(missing, "bitbucket_branching_model")
+			},
+			method: http.MethodPut,
+			path:   "/2.0/repositories/acme/nosuchrepository/override-settings",
 		},
 		{
-			name:   "a branch restriction",
-			config: b.restrictionConfig(missing, `kind = "delete"`, `pattern = "main"`),
+			name: "a branch restriction",
+			config: func(b *backend) string {
+				return b.restrictionConfig(missing, `kind = "delete"`, `pattern = "main"`)
+			},
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/nosuchrepository/branch-restrictions",
 		},
 	}
 
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
 			t.Parallel()
+			b := newFake(t)
 
 			resource.Test(t, resource.TestCase{
 				ProtoV6ProviderFactories: factories(t),
 				Steps: []resource.TestStep{
 					{
-						Config: testCase.config,
+						Config: testCase.config(b),
 						ExpectError: wrappedMessage("Bitbucket does not find the workspace acme, repository nosuchrepository, which " +
 							"does not exist or does not show yet"),
 					},
 				},
 			})
+
+			calls := 0
+			for _, request := range b.fake.Requests() {
+				if request.Method == testCase.method && request.Path == testCase.path {
+					calls++
+				}
+			}
+
+			assert.Greater(t, calls, 1, "the first call goes out again")
 		})
 	}
 }
