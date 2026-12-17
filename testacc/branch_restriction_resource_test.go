@@ -108,26 +108,62 @@ func TestBranchRestriction_MatchesABranchTypeAndWarnsOfOneTheModelSwitchedOff(t 
 	t.Parallel()
 	b := newBackend(t)
 	p := b.parents(t)
-	providers, warnings := recordWarnings(t, "Branch type switched off")
+	switchedOff := resourceBlock("bitbucket_branching_model",
+		fmt.Sprintf("workspace = %q", b.workspace),
+		fmt.Sprintf("repository = %q", p.repository),
+		`branch_type = [{ kind = "feature", enabled = false }]`,
+	)
 
-	resource.Test(t, resource.TestCase{
-		ProtoV6ProviderFactories: providers,
-		Steps: []resource.TestStep{
-			{
-				// A new repository's model has production switched off.
-				Config: b.restrictionConfig(p, `kind = "force"`, `branch_match_kind = "branching_model"`, `branch_type = "production"`),
-				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckNoResourceAttr(restrictionAddress, "pattern"),
-					b.restrictionHolds(t, p, func(restriction *models.BranchRestriction) error {
-						return expect(restriction.BranchType == "production" && restriction.Pattern == "", "a restriction on production")
-					}),
-					func(*terraform.State) error {
-						return expect(warnings.has("Branch type switched off"), "a warning of production switched off")
-					},
-				),
-			},
+	cases := []struct {
+		name       string
+		branchType string
+		model      string
+		warns      bool
+	}{
+		{
+			name:       "production, which a new repository's model has switched off",
+			branchType: "production",
+			warns:      true,
 		},
-	})
+		{
+			name:       "feature, which a new repository's model has switched on",
+			branchType: "feature",
+		},
+		{
+			name:       "feature, which the configuration's model switches off",
+			branchType: "feature",
+			model:      switchedOff,
+			warns:      true,
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			providers, warnings := recordWarnings(t, "Branch type switched off")
+			arguments := []string{`kind = "force"`, `branch_match_kind = "branching_model"`, fmt.Sprintf("branch_type = %q", testCase.branchType)}
+			if testCase.model != "" {
+				arguments = append(arguments, "depends_on = [bitbucket_branching_model.test]")
+			}
+
+			resource.Test(t, resource.TestCase{
+				ProtoV6ProviderFactories: providers,
+				Steps: []resource.TestStep{
+					{
+						Config: b.restrictionConfig(p, arguments...) + testCase.model,
+						Check: resource.ComposeAggregateTestCheckFunc(
+							resource.TestCheckNoResourceAttr(restrictionAddress, "pattern"),
+							b.restrictionHolds(t, p, func(restriction *models.BranchRestriction) error {
+								return expect(restriction.BranchType == testCase.branchType && restriction.Pattern == "", "a restriction on "+testCase.branchType)
+							}),
+							func(*terraform.State) error {
+								return expect(warnings.has("Branch type switched off") == testCase.warns, fmt.Sprintf("a warning: %t", testCase.warns))
+							},
+						),
+					},
+				},
+			})
+		})
+	}
 }
 
 func TestBranchRestriction_ShowsAChangeMadeOutsideTerraform(t *testing.T) {
