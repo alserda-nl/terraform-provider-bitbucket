@@ -213,9 +213,24 @@ func TestBranch_RefusesAtPlanTimeANameBitbucketRefuses(t *testing.T) {
 			expected: `two dots in a row`,
 		},
 		{
+			name:     "a control character",
+			branch:   "a\tb",
+			expected: `a control character`,
+		},
+		{
+			name:     "@{",
+			branch:   "a@{b",
+			expected: `holds @\{`,
+		},
+		{
 			name:     "a trailing slash",
 			branch:   "feature/",
 			expected: `ends in a slash`,
+		},
+		{
+			name:     "a trailing dot",
+			branch:   "release.",
+			expected: `ends in a dot`,
 		},
 		{
 			name:     "a part starting with a dot",

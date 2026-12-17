@@ -104,9 +104,10 @@ func (r *branchResource) Schema(ctx context.Context, _ resource.SchemaRequest, r
 			"repository": repositoryAttribute(),
 			"name": schema.StringAttribute{
 				MarkdownDescription: fmt.Sprintf("The branch's name, at most %d characters, with each part between slashes at "+
-					"most %d bytes and the last at most %d, by git's rules for a branch's name: no space and none of "+
-					"`~ ^ : ? * [ \\`, no two dots in a row, no part that starts with a dot or ends in `.lock`, no leading dash "+
-					"or trailing slash, and not `HEAD`. Changing it makes a new branch.", branchNameLimit, branchPartLimit, branchLastPartLimit),
+					"most %d bytes and the last at most %d, by git's rules for a branch's name: no space, control character "+
+					"or `@{` and none of `~ ^ : ? * [ \\`, no two dots in a row, no part that starts with a dot or ends in "+
+					"`.lock`, no leading dash, no trailing slash or dot, and not `HEAD`. Changing it makes a new branch.",
+					branchNameLimit, branchPartLimit, branchLastPartLimit),
 				Required:      true,
 				Validators:    []validator.String{branchName{}},
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
@@ -441,12 +442,18 @@ func gitNameProblem(name string) string {
 		return "is empty"
 	case strings.ContainsAny(name, " ~^:?*[\\"):
 		return `holds a space or any of ~ ^ : ? * [ \, which git refuses in a branch's name`
+	case strings.ContainsFunc(name, func(r rune) bool { return r < ' ' || r == '\x7f' }):
+		return "holds a control character, which git refuses in a branch's name"
 	case strings.Contains(name, ".."):
 		return "holds two dots in a row, which git refuses in a branch's name"
+	case strings.Contains(name, "@{"):
+		return "holds @{, which git refuses in a branch's name"
 	case strings.HasPrefix(name, "-"):
 		return "starts with a dash, which git refuses for a branch's name"
 	case strings.HasSuffix(name, "/"):
 		return "ends in a slash, which git refuses for a branch's name"
+	case strings.HasSuffix(name, "."):
+		return "ends in a dot, which git refuses for a branch's name"
 	}
 
 	for part := range strings.SplitSeq(name, "/") {
