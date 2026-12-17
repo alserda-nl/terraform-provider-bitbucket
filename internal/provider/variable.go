@@ -425,6 +425,20 @@ func callAgain[T any](ctx context.Context, settings verifySettings, what string,
 	return answer, lastErr
 }
 
+// repositoryCallError returns the error of a call into a repository that callAgain repeated: a 404 at
+// every call says the repository does not exist or does not show yet.
+func repositoryCallError(summary, workspace, repository string, err error, settings verifySettings, credential string) diag.Diagnostic {
+	if !errors.Is(err, client.ErrNotFound) {
+		return callError(summary, err, credential)
+	}
+
+	return diag.NewErrorDiagnostic(summary, fmt.Sprintf(
+		"Bitbucket does not find the workspace %s, repository %s, which does not exist or does not show yet: %v. It was asked "+
+			"up to %d times, every %s; `verify` sets how long it waits for a repository made moments before.",
+		workspace, repository, err, settings.maxAttempts, settings.interval,
+	))
+}
+
 // name names the variable in messages: "repository variable DEPLOY_TOKEN".
 func (r *variableResource[M, P]) name(fields *variableFields) string {
 	return fmt.Sprintf("%s %s", r.kind.what, fields.Key.ValueString())

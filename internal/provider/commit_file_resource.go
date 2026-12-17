@@ -198,7 +198,7 @@ func (r *commitFileResource) Create(ctx context.Context, req resource.CreateRequ
 		return r.commit(ctx, plan)
 	})
 	if err != nil {
-		resp.Diagnostics.Append(callError(fmt.Sprintf("Cannot commit %s", plan.name()), err, r.data.credential))
+		resp.Diagnostics.Append(repositoryCallError(fmt.Sprintf("Cannot commit %s", plan.name()), workspace, repository, err, settings, r.data.credential))
 		return
 	}
 

@@ -279,7 +279,7 @@ func (r *branchRestrictionResource) Create(ctx context.Context, req resource.Cre
 		return
 	}
 	if err != nil {
-		resp.Diagnostics.Append(callError(fmt.Sprintf("Cannot create the %s", what), err, r.data.credential))
+		resp.Diagnostics.Append(repositoryCallError(fmt.Sprintf("Cannot create the %s", what), workspace, repository, err, settings, r.data.credential))
 		return
 	}
 

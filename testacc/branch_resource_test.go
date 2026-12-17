@@ -298,6 +298,51 @@ func TestBranch_RefusesAtPlanTimeANameBitbucketRefuses(t *testing.T) {
 }
 
 // branchConfig is the test branch called name in the parents' repository.
+func TestBranchRules_SayWhenTheirRepositoryNeverShows(t *testing.T) {
+	t.Parallel()
+	b := newFake(t)
+	missing := parents{repository: "nosuchrepository"}
+
+	cases := []struct {
+		name   string
+		config string
+	}{
+		{
+			name:   "a commit file",
+			config: b.commitFileConfig(missing, "main", "README.md", "x"),
+		},
+		{
+			name:   "a branch",
+			config: b.branchConfig(missing, "feature"),
+		},
+		{
+			name:   "a branching model",
+			config: b.repositoryResource(missing, "bitbucket_branching_model"),
+		},
+		{
+			name:   "a branch restriction",
+			config: b.restrictionConfig(missing, `kind = "delete"`, `pattern = "main"`),
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			resource.Test(t, resource.TestCase{
+				ProtoV6ProviderFactories: factories(t),
+				Steps: []resource.TestStep{
+					{
+						Config: testCase.config,
+						ExpectError: wrappedMessage("Bitbucket does not find the workspace acme, repository nosuchrepository, which " +
+							"does not exist or does not show yet"),
+					},
+				},
+			})
+		})
+	}
+}
+
 func (b *backend) branchConfig(p parents, name string, arguments ...string) string {
 	return b.repositoryResource(p, "bitbucket_branch", slices.Concat([]string{fmt.Sprintf("name = %q", name)}, arguments)...)
 }

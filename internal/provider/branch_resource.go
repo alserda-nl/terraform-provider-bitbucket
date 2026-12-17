@@ -172,7 +172,7 @@ func (r *branchResource) Create(ctx context.Context, req resource.CreateRequest,
 	// The calls go out again while they answer 404, as a repository can straight after its create.
 	target, err := r.target(ctx, settings, plan)
 	if err != nil {
-		resp.Diagnostics.Append(callError(fmt.Sprintf("Cannot read the main branch of repository %s", repository), err, r.data.credential))
+		resp.Diagnostics.Append(repositoryCallError(fmt.Sprintf("Cannot read the main branch of repository %s", repository), workspace, repository, err, settings, r.data.credential))
 		return
 	}
 
@@ -187,7 +187,7 @@ func (r *branchResource) Create(ctx context.Context, req resource.CreateRequest,
 		resp.Diagnostics.Append(branchImportID().alreadyThere(what, workspace, repository, name))
 		return
 	case err != nil:
-		resp.Diagnostics.Append(callError(fmt.Sprintf("Cannot create %s", what), err, r.data.credential))
+		resp.Diagnostics.Append(repositoryCallError(fmt.Sprintf("Cannot create %s", what), workspace, repository, err, settings, r.data.credential))
 		return
 	}
 

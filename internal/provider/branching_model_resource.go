@@ -433,7 +433,7 @@ func (r *branchingModelResource) write(ctx context.Context, plan *branchingModel
 		return struct{}{}, r.data.client.Repositories.UpdateOverrideSettings(ctx, workspace, repository, models.OverrideSettingsUpdate{BranchingModel: &own})
 	})
 	if err != nil {
-		diags.Append(callError(fmt.Sprintf("Cannot give repository %s a branching model of its own", repository), err, r.data.credential))
+		diags.Append(repositoryCallError(fmt.Sprintf("Cannot give repository %s a branching model of its own", repository), workspace, repository, err, settings, r.data.credential))
 		return false
 	}
 
