@@ -3,6 +3,7 @@ package provider
 import (
 	"testing"
 
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/stretchr/testify/assert"
@@ -160,6 +161,78 @@ func TestCommitFileConversion_ConvertsDrFaust92sCommitFile(t *testing.T) {
 		CommitSHA:        types.StringValue("7c1d4a9e3b5f2c8d6a0e4b7f1c3d5e9a2b4c6d8e"),
 		resourceSettings: noSettings(t.Context()),
 	}, actual)
+}
+
+func TestBranchingModelConversion_ConvertsDrFaust92sBranchingModel(t *testing.T) {
+	cases := []struct {
+		name     string
+		entry    string
+		expected branchingModelModel
+	}{
+		{
+			name: "gitflow, with every block",
+			entry: `{"branch_type": [{"enabled": true, "kind": "feature", "prefix": "feat/"}, {"enabled": false, "kind": "release", "prefix": ""}],
+				"default_branch_deletion": false, "id": "acme/website", "owner": "Acme", "repository": "website",
+				"development": [{"branch_does_not_exist": false, "is_valid": true, "name": "develop", "use_mainbranch": false}],
+				"production": [{"branch_does_not_exist": true, "enabled": true, "is_valid": true, "name": "", "use_mainbranch": true}]}`,
+			expected: branchingModelModel{
+				Workspace:  types.StringValue("acme"),
+				Repository: types.StringValue("website"),
+				Development: types.ObjectValueMust(developmentTypes, map[string]attr.Value{
+					"name":                  types.StringValue("develop"),
+					"use_mainbranch":        types.BoolValue(false),
+					"branch_does_not_exist": types.BoolNull(),
+				}),
+				Production: types.ObjectValueMust(productionTypes, map[string]attr.Value{
+					"enabled":               types.BoolValue(true),
+					"name":                  types.StringNull(),
+					"use_mainbranch":        types.BoolValue(true),
+					"branch_does_not_exist": types.BoolValue(true),
+				}),
+				BranchType: types.SetValueMust(types.ObjectType{AttrTypes: branchTypeTypes}, []attr.Value{
+					types.ObjectValueMust(branchTypeTypes, map[string]attr.Value{
+						"kind":    types.StringValue("feature"),
+						"enabled": types.BoolValue(true),
+						"prefix":  types.StringValue("feat/"),
+					}),
+					types.ObjectValueMust(branchTypeTypes, map[string]attr.Value{
+						"kind":    types.StringValue("release"),
+						"enabled": types.BoolValue(false),
+						"prefix":  types.StringNull(),
+					}),
+				}),
+				DefaultBranchDeletion: types.BoolValue(false),
+				resourceSettings:      noSettings(t.Context()),
+			},
+		},
+		{
+			name: "without production or branch types",
+			entry: `{"branch_type": [], "id": "acme/website", "owner": "acme", "repository": "website", "production": [],
+				"development": [{"branch_does_not_exist": false, "is_valid": true, "name": "", "use_mainbranch": true}]}`,
+			expected: branchingModelModel{
+				Workspace:  types.StringValue("acme"),
+				Repository: types.StringValue("website"),
+				Development: types.ObjectValueMust(developmentTypes, map[string]attr.Value{
+					"name":                  types.StringNull(),
+					"use_mainbranch":        types.BoolValue(true),
+					"branch_does_not_exist": types.BoolNull(),
+				}),
+				Production:            types.ObjectNull(productionTypes),
+				BranchType:            types.SetNull(types.ObjectType{AttrTypes: branchTypeTypes}),
+				DefaultBranchDeletion: types.BoolNull(),
+				resourceSettings:      noSettings(t.Context()),
+			},
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			actual, diags := branchingModelConversion().convert(t.Context(), drfaust92StateOf(t, testCase.entry))
+
+			require.Empty(t, diags)
+			assert.Equal(t, testCase.expected, actual)
+		})
+	}
 }
 
 // drfaust92StateOf reads an entry of DrFaust92's state as Terraform stores it.

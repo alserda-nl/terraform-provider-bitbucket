@@ -11,7 +11,9 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -164,6 +166,57 @@ type warningRecorder struct {
 	test interface {
 		Errorf(format string, args ...any)
 	}
+}
+
+// planWarnings returns factories that also record the summary of every warning a plan returns.
+func planWarnings(t *testing.T) (map[string]func() (tfprotov6.ProviderServer, error), *recordedWarnings) {
+	recorded := &recordedWarnings{}
+
+	return map[string]func() (tfprotov6.ProviderServer, error){
+		"bitbucket": func() (tfprotov6.ProviderServer, error) {
+			server, err := providerserver.NewProtocol6WithError(provider.New("test")())()
+
+			return planWarningRecorder{warningRecorder: warningRecorder{ProviderServer: server, test: t}, recorded: recorded}, err
+		},
+	}, recorded
+}
+
+// recordedWarnings are the summaries of the warnings plans returned.
+type recordedWarnings struct {
+	// mutex guards summaries, as the provider's calls come in on Terraform's goroutines.
+	mutex sync.Mutex
+	// summaries are the warnings' summaries, in the order they came.
+	summaries []string
+}
+
+// has reports whether a plan warned with summary.
+func (r *recordedWarnings) has(summary string) bool {
+	r.mutex.Lock()
+	defer r.mutex.Unlock()
+
+	return slices.Contains(r.summaries, summary)
+}
+
+// planWarningRecorder is warningRecorder that also records the warnings of plans.
+type planWarningRecorder struct {
+	warningRecorder
+	// recorded is where the warnings go.
+	recorded *recordedWarnings
+}
+
+func (s planWarningRecorder) PlanResourceChange(ctx context.Context, req *tfprotov6.PlanResourceChangeRequest) (*tfprotov6.PlanResourceChangeResponse, error) {
+	resp, err := s.ProviderServer.PlanResourceChange(ctx, req)
+	if resp != nil {
+		s.recorded.mutex.Lock()
+		for _, diagnostic := range resp.Diagnostics {
+			if diagnostic.Severity == tfprotov6.DiagnosticSeverityWarning {
+				s.recorded.summaries = append(s.recorded.summaries, diagnostic.Summary)
+			}
+		}
+		s.recorded.mutex.Unlock()
+	}
+
+	return resp, err
 }
 
 func (s warningRecorder) ApplyResourceChange(ctx context.Context, req *tfprotov6.ApplyResourceChangeRequest) (*tfprotov6.ApplyResourceChangeResponse, error) {
