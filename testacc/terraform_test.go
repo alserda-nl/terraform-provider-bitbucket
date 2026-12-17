@@ -120,7 +120,7 @@ func serveProvider(t *testing.T) string {
 	served := make(chan error, 1)
 	go func() {
 		serve := func() tfprotov6.ProviderServer {
-			return warningRecorder{ProviderServer: providerserver.NewProtocol6(provider.New("test")())(), test: t}
+			return warningsRecorder{ProviderServer: providerserver.NewProtocol6(provider.New("test")())(), test: t, recorded: &recordedWarnings{}}
 		}
 		served <- tf6server.Serve(
 			ourAddress,

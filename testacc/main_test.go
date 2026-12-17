@@ -149,39 +149,26 @@ func checkedTestWorkspace(workspace string) (*backend, error) {
 // factories serve the provider in the tests' own process, and fail t on a warning an apply returns:
 // terraform-plugin-testing checks a step's errors, but not its warnings.
 func factories(t *testing.T) map[string]func() (tfprotov6.ProviderServer, error) {
-	return map[string]func() (tfprotov6.ProviderServer, error){
-		"bitbucket": func() (tfprotov6.ProviderServer, error) {
-			server, err := providerserver.NewProtocol6WithError(provider.New("test")())()
+	providers, _ := recordWarnings(t)
 
-			return warningRecorder{ProviderServer: server, test: t}, err
-		},
-	}
+	return providers
 }
 
-// warningRecorder is the provider's server, failing the test on a warning an apply returns.
-type warningRecorder struct {
-	// ProviderServer is the provider's own server, which answers every call.
-	tfprotov6.ProviderServer
-	// test is what the warnings fail.
-	test interface {
-		Errorf(format string, args ...any)
-	}
-}
-
-// planWarnings returns factories that also record the summary of every warning a plan returns.
-func planWarnings(t *testing.T) (map[string]func() (tfprotov6.ProviderServer, error), *recordedWarnings) {
+// recordWarnings returns factories that record the summary of every warning a plan or an apply
+// returns, and fail the test on an apply's warning whose summary is not one of allowed.
+func recordWarnings(t *testing.T, allowed ...string) (map[string]func() (tfprotov6.ProviderServer, error), *recordedWarnings) {
 	recorded := &recordedWarnings{}
 
 	return map[string]func() (tfprotov6.ProviderServer, error){
 		"bitbucket": func() (tfprotov6.ProviderServer, error) {
 			server, err := providerserver.NewProtocol6WithError(provider.New("test")())()
 
-			return planWarningRecorder{warningRecorder: warningRecorder{ProviderServer: server, test: t}, recorded: recorded}, err
+			return warningsRecorder{ProviderServer: server, test: t, allowed: allowed, recorded: recorded}, err
 		},
 	}, recorded
 }
 
-// recordedWarnings are the summaries of the warnings plans returned.
+// recordedWarnings are the summaries of the warnings plans and applies returned.
 type recordedWarnings struct {
 	// mutex guards summaries, as the provider's calls come in on Terraform's goroutines.
 	mutex sync.Mutex
@@ -189,7 +176,7 @@ type recordedWarnings struct {
 	summaries []string
 }
 
-// has reports whether a plan warned with summary.
+// has reports whether a plan or an apply warned with summary.
 func (r *recordedWarnings) has(summary string) bool {
 	r.mutex.Lock()
 	defer r.mutex.Unlock()
@@ -197,33 +184,47 @@ func (r *recordedWarnings) has(summary string) bool {
 	return slices.Contains(r.summaries, summary)
 }
 
-// planWarningRecorder is warningRecorder that also records the warnings of plans.
-type planWarningRecorder struct {
-	warningRecorder
+// add records the warnings among diagnostics.
+func (r *recordedWarnings) add(diagnostics []*tfprotov6.Diagnostic) {
+	r.mutex.Lock()
+	defer r.mutex.Unlock()
+
+	for _, diagnostic := range diagnostics {
+		if diagnostic.Severity == tfprotov6.DiagnosticSeverityWarning {
+			r.summaries = append(r.summaries, diagnostic.Summary)
+		}
+	}
+}
+
+// warningsRecorder is the provider's server, recording the warnings of plans and applies.
+type warningsRecorder struct {
+	// ProviderServer is the provider's own server, which answers every call.
+	tfprotov6.ProviderServer
+	// test is what an apply's warning not allowed fails.
+	test interface {
+		Errorf(format string, args ...any)
+	}
+	// allowed are the summaries of the warnings an apply may return.
+	allowed []string
 	// recorded is where the warnings go.
 	recorded *recordedWarnings
 }
 
-func (s planWarningRecorder) PlanResourceChange(ctx context.Context, req *tfprotov6.PlanResourceChangeRequest) (*tfprotov6.PlanResourceChangeResponse, error) {
+func (s warningsRecorder) PlanResourceChange(ctx context.Context, req *tfprotov6.PlanResourceChangeRequest) (*tfprotov6.PlanResourceChangeResponse, error) {
 	resp, err := s.ProviderServer.PlanResourceChange(ctx, req)
 	if resp != nil {
-		s.recorded.mutex.Lock()
-		for _, diagnostic := range resp.Diagnostics {
-			if diagnostic.Severity == tfprotov6.DiagnosticSeverityWarning {
-				s.recorded.summaries = append(s.recorded.summaries, diagnostic.Summary)
-			}
-		}
-		s.recorded.mutex.Unlock()
+		s.recorded.add(resp.Diagnostics)
 	}
 
 	return resp, err
 }
 
-func (s warningRecorder) ApplyResourceChange(ctx context.Context, req *tfprotov6.ApplyResourceChangeRequest) (*tfprotov6.ApplyResourceChangeResponse, error) {
+func (s warningsRecorder) ApplyResourceChange(ctx context.Context, req *tfprotov6.ApplyResourceChangeRequest) (*tfprotov6.ApplyResourceChangeResponse, error) {
 	resp, err := s.ProviderServer.ApplyResourceChange(ctx, req)
 	if resp != nil {
+		s.recorded.add(resp.Diagnostics)
 		for _, diagnostic := range resp.Diagnostics {
-			if diagnostic.Severity == tfprotov6.DiagnosticSeverityWarning {
+			if diagnostic.Severity == tfprotov6.DiagnosticSeverityWarning && !slices.Contains(s.allowed, diagnostic.Summary) {
 				s.test.Errorf("the apply of %s warned: %s: %s", req.TypeName, diagnostic.Summary, diagnostic.Detail)
 			}
 		}

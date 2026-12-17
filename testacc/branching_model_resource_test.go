@@ -109,7 +109,7 @@ func TestBranchingModel_WarnsOfADevelopmentBranchDeletedOutsideTerraform(t *test
 	b := newBackend(t)
 	p := b.parents(t)
 	slug := "tfacc-model-deleted"
-	providers, warnings := planWarnings(t)
+	providers, warnings := recordWarnings(t)
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: providers,
