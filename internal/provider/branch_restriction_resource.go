@@ -411,7 +411,7 @@ func (r *branchRestrictionResource) readBack(ctx context.Context, plan branchRes
 			c.addString("branch_match_kind", types.StringValue(sent.BranchMatchKind), restriction.BranchMatchKind)
 			c.addString("pattern", types.StringValue(sent.Pattern), restriction.Pattern)
 			c.addString("branch_type", types.StringValue(sent.BranchType), restriction.BranchType)
-			c.addString("users", types.StringValue(strings.Join(sentUsers(sent), ", ")), strings.Join(answeredUsers(restriction), ", "))
+			c.addString("users", types.StringValue(strings.Join(sorted(setStrings(plan.Users)), ", ")), strings.Join(answeredUsers(restriction), ", "))
 			c.addString("pipelines_source_branches", types.StringValue(strings.Join(sorted(sent.PipelinesSourceBranches), ", ")),
 				strings.Join(sorted(restriction.PipelinesSourceBranches), ", "))
 
@@ -643,16 +643,6 @@ func withoutUnknownUser(err error) error {
 func answeredUsers(restriction *models.BranchRestriction) []string {
 	users := make([]string, 0, len(restriction.Users))
 	for _, user := range restriction.Users {
-		users = append(users, user.UUID)
-	}
-
-	return sorted(users)
-}
-
-// sentUsers returns the UUIDs of the users a write sends, sorted.
-func sentUsers(request models.BranchRestrictionRequest) []string {
-	users := make([]string, 0, len(request.Users))
-	for _, user := range request.Users {
 		users = append(users, user.UUID)
 	}
 
