@@ -741,7 +741,8 @@ func (m branchingModelModel) branchProblems() []branchProblem {
 		switch {
 		case useMainBranch.ValueBool() && !name.IsNull():
 			problems = append(problems, branchProblem{attribute: branch.attribute, text: fmt.Sprintf(
-				"%s has use_mainbranch true next to a name, which Bitbucket refuses: leave one out.", branch.attribute)})
+				"%s has use_mainbranch true next to a name, which Bitbucket refuses: leave name out to follow the main "+
+					"branch, or set use_mainbranch to false to name a branch.", branch.attribute)})
 		case !useMainBranch.ValueBool() && name.IsNull():
 			problems = append(problems, branchProblem{attribute: branch.attribute, text: fmt.Sprintf(
 				"%s has use_mainbranch false without a name, which Bitbucket refuses: name the branch.", branch.attribute)})
