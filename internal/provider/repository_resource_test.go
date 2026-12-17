@@ -54,6 +54,19 @@ func TestUpdateError_NamesTheWaysOutOfARefusedName(t *testing.T) {
 			unexpected:     []string{"Bitbucket refuses every change"},
 		},
 		{
+			name:           "another refusal of a repository at a slug its name does not make shows alone",
+			repositoryName: "Website Docs",
+			slug:           "site",
+			refusal: &client.APIError{
+				Method:     http.MethodPut,
+				Path:       "/2.0/repositories/acme/site",
+				StatusCode: http.StatusBadRequest,
+				Message:    "description: invalid",
+				Fields:     map[string][]string{"description": {"invalid"}},
+			},
+			unexpected: []string{"Bitbucket refuses every change"},
+		},
+		{
 			name:           "another error shows alone",
 			repositoryName: "Website Docs",
 			slug:           "site",
