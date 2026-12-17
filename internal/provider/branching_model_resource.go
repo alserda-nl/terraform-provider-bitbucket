@@ -8,6 +8,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
@@ -724,8 +725,8 @@ func (m branchingModelModel) branchTypeProblems() []string {
 			problems = append(problems, fmt.Sprintf("The %s branch type is on with an empty prefix, which Bitbucket refuses.", sent.Kind))
 		case strings.Contains(sent.Prefix, "*"):
 			problems = append(problems, fmt.Sprintf("The %s branch type's prefix, %s, holds a *, which Bitbucket refuses.", sent.Kind, sent.Prefix))
-		case len(sent.Prefix) > prefixLimit:
-			problems = append(problems, fmt.Sprintf("The %s branch type's prefix has %d characters, more than %d.", sent.Kind, len(sent.Prefix), prefixLimit))
+		case utf8.RuneCountInString(sent.Prefix) > prefixLimit:
+			problems = append(problems, fmt.Sprintf("The %s branch type's prefix has %d characters, more than %d.", sent.Kind, utf8.RuneCountInString(sent.Prefix), prefixLimit))
 		}
 		enabled = append(enabled, sent)
 	}

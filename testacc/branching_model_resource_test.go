@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
@@ -214,6 +215,11 @@ func TestBranchingModel_RefusesAtPlanTimeWhatBitbucketWouldRefuse(t *testing.T) 
 			name:     "a star in a prefix",
 			model:    `branch_type = [{ kind = "feature", prefix = "feat*/" }]`,
 			expected: `holds\s+a\s+\*`,
+		},
+		{
+			name:     "a prefix too long",
+			model:    fmt.Sprintf(`branch_type = [{ kind = "feature", prefix = %q }]`, strings.Repeat("f", 256)),
+			expected: `has\s+256\s+characters,\s+more\s+than\s+255`,
 		},
 		{
 			name:     "a prefix starting another",
