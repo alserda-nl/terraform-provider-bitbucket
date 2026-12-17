@@ -286,7 +286,7 @@ func (r *branchResource) Delete(ctx context.Context, req resource.DeleteRequest,
 	}
 
 	mainBranch := held.MainBranch.Name
-	lacking, err := r.data.client.Commits.List(ctx, workspace, repository, name, []string{mainBranch}, client.WithLimit(1))
+	lacking, err := r.data.client.Commits.List(ctx, workspace, repository, name, []string{mainBranch}, client.WithLimit(lackingCounted+1))
 	if errors.Is(err, client.ErrNotFound) {
 		return
 	}
@@ -295,7 +295,7 @@ func (r *branchResource) Delete(ctx context.Context, req resource.DeleteRequest,
 		return
 	}
 	if len(lacking) > 0 {
-		resp.Diagnostics.Append(r.commitsLacking(ctx, state, mainBranch, summary))
+		resp.Diagnostics.Append(commitsLacking(summary, mainBranch, len(lacking)))
 		return
 	}
 
@@ -325,15 +325,10 @@ func (r *branchResource) importForm() importID {
 
 // commitsLacking is the error of a delete the main branch lacks commits for, which counts them up to
 // lackingCounted.
-func (r *branchResource) commitsLacking(ctx context.Context, state branchModel, mainBranch, summary string) diag.Diagnostic {
-	workspace, repository, name := state.Workspace.ValueString(), state.Repository.ValueString(), state.Name.ValueString()
-	counted := "some"
-	lacking, err := r.data.client.Commits.List(ctx, workspace, repository, name, []string{mainBranch}, client.WithLimit(lackingCounted+1))
-	switch {
-	case err == nil && len(lacking) > lackingCounted:
+func commitsLacking(summary, mainBranch string, lacking int) diag.Diagnostic {
+	counted := fmt.Sprint(lacking)
+	if lacking > lackingCounted {
 		counted = fmt.Sprintf("more than %d", lackingCounted)
-	case err == nil:
-		counted = fmt.Sprint(len(lacking))
 	}
 
 	return diag.NewErrorDiagnostic(summary, fmt.Sprintf(
