@@ -33,7 +33,7 @@ const (
 	branchLastPartLimit = 250
 )
 
-// lackingCounted is how many of a branch's commits that the main branch lacks a refused delete counts.
+// lackingCounted is the most lacking commits a refused delete counts; past it, it says "more than".
 const lackingCounted = 100
 
 // branchModel is bitbucket_branch's arguments and attributes.

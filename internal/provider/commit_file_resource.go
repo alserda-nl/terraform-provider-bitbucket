@@ -284,9 +284,8 @@ func (r *commitFileResource) Delete(ctx context.Context, req resource.DeleteRequ
 	})
 }
 
-// ImportState takes workspace/repository/branch/path, the branch being the shortest start of what
-// follows the repository that names a branch the repository has. Git allows no branch whose name
-// starts with another's and a slash, so only one start can name one.
+// ImportState takes workspace/repository/branch/path. The branch is the first leading part of the rest
+// that is a branch of the repository; git refuses a branch a next to a/b, so at most one part can be.
 func (r *commitFileResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	form := commitFileImportID()
 	summary := fmt.Sprintf("Invalid import id for %s", commitFileType)

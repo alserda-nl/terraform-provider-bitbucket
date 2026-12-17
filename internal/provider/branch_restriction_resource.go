@@ -637,8 +637,8 @@ func existingRestriction(err error) (string, bool) {
 	return found[1], true
 }
 
-// unknownUser is the 404 of a write naming a user Bitbucket does not know, which no longer matches
-// client.ErrNotFound: callAgain would call again for as long as it may.
+// unknownUser is the 404 for a user Bitbucket does not know, kept apart from client.ErrNotFound so
+// callAgain does not call again.
 type unknownUser struct {
 	// err is Bitbucket's answer.
 	err error
