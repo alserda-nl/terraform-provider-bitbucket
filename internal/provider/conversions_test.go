@@ -338,7 +338,12 @@ func TestBranchRestrictionConversion_RefusesARestrictionThatExceptsGroups(t *tes
 
 	require.True(t, diags.HasError())
 	assert.Equal(t, "Cannot move a branch restriction that excepts groups", diags[0].Summary())
-	assert.Equal(t, "DrFaust92's entry 42001001 excepts groups, which this provider does not manage yet: keep it on the provider that made it.", diags[0].Detail())
+	assert.Equal(
+		t,
+		"DrFaust92's entry 42001001, restrict_merges on main in repository acme/website, excepts groups, which this provider "+
+			"does not manage yet: keep it on the provider that made it.",
+		diags[0].Detail(),
+	)
 }
 
 // drfaust92StateOf reads an entry of DrFaust92's state as Terraform stores it.

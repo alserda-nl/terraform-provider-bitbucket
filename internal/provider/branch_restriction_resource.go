@@ -704,14 +704,6 @@ func branchRestrictionConversion() drfaust92Conversion[branchRestrictionModel] {
 		identifiedBy: []string{"workspace", "repository", "id"},
 		convert: func(ctx context.Context, old drfaust92State) (branchRestrictionModel, diag.Diagnostics) {
 			var diags diag.Diagnostics
-			if groups, _ := old["groups"].([]any); len(groups) > 0 {
-				diags.AddError("Cannot move a branch restriction that excepts groups", fmt.Sprintf(
-					"%s excepts groups, which this provider does not manage yet: keep it on the provider that made it.", old.entry(),
-				))
-
-				return branchRestrictionModel{}, diags
-			}
-
 			id := types.Int64Null()
 			if number, err := strconv.ParseInt(old.StringAt("id").ValueString(), 10, 64); err == nil {
 				id = types.Int64Value(number)
@@ -738,7 +730,7 @@ func branchRestrictionConversion() drfaust92Conversion[branchRestrictionModel] {
 				value = types.Int64Null()
 			}
 
-			return branchRestrictionModel{
+			model := branchRestrictionModel{
 				Workspace:               old.WorkspaceAt("owner"),
 				Repository:              old.StringAt("repository"),
 				Kind:                    old.StringAt("kind"),
@@ -750,7 +742,18 @@ func branchRestrictionConversion() drfaust92Conversion[branchRestrictionModel] {
 				PipelinesSourceBranches: types.SetNull(types.StringType),
 				ID:                      id,
 				resourceSettings:        noSettings(ctx),
-			}, diags
+			}
+			if groups, _ := old["groups"].([]any); len(groups) > 0 {
+				diags.AddError("Cannot move a branch restriction that excepts groups", fmt.Sprintf(
+					"%s, %s in repository %s/%s, excepts groups, which this provider does not manage yet: keep it on "+
+						"the provider that made it.",
+					old.entry(), model.describe(), model.Workspace.ValueString(), model.Repository.ValueString(),
+				))
+
+				return branchRestrictionModel{}, diags
+			}
+
+			return model, diags
 		},
 	}
 }
