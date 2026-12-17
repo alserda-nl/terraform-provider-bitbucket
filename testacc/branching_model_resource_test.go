@@ -69,10 +69,19 @@ func TestBranchingModel_IsMadeInTheApplyThatMakesItsRepositoryAndBranch(t *testi
 				ImportStateId:                        b.workspace + "/" + slug,
 			},
 			{
-				// Removed, the resource puts back Bitbucket's default model.
+				// The model differs from Bitbucket's default again in every part the removal puts back.
+				Config: b.modelConfig(p, slug, gitflow),
+			},
+			{
+				// Removed, the resource puts back Bitbucket's default model and leaves default_branch_deletion.
 				Config: b.modelConfig(p, slug, ""),
 				Check: b.modelHolds(t, slug, func(model *models.BranchingModelSettings) error {
-					return expect(model.Development.UseMainBranch && model.Development.Name == nil, "development on the main branch")
+					return errors.Join(
+						expect(model.Development.UseMainBranch && model.Development.Name == nil, "development on the main branch"),
+						expect(model.Production.Enabled != nil && !*model.Production.Enabled, "production off"),
+						expect(slices.Equal(prefixes(model), []string{"bugfix=bugfix/", "feature=feature/", "hotfix=hotfix/", "release=release/"}), fmt.Sprintf("the default prefixes, not %v", prefixes(model))),
+						expect(model.DefaultBranchDeletion != nil && bool(*model.DefaultBranchDeletion), "default_branch_deletion left true"),
+					)
 				}),
 			},
 		},
