@@ -108,6 +108,26 @@ func TestBranchRestriction_ExceptsTheUsersAndPipelinesItNames(t *testing.T) {
 	})
 }
 
+func TestBranchRestriction_ExceptsTheUsersARestrictionOfMergesNames(t *testing.T) {
+	t.Parallel()
+	b := newBackend(t)
+	p := b.parents(t)
+	pattern := testBranch(t)
+	user := b.testAccount(t, p)
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(t),
+		Steps: []resource.TestStep{
+			{
+				Config: b.restrictionConfig(p, `kind = "restrict_merges"`, fmt.Sprintf("pattern = %q", pattern), fmt.Sprintf("users = [%q]", user)),
+				Check: b.restrictionHolds(t, p, func(restriction *models.BranchRestriction) error {
+					return expect(len(restriction.Users) == 1 && restriction.Users[0].UUID == user, "the test account excepted")
+				}),
+			},
+		},
+	})
+}
+
 func TestBranchRestriction_MatchesABranchTypeAndWarnsOfOneTheModelSwitchedOff(t *testing.T) {
 	// Not parallel: the cases share the repository's branching model.
 	b := newBackend(t)
