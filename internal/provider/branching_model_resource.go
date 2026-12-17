@@ -272,14 +272,7 @@ func (r *branchingModelResource) ModifyPlan(ctx context.Context, req resource.Mo
 		return
 	}
 
-	for _, branch := range []struct {
-		attribute string
-		settings  branchSettings
-		on        bool
-	}{
-		{attribute: "development", settings: branchSettingsOf(plan.Development), on: true},
-		{attribute: "production", settings: branchSettingsOf(plan.Production), on: plan.productionOn()},
-	} {
+	for _, branch := range plan.branches() {
 		name := branch.settings.name
 		if branch.on && !name.IsNull() && !name.IsUnknown() && slices.Contains(invalid, name.ValueString()) {
 			resp.Diagnostics.AddAttributeWarning(path.Root(branch.attribute).AtName("name"), "Branch not found", fmt.Sprintf(
@@ -468,8 +461,16 @@ func modelChecks(sent models.BranchingModelSettingsUpdate, model *models.Branchi
 		sent      *models.BranchingModelBranchUpdate
 		answered  models.BranchingModelBranch
 	}{
-		{attribute: "development", sent: sent.Development, answered: model.Development},
-		{attribute: "production", sent: sent.Production, answered: model.Production},
+		{
+			attribute: "development",
+			sent:      sent.Development,
+			answered:  model.Development,
+		},
+		{
+			attribute: "production",
+			sent:      sent.Production,
+			answered:  model.Production,
+		},
 	} {
 		c.addString(branch.attribute+".name", types.StringValue(valueOr(branch.sent.Name, "")), valueOr(branch.answered.Name, ""))
 		if branch.sent.UseMainBranch != nil {
@@ -574,6 +575,32 @@ func (s branchSettings) branchUpdate(withEnabled bool) *models.BranchingModelBra
 	return update
 }
 
+// modelBranch is a model's development or production branch.
+type modelBranch struct {
+	// attribute is the branch's attribute.
+	attribute string
+	// settings are the branch's settings.
+	settings branchSettings
+	// on says whether the branch is on, as the development branch always is.
+	on bool
+}
+
+// branches returns the model's development and production branches.
+func (m branchingModelModel) branches() []modelBranch {
+	return []modelBranch{
+		{
+			attribute: "development",
+			settings:  branchSettingsOf(m.Development),
+			on:        true,
+		},
+		{
+			attribute: "production",
+			settings:  branchSettingsOf(m.Production),
+			on:        m.productionOn(),
+		},
+	}
+}
+
 // productionOn reports whether the configured production branch is on, which it is not by default.
 func (m branchingModelModel) productionOn() bool {
 	enabled := branchSettingsOf(m.Production).enabled
@@ -673,14 +700,7 @@ type branchProblem struct {
 // branch when it is on: use_mainbranch true next to a name, or false without one.
 func (m branchingModelModel) branchProblems() []branchProblem {
 	var problems []branchProblem
-	for _, branch := range []struct {
-		attribute string
-		settings  branchSettings
-		on        bool
-	}{
-		{attribute: "development", settings: branchSettingsOf(m.Development), on: true},
-		{attribute: "production", settings: branchSettingsOf(m.Production), on: m.productionOn()},
-	} {
+	for _, branch := range m.branches() {
 		useMainBranch, name := branch.settings.useMainBranch, branch.settings.name
 		if !branch.on || useMainBranch.IsNull() || useMainBranch.IsUnknown() || name.IsUnknown() {
 			continue
