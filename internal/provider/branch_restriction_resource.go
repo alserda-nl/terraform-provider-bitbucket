@@ -303,7 +303,7 @@ func (r *branchRestrictionResource) Read(ctx context.Context, req resource.ReadR
 		return
 	}
 	if err != nil {
-		resp.Diagnostics.Append(callError(fmt.Sprintf("Cannot read branch restriction %d", id), err, r.data.credential))
+		resp.Diagnostics.Append(callError(fmt.Sprintf("Cannot read %s", state.name()), err, r.data.credential))
 		return
 	}
 
@@ -337,11 +337,11 @@ func (r *branchRestrictionResource) Update(ctx context.Context, req resource.Upd
 	// A write without groups removes them, so a restriction that excepts groups is left as it is.
 	held, err := r.data.client.BranchRestrictions.Get(ctx, workspace, repository, id)
 	if err != nil {
-		resp.Diagnostics.Append(callError(fmt.Sprintf("Cannot read branch restriction %d", id), err, r.data.credential))
+		resp.Diagnostics.Append(callError(fmt.Sprintf("Cannot read %s", plan.name()), err, r.data.credential))
 		return
 	}
 	if len(held.Groups) > 0 {
-		resp.Diagnostics.AddError(fmt.Sprintf("Cannot update branch restriction %d", id), "It excepts groups, which this "+
+		resp.Diagnostics.AddError(fmt.Sprintf("Cannot update %s", plan.name()), "It excepts groups, which this "+
 			"provider does not manage yet, and an update would remove them. Change it outside Terraform, or remove its "+
 			"groups first.")
 		return
@@ -349,7 +349,7 @@ func (r *branchRestrictionResource) Update(ctx context.Context, req resource.Upd
 
 	updated, err := r.data.client.BranchRestrictions.Update(ctx, workspace, repository, id, plan.request())
 	if err != nil {
-		resp.Diagnostics.Append(callError(fmt.Sprintf("Cannot update branch restriction %d", id), err, r.data.credential))
+		resp.Diagnostics.Append(callError(fmt.Sprintf("Cannot update %s", plan.name()), err, r.data.credential))
 		return
 	}
 
@@ -375,7 +375,7 @@ func (r *branchRestrictionResource) Delete(ctx context.Context, req resource.Del
 	id := int(state.ID.ValueInt64())
 	err := r.data.client.BranchRestrictions.Delete(ctx, state.Workspace.ValueString(), state.Repository.ValueString(), id)
 	if err != nil && !errors.Is(err, client.ErrNotFound) {
-		resp.Diagnostics.Append(callError(fmt.Sprintf("Cannot delete branch restriction %d", id), err, r.data.credential))
+		resp.Diagnostics.Append(callError(fmt.Sprintf("Cannot delete %s", state.name()), err, r.data.credential))
 	}
 }
 
@@ -407,7 +407,7 @@ func (r *branchRestrictionResource) readBack(ctx context.Context, plan branchRes
 		ctx,
 		r.data.verify,
 		plan.Verify,
-		fmt.Sprintf("branch restriction %d", id),
+		plan.name(),
 		written,
 		func(ctx context.Context) (*models.BranchRestriction, error) {
 			return r.data.client.BranchRestrictions.Get(ctx, workspace, repository, id)
@@ -462,6 +462,16 @@ func (r *branchRestrictionResource) switchedOffWarning(ctx context.Context, plan
 }
 
 // describe names the restriction by its kind and what it matches: "push on main".
+// name names the restriction in messages: "branch restriction 42 (push on main)", or by its number
+// alone while its kind is unknown, as in the read after an import.
+func (m branchRestrictionModel) name() string {
+	if m.Kind.IsNull() {
+		return fmt.Sprintf("branch restriction %d", m.ID.ValueInt64())
+	}
+
+	return fmt.Sprintf("branch restriction %d (%s)", m.ID.ValueInt64(), m.describe())
+}
+
 func (m branchRestrictionModel) describe() string {
 	if m.BranchMatchKind.ValueString() == models.BranchMatchKindBranchingModel {
 		return fmt.Sprintf("%s on the %s branches", m.Kind.ValueString(), m.BranchType.ValueString())
