@@ -116,8 +116,9 @@ func (r *commitFileResource) Schema(ctx context.Context, _ resource.SchemaReques
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"content": schema.StringAttribute{
-				MarkdownDescription: "The file's content, committed byte for byte.",
-				Required:            true,
+				MarkdownDescription: "The file's content, committed byte for byte. The state keeps it in clear text, as it does " +
+					"what the branch holds after a change outside Terraform: commit no secret with this resource.",
+				Required: true,
 			},
 			"commit_message": schema.StringAttribute{
 				MarkdownDescription: "The message of the commits the resource makes. Left out, Bitbucket writes " +
