@@ -52,7 +52,7 @@ resource "bitbucket_branch_restriction" "production_force" {
 
 ### Optional
 
-- `branch_match_kind` (String) How the restriction matches branches: `glob`, by `pattern`, or `branching_model`, by `branch_type`.
+- `branch_match_kind` (String) How the restriction matches branches: `glob`, by `pattern`, the default, or `branching_model`, by `branch_type`.
 - `branch_type` (String) The branch type of the repository's branching model the branches are of, with `branching_model`: `development`, `production`, `bugfix`, `feature`, `hotfix` or `release`. A restriction on a type the model has switched off applies to no branch.
 - `pattern` (String) The glob the branches' names match, such as `release/*`, with `glob`. Case matters.
 - `pipelines_source_branches` (Set of String) The branches, by name, whose pipelines a `push` restriction lets push to the restricted branches. Bitbucket refuses a name git refuses, a pattern such as `release/*` included.

@@ -168,8 +168,8 @@ func (r *branchRestrictionResource) Schema(ctx context.Context, _ resource.Schem
 func restrictionMatchAttributes() map[string]schema.Attribute {
 	return map[string]schema.Attribute{
 		"branch_match_kind": schema.StringAttribute{
-			MarkdownDescription: "How the restriction matches branches: `glob`, by `pattern`, or `branching_model`, by " +
-				"`branch_type`.",
+			MarkdownDescription: "How the restriction matches branches: `glob`, by `pattern`, the default, or " +
+				"`branching_model`, by `branch_type`.",
 			Optional:   true,
 			Computed:   true,
 			Default:    stringdefault.StaticString(models.BranchMatchKindGlob),
