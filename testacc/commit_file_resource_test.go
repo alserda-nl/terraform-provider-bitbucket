@@ -166,6 +166,48 @@ func TestCommitFile_NamesTheImportIDOfAFileTheBranchHas(t *testing.T) {
 	})
 }
 
+func TestCommitFile_SaysWhatAnImportIDNamesThatBitbucketDoesNotHave(t *testing.T) {
+	t.Parallel()
+	b := newBackend(t)
+	p := b.parents(t)
+	mainBranch := b.mainBranch(t, p.repository)
+	config := b.commitFileConfig(p, mainBranch, "docs/imported.md", "# Imported\n")
+
+	cases := []struct {
+		name     string
+		importID string
+		expected string
+	}{
+		{
+			name:     "a branch the repository does not have",
+			importID: b.workspace + "/" + p.repository + "/no-such-branch/docs/imported.md",
+			expected: `has\s+no\s+branch\s+that\s+the\s+start\s+of\s+no-such-branch/docs/imported\.md\s+names`,
+		},
+		{
+			name:     "a repository the workspace does not have",
+			importID: b.workspace + "/no-such-repository/" + mainBranch + "/docs/imported.md",
+			expected: `has\s+no\s+repository\s+no-such-repository`,
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			resource.Test(t, resource.TestCase{
+				ProtoV6ProviderFactories: factories(t),
+				Steps: []resource.TestStep{
+					{
+						Config:        config,
+						ResourceName:  commitFileAddress,
+						ImportState:   true,
+						ImportStateId: testCase.importID,
+						ExpectError:   regexp.MustCompile(testCase.expected),
+					},
+				},
+			})
+		})
+	}
+}
+
 func TestCommitFile_RefusesAtPlanTimeWhatBitbucketWouldRefuseOrMove(t *testing.T) {
 	t.Parallel()
 	b := newBackend(t)
