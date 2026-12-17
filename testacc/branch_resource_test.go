@@ -301,13 +301,18 @@ func (b *backend) branchIsAtTheHeadOf(t *testing.T, repository, branch, other st
 // branchGone checks that Bitbucket no longer has branch, waiting while it still shows it.
 func (b *backend) branchGone(t *testing.T, repository, branch string) resource.TestCheckFunc {
 	return eventually(func(ctx context.Context) error {
-		_, err := b.client.Refs.GetBranch(ctx, b.workspace, repository, branch)
-		if errors.Is(err, client.ErrNotFound) {
-			return nil
-		}
-
-		return fmt.Errorf("%s still shows: %v", branch, err)
+		return b.branchNotShown(ctx, repository, branch)
 	})
+}
+
+// branchNotShown returns nil when Bitbucket answers that branch does not exist, and an error otherwise.
+func (b *backend) branchNotShown(ctx context.Context, repository, branch string) error {
+	_, err := b.client.Refs.GetBranch(ctx, b.workspace, repository, branch)
+	if errors.Is(err, client.ErrNotFound) {
+		return nil
+	}
+
+	return fmt.Errorf("%s still shows: %v", branch, err)
 }
 
 // restrictOutside makes a branch restriction without Terraform and returns its id, removing it when

@@ -2,7 +2,6 @@ package testacc
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"regexp"
 	"slices"
@@ -397,12 +396,7 @@ func (b *backend) deleteBranchOutside(t *testing.T, repository, branch string) {
 
 	require.NoError(t, b.client.Refs.DeleteBranch(t.Context(), b.workspace, repository, branch))
 	require.NoError(t, untilNoError(t.Context(), func(ctx context.Context) error {
-		_, err := b.client.Refs.GetBranch(ctx, b.workspace, repository, branch)
-		if errors.Is(err, client.ErrNotFound) {
-			return nil
-		}
-
-		return fmt.Errorf("%s still shows: %v", branch, err)
+		return b.branchNotShown(ctx, repository, branch)
 	}))
 }
 
