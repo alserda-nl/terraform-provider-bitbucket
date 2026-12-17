@@ -62,6 +62,38 @@ func TestDeleteBranch_FailsForABranchAnsweredWithoutItsHeadCommit(t *testing.T) 
 	assert.Equal(t, "Bitbucket answered branch develop without its head commit.", resp.Diagnostics[0].Detail())
 }
 
+func TestCommitsLacking_CountsUpToItsLimit(t *testing.T) {
+	cases := []struct {
+		name     string
+		lacking  int
+		expected string
+	}{
+		{
+			name:     "one commit",
+			lacking:  1,
+			expected: "lacks 1 of its commits",
+		},
+		{
+			name:     "as many as it counts",
+			lacking:  100,
+			expected: "lacks 100 of its commits",
+		},
+		{
+			name:     "more than it counts",
+			lacking:  101,
+			expected: "lacks more than 100 of its commits",
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			actual := commitsLacking("Cannot delete branch develop", "main", testCase.lacking)
+
+			assert.Contains(t, actual.Detail(), testCase.expected)
+		})
+	}
+}
+
 func TestBranchNameProblem_TakesTheNamesNextToTheOnesItRefuses(t *testing.T) {
 	cases := []struct {
 		name   string
