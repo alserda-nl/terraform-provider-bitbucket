@@ -16,14 +16,6 @@ import (
 
 var _ fwresource.ResourceWithImportState = (*objectResource)(nil)
 
-// branchImportID is a form whose last part keeps the rest of the id, as a branch's name needs.
-func branchImportID() importID {
-	return importID{
-		resourceType: "bitbucket_branch",
-		parts:        []importPart{{attribute: "workspace"}, {attribute: "repository"}, {attribute: "name", rest: true}},
-	}
-}
-
 func TestImportID_String(t *testing.T) {
 	cases := []struct {
 		name     string

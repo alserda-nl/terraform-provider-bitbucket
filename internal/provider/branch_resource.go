@@ -1,0 +1,410 @@
+package provider
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"strings"
+
+	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
+	"github.com/hashicorp/terraform-plugin-framework/types"
+
+	"github.com/alserda-nl/go-bitbucket-cloud/client"
+	"github.com/alserda-nl/go-bitbucket-cloud/models"
+)
+
+// branchType is the resource's type, which DrFaust92 lacks.
+const branchType = "bitbucket_branch"
+
+// branchNameLimit is the longest branch name Bitbucket makes: it answers 500 for a longer one.
+const branchNameLimit = 244
+
+// lackingCounted is how many of a branch's commits that the main branch lacks a refused delete counts.
+const lackingCounted = 100
+
+// branchModel is bitbucket_branch's arguments and attributes.
+type branchModel struct {
+	// Workspace is the workspace the repository is in.
+	Workspace types.String `tfsdk:"workspace"`
+	// Repository is the slug of the repository the branch is in.
+	Repository types.String `tfsdk:"repository"`
+	// Name is the branch's name.
+	Name types.String `tfsdk:"name"`
+	// Target is what the create made the branch at: a branch's name, a ref or a commit's hash.
+	Target types.String `tfsdk:"target"`
+	// Head is the hash of the branch's head commit.
+	Head types.String `tfsdk:"head"`
+	// DefaultMergeStrategy is the merge strategy a pull request from the branch takes by default.
+	DefaultMergeStrategy types.String `tfsdk:"default_merge_strategy"`
+	// MergeStrategies are the merge strategies a pull request from the branch can take.
+	MergeStrategies types.List `tfsdk:"merge_strategies"`
+	// SyncStrategies are the ways the branch can be brought up to date with its pull request's target.
+	SyncStrategies types.List `tfsdk:"sync_strategies"`
+	// resourceSettings are the branch's verify and timeouts.
+	resourceSettings
+}
+
+// The framework finds each of these interfaces by a type assertion, so this checks them at build time.
+var _ interface {
+	resource.ResourceWithConfigure
+	resource.ResourceWithImportState
+} = (*branchResource)(nil)
+
+// branchResource is bitbucket_branch.
+type branchResource struct {
+	// data is the provider's data: the client and the verify defaults.
+	data *providerData
+}
+
+// newBranchResource is bitbucket_branch.
+func newBranchResource() resource.Resource {
+	return &branchResource{}
+}
+
+// branchImportID is the branch's import id: its workspace, its repository and its name, slashes and all.
+func branchImportID() importID {
+	return importID{
+		resourceType: branchType,
+		parts: []importPart{
+			{attribute: "workspace", slug: true},
+			{attribute: "repository"},
+			{attribute: "name", rest: true},
+		},
+	}
+}
+
+func (r *branchResource) Metadata(_ context.Context, _ resource.MetadataRequest, resp *resource.MetadataResponse) {
+	resp.TypeName = branchType
+}
+
+func (r *branchResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
+	resp.Schema = schema.Schema{
+		MarkdownDescription: "A branch of a repository, made at `target`. A repository without a commit has no branch to make " +
+			"one at: commit a file first, with `bitbucket_commit_file`. Removing the resource deletes the branch only when " +
+			"the repository's main branch holds every commit of it, and otherwise fails, so no commit is lost; Bitbucket also " +
+			"refuses to delete the main branch, and a branch a restriction of the kind `delete` protects. An API token needs the " +
+			"scopes `read:repository:bitbucket` and `write:repository:bitbucket`.",
+		Version: schemaVersion,
+		Attributes: withSettings(ctx, map[string]schema.Attribute{
+			"workspace":  workspaceAttribute(),
+			"repository": repositoryAttribute(),
+			"name": schema.StringAttribute{
+				MarkdownDescription: fmt.Sprintf("The branch's name, at most %d characters, by git's rules for a branch's "+
+					"name: no space and none of `~ ^ : ? * [ \\`, no two dots in a row, no part that starts with a dot or "+
+					"ends in `.lock`, no leading dash or trailing slash, and not `HEAD`. Changing it makes a new branch.", branchNameLimit),
+				Required:      true,
+				Validators:    []validator.String{branchName{}},
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+			},
+			"target": schema.StringAttribute{
+				MarkdownDescription: "What the create makes the branch at: a branch's name, a ref such as `refs/heads/main`, or " +
+					"a commit's hash. Left out, the create makes the branch at the main branch. It is used only by the create and " +
+					"never compared, as the branch moves on with every commit; a change of it changes nothing in Bitbucket.",
+				Optional:   true,
+				Validators: []validator.String{stringvalidator.LengthAtLeast(1)},
+			},
+			"head": schema.StringAttribute{
+				MarkdownDescription: "The hash of the branch's head commit.",
+				Computed:            true,
+			},
+			"default_merge_strategy": schema.StringAttribute{
+				MarkdownDescription: "The merge strategy a pull request from the branch takes by default.",
+				Computed:            true,
+			},
+			"merge_strategies": schema.ListAttribute{
+				MarkdownDescription: "The merge strategies a pull request from the branch can take.",
+				ElementType:         types.StringType,
+				Computed:            true,
+			},
+			"sync_strategies": schema.ListAttribute{
+				MarkdownDescription: "The ways the branch can be brought up to date with the target of its pull request.",
+				ElementType:         types.StringType,
+				Computed:            true,
+			},
+		}),
+	}
+}
+
+func (r *branchResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
+	r.data = withCredential(req.ProviderData, &resp.Diagnostics)
+}
+
+func (r *branchResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
+	var plan branchModel
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	settings, diags := r.data.verify.overriddenBy(ctx, plan.Verify)
+	resp.Diagnostics.Append(diags...)
+	ctx, cancel, diags := withTimeout(ctx, "create", plan.Timeouts.Create)
+	defer cancel()
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	workspace, repository, name := plan.Workspace.ValueString(), plan.Repository.ValueString(), plan.Name.ValueString()
+	what := fmt.Sprintf("branch %s", name)
+
+	// The calls go out again while they answer 404, as a repository can straight after its create.
+	target := plan.Target.ValueString()
+	if plan.Target.IsNull() {
+		held, err := callAgain(ctx, settings, what, func() (*models.Repository, error) {
+			return r.data.client.Repositories.Get(ctx, workspace, repository)
+		})
+		if err != nil {
+			resp.Diagnostics.Append(callError(fmt.Sprintf("Cannot read the main branch of repository %s", repository), err, r.data.credential))
+			return
+		}
+
+		target = held.MainBranch.Name
+	}
+
+	created, err := callAgain(ctx, settings, what, func() (*models.Branch, error) {
+		return r.data.client.Refs.CreateBranch(ctx, workspace, repository, models.BranchRequest{
+			Name:   name,
+			Target: models.BranchTarget{Hash: target},
+		})
+	})
+	switch {
+	case branchExists(err):
+		resp.Diagnostics.Append(branchImportID().alreadyThere(what, workspace, repository, name))
+		return
+	case err != nil:
+		resp.Diagnostics.Append(callError(fmt.Sprintf("Cannot create %s", what), err, r.data.credential))
+		return
+	}
+
+	read, readDiags := verifyWriteOr(
+		ctx,
+		r.data.verify,
+		plan.Verify,
+		what,
+		created,
+		func(ctx context.Context) (*models.Branch, error) {
+			return r.data.client.Refs.GetBranch(ctx, workspace, repository, name)
+		},
+		func(*models.Branch) checks {
+			return nil
+		},
+	)
+	resp.Diagnostics.Append(readDiags...)
+	resp.Diagnostics.Append(plan.answered(ctx, read)...)
+	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
+}
+
+func (r *branchResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
+	var state branchModel
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	branch, err := r.data.client.Refs.GetBranch(ctx, state.Workspace.ValueString(), state.Repository.ValueString(), state.Name.ValueString())
+	if errors.Is(err, client.ErrNotFound) {
+		removeMissing(ctx, resp, "branch", map[string]any{
+			"workspace":  state.Workspace.ValueString(),
+			"repository": state.Repository.ValueString(),
+			"branch":     state.Name.ValueString(),
+			"error":      err.Error(),
+		})
+		return
+	}
+	if err != nil {
+		resp.Diagnostics.Append(callError(fmt.Sprintf("Cannot read branch %s", state.Name.ValueString()), err, r.data.credential))
+		return
+	}
+
+	resp.Diagnostics.Append(state.answered(ctx, branch)...)
+	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
+}
+
+// Update saves the plan: every argument but target replaces the branch, and target is used only by the create.
+func (r *branchResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+	var plan branchModel
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
+}
+
+// Delete deletes the branch once the main branch holds every commit of it, which an empty list of the
+// branch's commits that the main branch lacks shows.
+func (r *branchResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
+	var state branchModel
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	ctx, cancel, diags := withTimeout(ctx, "delete", state.Timeouts.Delete)
+	defer cancel()
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	workspace, repository, name := state.Workspace.ValueString(), state.Repository.ValueString(), state.Name.ValueString()
+	summary := fmt.Sprintf("Cannot delete branch %s", name)
+
+	held, err := r.data.client.Repositories.Get(ctx, workspace, repository)
+	if errors.Is(err, client.ErrNotFound) {
+		return
+	}
+	if err != nil {
+		resp.Diagnostics.Append(callError(summary, err, r.data.credential))
+		return
+	}
+
+	mainBranch := held.MainBranch.Name
+	lacking, err := r.data.client.Commits.List(ctx, workspace, repository, name, []string{mainBranch}, client.WithLimit(1))
+	if errors.Is(err, client.ErrNotFound) {
+		return
+	}
+	if err != nil {
+		resp.Diagnostics.Append(callError(summary, err, r.data.credential))
+		return
+	}
+	if len(lacking) > 0 {
+		resp.Diagnostics.Append(r.commitsLacking(ctx, state, mainBranch, summary))
+		return
+	}
+
+	err = r.data.client.Refs.DeleteBranch(ctx, workspace, repository, name)
+	var apiErr *client.APIError
+	switch {
+	case err == nil, errors.Is(err, client.ErrNotFound):
+	case errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusInternalServerError:
+		resp.Diagnostics.AddError(summary, fmt.Sprintf(
+			"Bitbucket answered 500, as it does for a branch that a branch restriction of the kind delete protects: %v.\n"+
+				"Remove the restriction, or remove the branch from the state to leave it in the repository.",
+			err,
+		))
+	default:
+		resp.Diagnostics.Append(callError(summary, err, r.data.credential))
+	}
+}
+
+func (r *branchResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	branchImportID().importState(ctx, req, resp)
+}
+
+// importForm returns the resource's import id form, for the documentation's test.
+func (r *branchResource) importForm() importID {
+	return branchImportID()
+}
+
+// commitsLacking is the error of a delete the main branch lacks commits for, which counts them up to
+// lackingCounted.
+func (r *branchResource) commitsLacking(ctx context.Context, state branchModel, mainBranch, summary string) diag.Diagnostic {
+	workspace, repository, name := state.Workspace.ValueString(), state.Repository.ValueString(), state.Name.ValueString()
+	counted := "some"
+	lacking, err := r.data.client.Commits.List(ctx, workspace, repository, name, []string{mainBranch}, client.WithLimit(lackingCounted+1))
+	switch {
+	case err == nil && len(lacking) > lackingCounted:
+		counted = fmt.Sprintf("more than %d", lackingCounted)
+	case err == nil:
+		counted = fmt.Sprint(len(lacking))
+	}
+
+	return diag.NewErrorDiagnostic(summary, fmt.Sprintf(
+		"The main branch, %s, lacks %s of its commits, which deleting the branch would lose. Merge them into %s, or delete "+
+			"the branch outside Terraform, and destroy again; to leave the branch in the repository, remove it from the state instead.",
+		mainBranch, counted, mainBranch,
+	))
+}
+
+// answered sets the attributes Bitbucket holds from its answer.
+func (m *branchModel) answered(ctx context.Context, branch *models.Branch) diag.Diagnostics {
+	m.Head = types.StringNull()
+	if branch.Target != nil {
+		m.Head = types.StringValue(branch.Target.Hash)
+	}
+	m.DefaultMergeStrategy = types.StringValue(branch.DefaultMergeStrategy)
+
+	var diags diag.Diagnostics
+	m.MergeStrategies, diags = types.ListValueFrom(ctx, types.StringType, nonNil(branch.MergeStrategies))
+	syncStrategies, syncDiags := types.ListValueFrom(ctx, types.StringType, nonNil(branch.SyncStrategies))
+	diags.Append(syncDiags...)
+	m.SyncStrategies = syncStrategies
+
+	return diags
+}
+
+// nonNil returns values, or an empty list when it is nil, so the state holds an empty list rather than null.
+func nonNil(values []string) []string {
+	if values == nil {
+		return []string{}
+	}
+
+	return values
+}
+
+// branchExists reports whether err is Bitbucket's refusal of a branch the repository has.
+func branchExists(err error) bool {
+	var apiErr *client.APIError
+
+	return errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusBadRequest && strings.Contains(apiErr.Error(), "BRANCH_ALREADY_EXISTS")
+}
+
+// branchName refuses a name git or Bitbucket refuses for a branch.
+type branchName struct{}
+
+func (branchName) Description(context.Context) string {
+	return fmt.Sprintf("a branch's name by git's rules, at most %d characters", branchNameLimit)
+}
+
+func (v branchName) MarkdownDescription(ctx context.Context) string {
+	return v.Description(ctx)
+}
+
+func (branchName) ValidateString(_ context.Context, req validator.StringRequest, resp *validator.StringResponse) {
+	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
+		return
+	}
+
+	name := req.ConfigValue.ValueString()
+	if problem := branchNameProblem(name); problem != "" {
+		resp.Diagnostics.AddAttributeError(req.Path, "Invalid branch name", fmt.Sprintf("%s is %q: it %s.", req.Path, name, problem))
+	}
+}
+
+// branchNameProblem says what git or Bitbucket refuses in a branch's name, or nothing.
+func branchNameProblem(name string) string {
+	switch {
+	case name == "":
+		return "is empty"
+	case len(name) > branchNameLimit:
+		return fmt.Sprintf("has %d characters, and Bitbucket makes branches of at most %d characters", len(name), branchNameLimit)
+	case name == "HEAD":
+		return "is HEAD, which git keeps for the current commit"
+	case strings.ContainsAny(name, " ~^:?*[\\"):
+		return `holds a space or any of ~ ^ : ? * [ \, which git refuses in a branch's name`
+	case strings.Contains(name, ".."):
+		return "holds two dots in a row, which git refuses in a branch's name"
+	case strings.HasPrefix(name, "-"):
+		return "starts with a dash, which git refuses for a branch's name"
+	case strings.HasSuffix(name, "/"):
+		return "ends in a slash, which git refuses for a branch's name"
+	}
+
+	for part := range strings.SplitSeq(name, "/") {
+		switch {
+		case part == "":
+			return "holds two slashes in a row or starts with one, which git refuses in a branch's name"
+		case strings.HasPrefix(part, "."):
+			return "has a part that starts with a dot, which git refuses in a branch's name"
+		case strings.HasSuffix(part, ".lock"):
+			return "has a part that ends in .lock, which git refuses in a branch's name"
+		}
+	}
+
+	return ""
+}

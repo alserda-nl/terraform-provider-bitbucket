@@ -1,0 +1,317 @@
+package testacc
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
+	"github.com/stretchr/testify/require"
+
+	"github.com/alserda-nl/go-bitbucket-cloud/client"
+	"github.com/alserda-nl/go-bitbucket-cloud/models"
+)
+
+// branchAddress is the test branch's address in the configuration.
+const branchAddress = "bitbucket_branch.test"
+
+func TestBranch_IsCreatedAtTheMainBranchImportedAndDestroyed(t *testing.T) {
+	t.Parallel()
+	b := newBackend(t)
+	p := b.parents(t)
+	branch := testBranch(t)
+	mainBranch := b.mainBranch(t, p.repository)
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(t),
+		CheckDestroy:             b.branchGone(t, p.repository, branch),
+		Steps: []resource.TestStep{
+			{
+				Config: b.branchConfig(p, branch),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckNoResourceAttr(branchAddress, "target"),
+					resource.TestMatchResourceAttr(branchAddress, "head", regexp.MustCompile(`^[0-9a-f]{40}$`)),
+					resource.TestCheckResourceAttrSet(branchAddress, "default_merge_strategy"),
+					b.branchIsAtTheHeadOf(t, p.repository, branch, mainBranch),
+				),
+			},
+			{
+				ResourceName:                         branchAddress,
+				ImportState:                          true,
+				ImportStateVerify:                    true,
+				ImportStateVerifyIdentifierAttribute: "name",
+				ImportStateId:                        b.workspace + "/" + p.repository + "/" + branch,
+			},
+		},
+	})
+}
+
+func TestBranch_IsMadeAtItsTargetAndNeverComparesIt(t *testing.T) {
+	t.Parallel()
+	b := newBackend(t)
+	p := b.parents(t)
+	source := testBranch(t) + "-source"
+	branch := "release/" + testBranch(t)
+	b.commitOutside(t, p.repository, source, "source.txt", "made on the source branch\n")
+	config := b.branchConfig(p, branch, fmt.Sprintf("target = %q", source))
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(t),
+		Steps: []resource.TestStep{
+			{
+				Config: config,
+				Check:  b.branchIsAtTheHeadOf(t, p.repository, branch, source),
+			},
+			{
+				// A commit moves the branch's head, and the plan stays empty.
+				PreConfig: func() {
+					b.commitOutside(t, p.repository, branch, "later.txt", "a later commit\n")
+				},
+				Config:   config,
+				PlanOnly: true,
+			},
+			{
+				// The main branch lacks the branch's commits, so the destroy keeps the branch.
+				Config:      config,
+				Destroy:     true,
+				ExpectError: regexp.MustCompile(`(?s)Cannot delete branch release/.*lacks\s+2\s+of\s+its\s+commits`),
+			},
+			{
+				// Deleted outside Terraform, it is made again, at the main branch, which the destroy then deletes it from.
+				PreConfig: func() {
+					b.deleteBranchOutside(t, p.repository, branch)
+				},
+				Config: b.branchConfig(p, branch, fmt.Sprintf("target = %q", b.mainBranch(t, p.repository))),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(branchAddress, plancheck.ResourceActionCreate)},
+				},
+			},
+		},
+	})
+}
+
+func TestBranch_SaysARestrictionMayProtectABranchItCannotDelete(t *testing.T) {
+	t.Parallel()
+	b := newBackend(t)
+	p := b.parents(t)
+	branch := testBranch(t)
+	config := b.branchConfig(p, branch)
+	var restriction int
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(t),
+		Steps: []resource.TestStep{
+			{
+				Config: config,
+			},
+			{
+				PreConfig: func() {
+					restriction = b.restrictOutside(t, p.repository, models.BranchRestrictionRequest{
+						BranchMatchKind: models.BranchMatchKindGlob,
+						Kind:            "delete",
+						Pattern:         branch,
+					})
+				},
+				Config:      config,
+				Destroy:     true,
+				ExpectError: regexp.MustCompile(`(?s)Cannot delete branch .*a\s+branch\s+restriction\s+of\s+the\s+kind\s+delete`),
+			},
+			{
+				PreConfig: func() {
+					require.NoError(t, b.client.BranchRestrictions.Delete(t.Context(), b.workspace, p.repository, restriction))
+				},
+				Config: config,
+			},
+		},
+	})
+}
+
+func TestBranch_NamesTheImportIDOfABranchTheRepositoryHas(t *testing.T) {
+	t.Parallel()
+	b := newBackend(t)
+	p := b.parents(t)
+	branch := testBranch(t)
+	b.commitOutside(t, p.repository, branch, "taken.txt", "the branch exists\n")
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(t),
+		Steps: []resource.TestStep{
+			{
+				Config: b.branchConfig(p, branch),
+				ExpectError: regexp.MustCompile(fmt.Sprintf(
+					`(?s)Bitbucket already has the branch %s.*terraform import\s+'bitbucket_branch.<name>'\s+'%s'`,
+					branch,
+					regexp.QuoteMeta(b.workspace+"/"+p.repository+"/"+branch),
+				)),
+			},
+		},
+	})
+}
+
+func TestBranch_ShowsABranchDeletedOutsideTerraform(t *testing.T) {
+	t.Parallel()
+	b := newBackend(t)
+	p := b.parents(t)
+	branch := testBranch(t)
+	config := b.branchConfig(p, branch)
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(t),
+		Steps: []resource.TestStep{
+			{
+				Config: config,
+			},
+			{
+				PreConfig: func() {
+					b.deleteBranchOutside(t, p.repository, branch)
+				},
+				Config: config,
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(branchAddress, plancheck.ResourceActionCreate)},
+				},
+			},
+		},
+	})
+}
+
+func TestBranch_RefusesAtPlanTimeANameBitbucketRefuses(t *testing.T) {
+	t.Parallel()
+	b := newBackend(t)
+	p := b.parents(t)
+
+	cases := []struct {
+		name     string
+		branch   string
+		expected string
+	}{
+		{
+			name:     "a space",
+			branch:   "my branch",
+			expected: `a space`,
+		},
+		{
+			name:     "a character git refuses",
+			branch:   "a:b",
+			expected: `a space or any of`,
+		},
+		{
+			name:     "two dots in a row",
+			branch:   "a..b",
+			expected: `two dots in a row`,
+		},
+		{
+			name:     "a trailing slash",
+			branch:   "feature/",
+			expected: `ends in a slash`,
+		},
+		{
+			name:     "a part starting with a dot",
+			branch:   "feature/.hidden",
+			expected: `a part that starts with a dot`,
+		},
+		{
+			name:     "a part ending in .lock",
+			branch:   "feature.lock/x",
+			expected: `a part that ends in \.lock`,
+		},
+		{
+			name:     "a leading dash",
+			branch:   "-x",
+			expected: `starts with a dash`,
+		},
+		{
+			name:     "HEAD",
+			branch:   "HEAD",
+			expected: `is HEAD`,
+		},
+		{
+			name:     "a name too long",
+			branch:   strings.Repeat("b", 245),
+			expected: `at\s+most\s+244\s+characters`,
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			resource.Test(t, resource.TestCase{
+				ProtoV6ProviderFactories: factories(t),
+				Steps: []resource.TestStep{
+					{
+						Config:      b.branchConfig(p, testCase.branch),
+						PlanOnly:    true,
+						ExpectError: regexp.MustCompile(testCase.expected),
+					},
+				},
+			})
+		})
+	}
+}
+
+// branchConfig is the test branch called name in the parents' repository.
+func (b *backend) branchConfig(p parents, name string, arguments ...string) string {
+	lines := []string{
+		fmt.Sprintf("workspace = %q", b.workspace),
+		fmt.Sprintf("repository = %q", p.repository),
+		fmt.Sprintf("name = %q", name),
+	}
+
+	return b.providerBlock(noWaitsAgainstTheFake(b)...) + resourceBlock("bitbucket_branch", append(lines, arguments...)...)
+}
+
+// branchIsAtTheHeadOf checks that branch is at the head commit of another branch.
+func (b *backend) branchIsAtTheHeadOf(t *testing.T, repository, branch, other string) resource.TestCheckFunc {
+	return eventually(func(ctx context.Context) error {
+		made, err := b.client.Refs.GetBranch(ctx, b.workspace, repository, branch)
+		if err != nil {
+			return err
+		}
+
+		head, err := b.client.Refs.GetBranch(ctx, b.workspace, repository, other)
+		if err != nil {
+			return err
+		}
+
+		if made.Target.Hash != head.Target.Hash {
+			return fmt.Errorf("%s is at %s, not at %s's head %s", branch, made.Target.Hash, other, head.Target.Hash)
+		}
+
+		return nil
+	})
+}
+
+// branchGone checks that Bitbucket no longer has branch, waiting while it still shows it.
+func (b *backend) branchGone(t *testing.T, repository, branch string) resource.TestCheckFunc {
+	return eventually(func(ctx context.Context) error {
+		_, err := b.client.Refs.GetBranch(ctx, b.workspace, repository, branch)
+		if errors.Is(err, client.ErrNotFound) {
+			return nil
+		}
+
+		return fmt.Errorf("%s still shows: %v", branch, err)
+	})
+}
+
+// restrictOutside makes a branch restriction without Terraform and returns its id, removing it when
+// the test ends if it is still there.
+func (b *backend) restrictOutside(t *testing.T, repository string, restriction models.BranchRestrictionRequest) int {
+	t.Helper()
+
+	made, err := b.client.BranchRestrictions.Create(t.Context(), b.workspace, repository, restriction)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		err := b.client.BranchRestrictions.Delete(context.Background(), b.workspace, repository, made.ID)
+		if err != nil && !errors.Is(err, client.ErrNotFound) {
+			t.Errorf("removing branch restriction %d: %v", made.ID, err)
+		}
+	})
+	untilShown(t, func(ctx context.Context) error {
+		_, err := b.client.BranchRestrictions.Get(ctx, b.workspace, repository, made.ID)
+		return err
+	})
+
+	return made.ID
+}
