@@ -199,8 +199,10 @@ func restrictionRuleAttributes() map[string]schema.Attribute {
 	return map[string]schema.Attribute{
 		"kind": schema.StringAttribute{
 			MarkdownDescription: fmt.Sprintf("What the restriction restricts: %s. Changing it replaces the restriction, as "+
-				"Bitbucket refuses to change a kind. On the Free plan Bitbucket refuses `enforce_merge_checks`, "+
-				"`reset_pullrequest_approvals_on_change` and `smart_reset_pullrequest_approvals`.", codeList(restrictionKinds)),
+				"Bitbucket refuses to change a kind, and the groups the old one excepts go with it; add `lifecycle { "+
+				"create_before_destroy = true }` to keep the branches protected during the replace. On the Free plan "+
+				"Bitbucket refuses `enforce_merge_checks`, `reset_pullrequest_approvals_on_change` and "+
+				"`smart_reset_pullrequest_approvals`.", codeList(restrictionKinds)),
 			Required:      true,
 			Validators:    []validator.String{stringvalidator.OneOf(restrictionKinds...)},
 			PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
