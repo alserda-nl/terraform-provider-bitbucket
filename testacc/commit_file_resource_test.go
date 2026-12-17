@@ -122,7 +122,8 @@ func TestCommitFile_ShowsAChangeMadeOutsideTerraform(t *testing.T) {
 
 func TestCommitFile_ShowsAFileReplacedOutsideTerraformByOneThatIsNotUTF8(t *testing.T) {
 	t.Parallel()
-	b := newBackend(t)
+	// Only the fake: a commit through Bitbucket's API replaces each byte that is not UTF-8.
+	b := newFake(t)
 	p := b.parents(t)
 	branch := testBranch(t)
 	config := b.commitFileConfig(p, branch, "binary.txt", "as configured\n")
@@ -135,7 +136,10 @@ func TestCommitFile_ShowsAFileReplacedOutsideTerraformByOneThatIsNotUTF8(t *test
 			},
 			{
 				PreConfig: func() {
-					b.commitOutside(t, p.repository, branch, "binary.txt", "\xff\xfe not text\n")
+					b.fake.SeedCommit(p.seeded, models.CommitFiles{
+						Branch: branch,
+						Files:  map[string]string{"binary.txt": "\xff\xfe not text\n"},
+					})
 				},
 				Config: config,
 				ConfigPlanChecks: resource.ConfigPlanChecks{
