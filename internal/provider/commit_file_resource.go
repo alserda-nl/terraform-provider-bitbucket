@@ -111,7 +111,7 @@ func (r *commitFileResource) Schema(ctx context.Context, _ resource.SchemaReques
 				MarkdownDescription: "The file's path in the repository, such as `docs/README.md`: no leading or trailing " +
 					"slash, no two slashes in a row, and no `.` or `..` part. Changing it commits a new file, and leaves the old one.",
 				Required:      true,
-				Validators:    []validator.String{filePath{}},
+				Validators:    []validator.String{filePathRules{}},
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"content": schema.StringAttribute{
@@ -432,19 +432,19 @@ func (m commitFileModel) tag() string {
 	return models.FileETag([]byte(m.Content.ValueString()))
 }
 
-// filePath refuses a path Bitbucket refuses or commits at another path: one ending in a slash, which it
+// filePathRules refuses a path Bitbucket refuses or commits at another path: one ending in a slash, which it
 // answers 500 for, or one starting with a slash or holding two in a row, a `.` or a `..` part.
-type filePath struct{}
+type filePathRules struct{}
 
-func (filePath) Description(context.Context) string {
+func (filePathRules) Description(context.Context) string {
 	return "a file's path without a leading or trailing slash, two slashes in a row, or a . or .. part"
 }
 
-func (v filePath) MarkdownDescription(ctx context.Context) string {
+func (v filePathRules) MarkdownDescription(ctx context.Context) string {
 	return v.Description(ctx)
 }
 
-func (filePath) ValidateString(_ context.Context, req validator.StringRequest, resp *validator.StringResponse) {
+func (filePathRules) ValidateString(_ context.Context, req validator.StringRequest, resp *validator.StringResponse) {
 	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
 		return
 	}
