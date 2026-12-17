@@ -110,6 +110,33 @@ func TestCommitFile_ShowsAChangeMadeOutsideTerraform(t *testing.T) {
 	})
 }
 
+func TestCommitFile_ShowsAFileReplacedOutsideTerraformByOneThatIsNotUTF8(t *testing.T) {
+	t.Parallel()
+	b := newBackend(t)
+	p := b.parents(t)
+	branch := testBranch(t)
+	config := b.commitFileConfig(p, branch, "binary.txt", "as configured\n")
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(t),
+		Steps: []resource.TestStep{
+			{
+				Config: config,
+			},
+			{
+				PreConfig: func() {
+					b.commitOutside(t, p.repository, branch, "binary.txt", "\xff\xfe not text\n")
+				},
+				Config: config,
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(commitFileAddress, plancheck.ResourceActionUpdate)},
+				},
+				Check: b.fileHolds(t, p.repository, branch, "binary.txt", "as configured\n"),
+			},
+		},
+	})
+}
+
 func TestCommitFile_ReadsAFileOnABranchWhoseNameHoldsASlash(t *testing.T) {
 	t.Parallel()
 	b := newBackend(t)
