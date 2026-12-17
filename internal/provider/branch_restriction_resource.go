@@ -575,16 +575,17 @@ func (m branchRestrictionModel) valueProblem() string {
 	}
 
 	kind, value := m.Kind.ValueString(), m.Value
-	minimum, maximum := countedKindMinimum, countedKindMaximum
-	switch {
-	case kind == commitsBehindKind:
-		minimum, maximum = 0, commitsBehindLimit
-	case !slices.Contains(countedKinds, kind):
+	if !takesValue(kind) {
 		if !value.IsNull() {
 			return fmt.Sprintf("%s takes no value.", kind)
 		}
 
 		return ""
+	}
+
+	minimum, maximum := countedKindMinimum, countedKindMaximum
+	if kind == commitsBehindKind {
+		minimum, maximum = 0, commitsBehindLimit
 	}
 
 	switch {
@@ -595,6 +596,11 @@ func (m branchRestrictionModel) valueProblem() string {
 	}
 
 	return ""
+}
+
+// takesValue reports whether a restriction of kind takes a value: a number of approvals, builds or commits.
+func takesValue(kind string) bool {
+	return kind == commitsBehindKind || slices.Contains(countedKinds, kind)
 }
 
 // existingRestriction returns the id Bitbucket's 409 names for a restriction that exists.
@@ -730,6 +736,12 @@ func branchRestrictionConversion() drfaust92Conversion[branchRestrictionModel] {
 				diags.Append(setDiags...)
 			}
 
+			// DrFaust92 writes 0 for a kind that takes no value.
+			value := old.Int64At("value")
+			if !takesValue(old.StringAt("kind").ValueString()) {
+				value = types.Int64Null()
+			}
+
 			return branchRestrictionModel{
 				Workspace:               old.WorkspaceAt("owner"),
 				Repository:              old.StringAt("repository"),
@@ -737,7 +749,7 @@ func branchRestrictionConversion() drfaust92Conversion[branchRestrictionModel] {
 				BranchMatchKind:         old.StringAt("branch_match_kind"),
 				Pattern:                 old.StringAt("pattern"),
 				BranchType:              old.StringAt("branch_type"),
-				Value:                   old.Int64At("value"),
+				Value:                   value,
 				Users:                   usersSet,
 				PipelinesSourceBranches: types.SetNull(types.StringType),
 				ID:                      id,
