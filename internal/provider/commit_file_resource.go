@@ -103,7 +103,8 @@ func (r *commitFileResource) Schema(ctx context.Context, _ resource.SchemaReques
 			"repository": repositoryAttribute(),
 			"branch": schema.StringAttribute{
 				MarkdownDescription: "The branch the file is committed to. Changing it commits the file to the new branch, " +
-					"and leaves it on the old one.",
+					"and leaves it on the old one. A branch restriction of the kind `push` refuses the commit unless its " +
+					"`users` hold the credential's account; a `depends_on` on the restriction has an apply change it first.",
 				Required:      true,
 				Validators:    []validator.String{stringvalidator.LengthAtLeast(1)},
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},

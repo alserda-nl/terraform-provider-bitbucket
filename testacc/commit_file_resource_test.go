@@ -137,6 +137,46 @@ func TestCommitFile_ShowsAFileReplacedOutsideTerraformByOneThatIsNotUTF8(t *test
 	})
 }
 
+func TestCommitFile_IsRefusedByAPushRestrictionUntilItExceptsTheAccount(t *testing.T) {
+	t.Parallel()
+	b := newBackend(t)
+	p := b.parents(t)
+	branch := testBranch(t)
+	b.commitOutside(t, p.repository, branch, testReadme, testReadmeContent)
+	restricted := func(arguments ...string) string {
+		return b.providerBlock(noWaitsAgainstTheFake(b)...) +
+			resourceBlock("bitbucket_branch_restriction", slices.Concat([]string{
+				fmt.Sprintf("workspace = %q", b.workspace),
+				fmt.Sprintf("repository = %q", p.repository),
+				`kind = "push"`,
+				fmt.Sprintf("pattern = %q", branch),
+			}, arguments)...) +
+			resourceBlock("bitbucket_commit_file",
+				fmt.Sprintf("workspace = %q", b.workspace),
+				fmt.Sprintf("repository = %q", p.repository),
+				fmt.Sprintf("branch = %q", branch),
+				`path = "restricted.txt"`,
+				`content = "pushed\n"`,
+				"depends_on = [bitbucket_branch_restriction.test]",
+			)
+	}
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(t),
+		Steps: []resource.TestStep{
+			{
+				Config:      restricted(),
+				ExpectError: wrappedMessage("Push access has been disabled for branch"),
+			},
+			{
+				// The depends_on has the apply except the account before it commits.
+				Config: restricted(fmt.Sprintf("users = [%q]", b.testAccount(t, p))),
+				Check:  b.fileHolds(t, p.repository, branch, "restricted.txt", "pushed\n"),
+			},
+		},
+	})
+}
+
 func TestCommitFile_ReadsAFileOnABranchWhoseNameHoldsASlash(t *testing.T) {
 	t.Parallel()
 	b := newBackend(t)

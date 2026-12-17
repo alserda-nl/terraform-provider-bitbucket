@@ -29,7 +29,7 @@ resource "bitbucket_commit_file" "readme" {
 
 ### Required
 
-- `branch` (String) The branch the file is committed to. Changing it commits the file to the new branch, and leaves it on the old one.
+- `branch` (String) The branch the file is committed to. Changing it commits the file to the new branch, and leaves it on the old one. A branch restriction of the kind `push` refuses the commit unless its `users` hold the credential's account; a `depends_on` on the restriction has an apply change it first.
 - `content` (String) The file's content, committed byte for byte. The state keeps it in clear text, as it does what the branch holds after a change outside Terraform: commit no secret with this resource.
 - `path` (String) The file's path in the repository, such as `docs/README.md`: no leading or trailing slash, no two slashes in a row, and no `.` or `..` part. Changing it commits a new file, and leaves the old one.
 - `repository` (String) The repository's slug, as in bitbucket.org/acme/website. Changing it makes a new object.
