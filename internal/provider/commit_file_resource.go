@@ -356,6 +356,9 @@ func (r *commitFileResource) readFile(ctx context.Context, workspace, repository
 		if err != nil {
 			return nil, err
 		}
+		if head.Target == nil {
+			return nil, fmt.Errorf("bitbucket answered branch %s without its head commit", branch)
+		}
 
 		revision, ifNoneMatch = head.Target.Hash, ""
 	}

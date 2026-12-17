@@ -2,9 +2,6 @@ package provider
 
 import (
 	"net/http"
-	"net/http/httptest"
-	"net/http/httputil"
-	"net/url"
 	"strings"
 	"testing"
 
@@ -14,7 +11,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/alserda-nl/go-bitbucket-cloud/client"
 	"github.com/alserda-nl/go-bitbucket-cloud/fakebitbucket"
 	"github.com/alserda-nl/go-bitbucket-cloud/models"
 )
@@ -50,7 +46,10 @@ func TestDeleteBranch_CallsABranchGoneOnlyWhenItsOwnReadAnswers404(t *testing.T)
 			if testCase.seedBranch {
 				fake.SeedCommit(repository, models.CommitFiles{Branch: "develop", Files: map[string]string{"a.txt": "a"}})
 			}
-			resource := &branchResource{data: &providerData{client: commitsListAnswering404(t, fake), credential: "the fake's API token"}}
+			// Every commits list answers 404, as Bitbucket's can while the branch is there.
+			answering404 := clientWithAnswer(t, fake, func(r *http.Request) bool { return strings.Contains(r.URL.Path, "/commits/") },
+				http.StatusNotFound, `{"type": "error", "error": {"message": "Commit not found"}}`)
+			resource := &branchResource{data: &providerData{client: answering404, credential: "the fake's API token"}}
 
 			resp := deleteBranch(t, resource, "acme", "website", "develop")
 
@@ -66,36 +65,6 @@ func TestDeleteBranch_CallsABranchGoneOnlyWhenItsOwnReadAnswers404(t *testing.T)
 			assert.NoError(t, err, "the branch is still there")
 		})
 	}
-}
-
-// commitsListAnswering404 returns a client on fake whose every commits list answers 404.
-func commitsListAnswering404(t *testing.T, fake *fakebitbucket.Server) *client.Client {
-	t.Helper()
-
-	target, err := url.Parse(fake.URL)
-	require.NoError(t, err)
-
-	proxy := httputil.NewSingleHostReverseProxy(target)
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.Contains(r.URL.Path, "/commits/") {
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(http.StatusNotFound)
-			_, _ = w.Write([]byte(`{"type": "error", "error": {"message": "Commit not found"}}`))
-
-			return
-		}
-
-		proxy.ServeHTTP(w, r)
-	}))
-	t.Cleanup(server.Close)
-
-	apiClient, err := client.New(
-		client.APIToken{Email: fakebitbucket.Email, Token: fakebitbucket.APIToken},
-		clientOptions(addresses(server.URL))...,
-	)
-	require.NoError(t, err)
-
-	return apiClient
 }
 
 // deleteBranch runs bitbucket_branch's Delete as Terraform would, on a state naming the branch.
