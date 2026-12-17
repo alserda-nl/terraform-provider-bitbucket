@@ -481,11 +481,17 @@ func commitFileConversion() drfaust92Conversion[commitFileModel] {
 		typeName:     commitFileType,
 		identifiedBy: []string{"workspace", "repository", "branch", "path"},
 		convert: func(ctx context.Context, old drfaust92State) (commitFileModel, diag.Diagnostics) {
+			path := old.StringAt("filename")
+			if !path.IsNull() {
+				// Bitbucket drops a leading slash, which path refuses.
+				path = types.StringValue(strings.TrimPrefix(path.ValueString(), "/"))
+			}
+
 			return commitFileModel{
 				Workspace:        old.WorkspaceAt("workspace"),
 				Repository:       old.StringAt("repo_slug"),
 				Branch:           old.StringAt("branch"),
-				Path:             old.StringAt("filename"),
+				Path:             path,
 				Content:          old.TextAt("content"),
 				CommitMessage:    old.StringAt("commit_message"),
 				CommitAuthor:     old.StringAt("commit_author"),
