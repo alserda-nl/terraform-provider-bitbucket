@@ -445,8 +445,9 @@ func (r *branchRestrictionResource) switchedOffWarning(ctx context.Context, plan
 
 	on := valueOr(model.Production.Enabled, false)
 	if branchType != "production" {
-		i := slices.IndexFunc(model.BranchTypes, func(t models.BranchType) bool { return t.Kind == branchType })
-		on = i < 0 || model.BranchTypes[i].Enabled
+		all := withDefaultBranchTypes(model.BranchTypes)
+		i := slices.IndexFunc(all, func(t models.BranchType) bool { return t.Kind == branchType })
+		on = i < 0 || all[i].Enabled
 	}
 	if on {
 		return nil

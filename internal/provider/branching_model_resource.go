@@ -663,7 +663,7 @@ func (m branchingModelModel) branchTypes() []configuredBranchType {
 		typed := configuredBranchType{
 			kind:    kind.ValueString(),
 			enabled: enabled.IsNull() || enabled.ValueBool(),
-			prefix:  kind.ValueString() + "/",
+			prefix:  defaultBranchType(kind.ValueString()).Prefix,
 			known:   !kind.IsUnknown() && !enabled.IsUnknown() && !prefix.IsUnknown(),
 		}
 		if !prefix.IsNull() {
@@ -837,7 +837,7 @@ func (m branchingModelModel) answeredBranchTypes(answered []models.BranchType) (
 	var elements []attr.Value
 	var diags diag.Diagnostics
 	for _, answer := range withDefaultBranchTypes(answered) {
-		if !held[answer.Kind] && answer.Enabled && answer.Prefix == answer.Kind+"/" {
+		if !held[answer.Kind] && answer == defaultBranchType(answer.Kind) {
 			continue
 		}
 
@@ -860,16 +860,22 @@ func (m branchingModelModel) answeredBranchTypes(answered []models.BranchType) (
 	return set, diags
 }
 
+// defaultBranchType is a branch type as Bitbucket's default model has it: on, with its kind and a
+// slash as its prefix.
+func defaultBranchType(kind string) models.BranchType {
+	return models.BranchType{
+		Enabled: true,
+		Kind:    kind,
+		Prefix:  kind + "/",
+	}
+}
+
 // withDefaultBranchTypes returns the four kinds in branchTypeKinds' order, each as answered, or at
 // Bitbucket's default when the answer leaves it out.
 func withDefaultBranchTypes(answered []models.BranchType) []models.BranchType {
 	all := make([]models.BranchType, 0, len(branchTypeKinds))
 	for _, kind := range branchTypeKinds {
-		typed := models.BranchType{
-			Enabled: true,
-			Kind:    kind,
-			Prefix:  kind + "/",
-		}
+		typed := defaultBranchType(kind)
 		if i := slices.IndexFunc(answered, func(t models.BranchType) bool { return t.Kind == kind }); i >= 0 {
 			typed = answered[i]
 		}
@@ -955,7 +961,7 @@ func plannedBranchTypes(configured types.Set) (types.Set, diag.Diagnostics) {
 		case kind.IsUnknown():
 			prefix = types.StringUnknown()
 		default:
-			prefix = types.StringValue(kind.ValueString() + "/")
+			prefix = types.StringValue(defaultBranchType(kind.ValueString()).Prefix)
 		}
 
 		planned, elementDiags := types.ObjectValue(branchTypeTypes, map[string]attr.Value{
