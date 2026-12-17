@@ -27,17 +27,14 @@ type drfaust92Release struct {
 	version string
 	// plain says the release can make a variable that is not secured.
 	plain bool
-	// makesProjects says the release can create a project.
-	makesProjects bool
 }
 
 // drfaust92Releases are the releases infrastructure configurations run: the last two.
 func drfaust92Releases() []drfaust92Release {
 	return []drfaust92Release{
-		{version: "2.51.0", plain: true, makesProjects: true},
-		// 2.52.0 leaves secured out of a create when it is false, which Bitbucket refuses, and Bitbucket
-		// refuses its project create with 400.
-		{version: "2.52.0", plain: false, makesProjects: false},
+		{version: "2.51.0", plain: true},
+		// 2.52.0 leaves secured out of a create when it is false, which Bitbucket refuses.
+		{version: "2.52.0", plain: false},
 	}
 }
 
