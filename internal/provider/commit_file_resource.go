@@ -341,8 +341,12 @@ func (r *commitFileResource) splitBranch(ctx context.Context, workspace, reposit
 		}
 	}
 
-	if _, err := r.data.client.Repositories.Get(ctx, workspace, repository); errors.Is(err, client.ErrNotFound) {
+	_, err := r.data.client.Repositories.Get(ctx, workspace, repository)
+	switch {
+	case errors.Is(err, client.ErrNotFound):
 		return "", "", fmt.Errorf("workspace %s has no repository %s", workspace, repository)
+	case err != nil:
+		return "", "", fmt.Errorf("reading repository %s: %w", repository, err)
 	}
 
 	return "", "", fmt.Errorf("repository %s has no branch that the start of %s names", repository, rest)

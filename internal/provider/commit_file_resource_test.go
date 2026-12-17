@@ -20,3 +20,18 @@ func TestReadFile_FailsForABranchAnsweredWithoutItsHeadCommit(t *testing.T) {
 	assert.Nil(t, file)
 	assert.EqualError(t, err, "bitbucket answered branch feature/a without its head commit")
 }
+
+func TestSplitBranch_SaysTheRepositoryReadFailedRatherThanBlameTheID(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	// The fake knows no branch feature, and the read of the repository is refused.
+	answering := clientWithAnswer(t, fake, func(r *http.Request) bool { return r.URL.Path == "/2.0/repositories/acme/website" },
+		http.StatusForbidden, `{"type": "error", "error": {"message": "Your credentials lack one or more required privilege scopes."}}`)
+	resource := &commitFileResource{data: &providerData{client: answering, credential: "the fake's API token"}}
+
+	branch, filePath, err := resource.splitBranch(t.Context(), "acme", "website", "feature/README.md")
+
+	assert.Empty(t, branch)
+	assert.Empty(t, filePath)
+	assert.ErrorContains(t, err, "reading repository website: ")
+	assert.ErrorContains(t, err, "403")
+}
