@@ -20,6 +20,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-log/tflog"
 
 	"github.com/alserda-nl/go-bitbucket-cloud/client"
 	"github.com/alserda-nl/go-bitbucket-cloud/models"
@@ -138,7 +139,8 @@ func (r *branchingModelResource) Schema(ctx context.Context, _ resource.SchemaRe
 			"Removing the resource puts back Bitbucket's default model: development on the main branch, production off, and " +
 			"each branch type on with its kind as its prefix; the repository keeps a model of its own, and " +
 			"`default_branch_deletion` stays as it is; a branch restriction on the production branch then applies to no " +
-			"branch. An API token needs the scope `admin:repository:bitbucket`.",
+			"branch. A model that changed since the last read stays, as when another `bitbucket_branching_model` for the " +
+			"repository wrote it earlier in the same apply. An API token needs the scope `admin:repository:bitbucket`.",
 		Version: schemaVersion,
 		Attributes: withSettings(ctx, map[string]schema.Attribute{
 			"workspace":   workspaceAttribute(),
@@ -376,7 +378,8 @@ func (r *branchingModelResource) Update(ctx context.Context, req resource.Update
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
 }
 
-// Delete puts back Bitbucket's default model; default_branch_deletion stays, as Bitbucket ignores null.
+// Delete puts back Bitbucket's default model unless it changed since the last read, as when another
+// resource wrote it; default_branch_deletion stays, as Bitbucket ignores null.
 func (r *branchingModelResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
 	var state branchingModelModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
@@ -391,10 +394,30 @@ func (r *branchingModelResource) Delete(ctx context.Context, req resource.Delete
 		return
 	}
 
+	workspace, repository := state.Workspace.ValueString(), state.Repository.ValueString()
+	current, err := r.data.client.BranchingModel.GetSettings(ctx, workspace, repository)
+	if errors.Is(err, client.ErrNotFound) {
+		return
+	}
+	if err != nil {
+		resp.Diagnostics.Append(callError(fmt.Sprintf("Cannot read the branching model of repository %s", repository), err, r.data.credential))
+		return
+	}
+
+	// The state as a write would send it, against Bitbucket's model now.
+	if changed := modelChecks(state.update(), current).differing(); len(changed) > 0 {
+		tflog.Info(ctx, "left the branching model, as it changed since the last read", map[string]any{
+			"workspace":  workspace,
+			"repository": repository,
+			"changed":    changed.String(),
+		})
+		return
+	}
+
 	defaults := branchingModelModel{Workspace: state.Workspace, Repository: state.Repository}
-	_, err := r.data.client.BranchingModel.UpdateSettings(ctx, state.Workspace.ValueString(), state.Repository.ValueString(), defaults.update())
+	_, err = r.data.client.BranchingModel.UpdateSettings(ctx, workspace, repository, defaults.update())
 	if err != nil && !errors.Is(err, client.ErrNotFound) {
-		resp.Diagnostics.Append(callError(fmt.Sprintf("Cannot put back the default branching model of repository %s", state.Repository.ValueString()), err, r.data.credential))
+		resp.Diagnostics.Append(callError(fmt.Sprintf("Cannot put back the default branching model of repository %s", repository), err, r.data.credential))
 	}
 }
 
