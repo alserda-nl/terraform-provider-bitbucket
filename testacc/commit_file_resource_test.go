@@ -183,6 +183,7 @@ func TestCommitFile_ReadsAFileOnABranchWhoseNameHoldsASlash(t *testing.T) {
 	p := b.parents(t)
 	branch := "feature/" + testBranch(t)
 	config := b.commitFileConfig(p, branch, "deploy/values.yaml", "replicas: 1\n")
+	var sha string
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: factories(t),
@@ -199,7 +200,18 @@ func TestCommitFile_ReadsAFileOnABranchWhoseNameHoldsASlash(t *testing.T) {
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(commitFileAddress, plancheck.ResourceActionUpdate)},
 				},
-				Check: b.fileHolds(t, p.repository, branch, "deploy/values.yaml", "replicas: 1\n"),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					b.fileHolds(t, p.repository, branch, "deploy/values.yaml", "replicas: 1\n"),
+					keptIn(commitFileAddress, "commit_sha", &sha),
+				),
+			},
+			{
+				// A new message alone commits nothing here too, where the read cannot ask whether the file changed.
+				Config: b.commitFileConfig(p, branch, "deploy/values.yaml", "replicas: 1\n", `commit_message = "another message"`),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttrPtr(commitFileAddress, "commit_sha", &sha),
+					b.branchHeadIs(t, p.repository, branch, &sha),
+				),
 			},
 			{
 				// The import finds where the branch's name ends and the path starts.
@@ -207,7 +219,7 @@ func TestCommitFile_ReadsAFileOnABranchWhoseNameHoldsASlash(t *testing.T) {
 				ImportState:                          true,
 				ImportStateVerify:                    true,
 				ImportStateVerifyIdentifierAttribute: "path",
-				ImportStateVerifyIgnore:              []string{"commit_sha"},
+				ImportStateVerifyIgnore:              []string{"commit_message", "commit_sha"},
 				ImportStateId:                        b.workspace + "/" + p.repository + "/" + branch + "/deploy/values.yaml",
 			},
 		},
