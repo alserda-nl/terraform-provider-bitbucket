@@ -222,8 +222,9 @@ func restrictionRuleAttributes() map[string]schema.Attribute {
 			))},
 		},
 		"pipelines_source_branches": schema.SetAttribute{
-			MarkdownDescription: "The branches, by name, whose pipelines a `push` restriction lets push to the restricted " +
-				"branches. Bitbucket refuses a name git refuses, a pattern such as `release/*` included.",
+			MarkdownDescription: "The source branch names a `push` restriction takes, which Atlassian's API reference " +
+				"describes as allowed to push back to the restricted branch with pipelines. Bitbucket refuses a name git " +
+				"refuses, a pattern such as `release/*` included.",
 			Optional:    true,
 			ElementType: types.StringType,
 			Validators:  []validator.Set{setvalidator.ValueStringsAre(branchName{source: true})},
