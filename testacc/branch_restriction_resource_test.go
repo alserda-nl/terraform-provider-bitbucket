@@ -5,14 +5,17 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/alserda-nl/go-bitbucket-cloud/fakebitbucket"
@@ -191,6 +194,32 @@ func TestBranchRestriction_RefusesToUpdateARestrictionThatExceptsGroups(t *testi
 			},
 		},
 	})
+}
+
+func TestBranchRestriction_FailsAtOnceForAnAccountBitbucketDoesNotKnow(t *testing.T) {
+	t.Parallel()
+	b := newFake(t)
+	p := b.parents(t)
+	unknown := "{00000000-0000-4000-8000-000000000999}"
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(t),
+		Steps: []resource.TestStep{
+			{
+				Config:      b.restrictionConfig(p, `kind = "push"`, `pattern = "main"`, fmt.Sprintf("users = [%q]", unknown)),
+				ExpectError: regexp.MustCompile(`user\s+not\s+found`),
+			},
+		},
+	})
+
+	// A 404 for the repository is sent again; one for an account is not.
+	creates := 0
+	for _, request := range b.fake.Requests() {
+		if request.Method == http.MethodPost && strings.HasSuffix(request.Path, "/branch-restrictions") {
+			creates++
+		}
+	}
+	assert.Equal(t, 1, creates, "the creates sent")
 }
 
 func TestBranchRestriction_ShowsAChangeMadeOutsideTerraform(t *testing.T) {
