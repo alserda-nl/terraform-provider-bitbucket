@@ -55,7 +55,7 @@ resource "bitbucket_branch_restriction" "production_force" {
 - `branch_match_kind` (String) How the restriction matches branches: `glob`, by `pattern`, or `branching_model`, by `branch_type`.
 - `branch_type` (String) The branch type of the repository's branching model the branches are of, with `branching_model`: `development`, `production`, `bugfix`, `feature`, `hotfix` or `release`. A restriction on a type the model has switched off applies to no branch.
 - `pattern` (String) The glob the branches' names match, such as `release/*`, with `glob`. Case matters.
-- `pipelines_source_branches` (Set of String) The branches, by name or glob, whose pipelines a `push` restriction lets push to the restricted branches.
+- `pipelines_source_branches` (Set of String) The branches, by name, whose pipelines a `push` restriction lets push to the restricted branches. Bitbucket refuses a name git refuses, a pattern such as `release/*` included.
 - `timeouts` (Attributes) (see [below for nested schema](#nestedatt--timeouts))
 - `users` (Set of String) The UUIDs, in braces and lowercase, of the accounts a `push` or `restrict_merges` restriction excepts. Bitbucket ignores an account ID, so a restriction would except nobody.
 - `value` (Number) The count the kind takes: from 1 to 1000 approvals or passing builds for `require_approvals_to_merge`, `require_default_reviewer_approvals_to_merge` and `require_passing_builds_to_merge`, from 0 to 250 commits for `require_commits_behind`; no other kind takes one.

@@ -45,7 +45,7 @@ resource "bitbucket_branch" "release" {
 
 ### Required
 
-- `name` (String) The branch's name, at most 244 characters, by git's rules for a branch's name: no space and none of `~ ^ : ? * [ \`, no two dots in a row, no part that starts with a dot or ends in `.lock`, no leading dash or trailing slash, and not `HEAD`. Changing it makes a new branch.
+- `name` (String) The branch's name, at most 244 characters, with each part between slashes at most 255 bytes and the last at most 250, by git's rules for a branch's name: no space and none of `~ ^ : ? * [ \`, no two dots in a row, no part that starts with a dot or ends in `.lock`, no leading dash or trailing slash, and not `HEAD`. Changing it makes a new branch.
 - `repository` (String) The repository's slug, as in bitbucket.org/acme/website. Changing it makes a new object.
 - `workspace` (String) The workspace's slug, as in bitbucket.org/acme, or its UUID in braces. Changing it makes a new object.
 
