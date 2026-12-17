@@ -2,6 +2,7 @@ package testacc
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"regexp"
@@ -164,6 +165,32 @@ func TestBranchRestriction_MatchesABranchTypeAndWarnsOfOneTheModelSwitchedOff(t 
 			})
 		})
 	}
+}
+
+func TestBranchRestriction_RefusesToUpdateARestrictionThatExceptsGroups(t *testing.T) {
+	t.Parallel()
+	b := newFake(t)
+	p := b.parents(t)
+	held := b.fake.SeedBranchRestriction(p.seeded, fakebitbucket.NewBranchRestriction(
+		fakebitbucket.BranchRestriction.WithGroups(json.RawMessage(`{"slug": "developers"}`)),
+	))
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(t),
+		Steps: []resource.TestStep{
+			{
+				Config:             b.restrictionConfig(p, `kind = "push"`, `pattern = "main"`),
+				ResourceName:       restrictionAddress,
+				ImportState:        true,
+				ImportStateId:      fmt.Sprintf("%s/%s/%d", b.workspace, p.repository, held.ID),
+				ImportStatePersist: true,
+			},
+			{
+				Config:      b.restrictionConfig(p, `kind = "push"`, `pattern = "release"`),
+				ExpectError: regexp.MustCompile(`It\s+excepts\s+groups,\s+which\s+this\s+provider\s+does\s+not\s+manage\s+yet`),
+			},
+		},
+	})
 }
 
 func TestBranchRestriction_ShowsAChangeMadeOutsideTerraform(t *testing.T) {
