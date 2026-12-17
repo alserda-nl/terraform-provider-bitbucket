@@ -403,7 +403,7 @@ func (v branchName) ValidateString(_ context.Context, req validator.StringReques
 	name := req.ConfigValue.ValueString()
 	problemOf := branchNameProblem
 	if v.source {
-		problemOf = sourceBranchProblem
+		problemOf = gitNameProblem
 	}
 	if problem := problemOf(name); problem != "" {
 		resp.Diagnostics.AddAttributeError(req.Path, "Invalid branch name", fmt.Sprintf("%s is %q: it %s.", req.Path, name, problem))
@@ -413,8 +413,6 @@ func (v branchName) ValidateString(_ context.Context, req validator.StringReques
 // branchNameProblem says what git or Bitbucket refuses in a branch's name, or nothing.
 func branchNameProblem(name string) string {
 	switch {
-	case name == "":
-		return "is empty"
 	case utf8.RuneCountInString(name) > branchNameLimit:
 		return fmt.Sprintf("has %d characters, and Bitbucket makes branches of at most %d", utf8.RuneCountInString(name), branchNameLimit)
 	case name == "HEAD":
@@ -434,18 +432,11 @@ func branchNameProblem(name string) string {
 	return gitNameProblem(name)
 }
 
-// sourceBranchProblem says what Bitbucket refuses in a pipelines source branch, or nothing.
-func sourceBranchProblem(name string) string {
-	if name == "" {
-		return "is empty"
-	}
-
-	return gitNameProblem(name)
-}
-
 // gitNameProblem says what git refuses in a branch's name, or nothing.
 func gitNameProblem(name string) string {
 	switch {
+	case name == "":
+		return "is empty"
 	case strings.ContainsAny(name, " ~^:?*[\\"):
 		return `holds a space or any of ~ ^ : ? * [ \, which git refuses in a branch's name`
 	case strings.Contains(name, ".."):
