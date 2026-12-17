@@ -4,10 +4,42 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/hashicorp/terraform-plugin-framework/path"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/stretchr/testify/assert"
 
 	"github.com/alserda-nl/go-bitbucket-cloud/fakebitbucket"
 )
+
+func TestFilePathRules_TakeThePathsNextToTheOnesTheyRefuse(t *testing.T) {
+	cases := []struct {
+		name     string
+		filePath string
+	}{
+		{
+			name:     "a part that starts with a dot",
+			filePath: ".github/workflows/ci.yml",
+		},
+		{
+			name:     "dots inside a part",
+			filePath: "docs/a.b.c.md",
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			resp := &validator.StringResponse{}
+
+			filePathRules{}.ValidateString(t.Context(), validator.StringRequest{
+				Path:        path.Root("path"),
+				ConfigValue: types.StringValue(testCase.filePath),
+			}, resp)
+
+			assert.Empty(t, resp.Diagnostics)
+		})
+	}
+}
 
 func TestReadFile_FailsForABranchAnsweredWithoutItsHeadCommit(t *testing.T) {
 	fake := fakebitbucket.New(t)

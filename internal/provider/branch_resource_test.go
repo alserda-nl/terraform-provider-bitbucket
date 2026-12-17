@@ -62,6 +62,48 @@ func TestDeleteBranch_FailsForABranchAnsweredWithoutItsHeadCommit(t *testing.T) 
 	assert.Equal(t, "Bitbucket answered branch develop without its head commit.", resp.Diagnostics[0].Detail())
 }
 
+func TestBranchNameProblem_TakesTheNamesNextToTheOnesItRefuses(t *testing.T) {
+	cases := []struct {
+		name   string
+		branch string
+	}{
+		{
+			name:   "an @ without a brace",
+			branch: "a@b",
+		},
+		{
+			name:   "dots apart",
+			branch: "release/1.0.2",
+		},
+		{
+			name:   "a dash after the start",
+			branch: "a-b",
+		},
+		{
+			name:   "a part that holds .lock before its end",
+			branch: "feature/x.locked",
+		},
+		{
+			name:   "as many characters as Bitbucket takes",
+			branch: strings.Repeat("b", 244),
+		},
+		{
+			name:   "a part of as many bytes as Bitbucket takes",
+			branch: strings.Repeat("é", 127) + "b/x",
+		},
+		{
+			name:   "a last part of as many bytes as Bitbucket takes",
+			branch: strings.Repeat("é", 125),
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			assert.Empty(t, branchNameProblem(testCase.branch))
+		})
+	}
+}
+
 // seedWebsite seeds the repository acme/website with its first commit on its main branch.
 func seedWebsite(fake *fakebitbucket.Server) models.Repository {
 	workspace := fake.SeedWorkspace(fakebitbucket.NewWorkspace(fakebitbucket.Workspace.WithSlug("acme")))
