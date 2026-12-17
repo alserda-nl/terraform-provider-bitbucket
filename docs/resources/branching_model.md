@@ -3,12 +3,12 @@
 page_title: "bitbucket_branching_model Resource - bitbucket"
 subcategory: ""
 description: |-
-  A repository's branching model: its development and production branches, and the prefixes of its four branch types. Every write sends the whole model, an argument left out at Bitbucket's default, so a change made outside Terraform shows in the next plan. A repository that follows its project's branching model shows as a model to create, and the create switches it to a model of its own; do not set bitbucket_repository's inherit_branching_model for the same repository. Removing the resource puts back Bitbucket's default model: development on the main branch, production off, and each branch type on with its kind as its prefix. An API token needs the scope admin:repository:bitbucket.
+  A repository's branching model: its development and production branches, and the prefixes of its four branch types. Every write sends the whole model, an argument left out at Bitbucket's default, so a change made outside Terraform shows in the next plan. A repository that follows its project's branching model shows as a model to create, and the create switches it to a model of its own; do not set bitbucket_repository's inherit_branching_model to true for the same repository. Removing the resource puts back Bitbucket's default model: development on the main branch, production off, and each branch type on with its kind as its prefix. An API token needs the scope admin:repository:bitbucket.
 ---
 
 # bitbucket_branching_model (Resource)
 
-A repository's branching model: its development and production branches, and the prefixes of its four branch types. Every write sends the whole model, an argument left out at Bitbucket's default, so a change made outside Terraform shows in the next plan. A repository that follows its project's branching model shows as a model to create, and the create switches it to a model of its own; do not set `bitbucket_repository`'s `inherit_branching_model` for the same repository. Removing the resource puts back Bitbucket's default model: development on the main branch, production off, and each branch type on with its kind as its prefix. An API token needs the scope `admin:repository:bitbucket`.
+A repository's branching model: its development and production branches, and the prefixes of its four branch types. Every write sends the whole model, an argument left out at Bitbucket's default, so a change made outside Terraform shows in the next plan. A repository that follows its project's branching model shows as a model to create, and the create switches it to a model of its own; do not set `bitbucket_repository`'s `inherit_branching_model` to true for the same repository. Removing the resource puts back Bitbucket's default model: development on the main branch, production off, and each branch type on with its kind as its prefix. An API token needs the scope `admin:repository:bitbucket`.
 
 ## Example Usage
 
