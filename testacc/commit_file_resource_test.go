@@ -1,0 +1,367 @@
+package testacc
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
+	"github.com/hashicorp/terraform-plugin-testing/terraform"
+	"github.com/stretchr/testify/require"
+
+	"github.com/alserda-nl/go-bitbucket-cloud/client"
+	"github.com/alserda-nl/go-bitbucket-cloud/models"
+)
+
+// commitFileAddress is the test file's address in the configuration.
+const commitFileAddress = "bitbucket_commit_file.test"
+
+func TestCommitFile_IsCommittedChangedImportedAndLeftOnDestroy(t *testing.T) {
+	t.Parallel()
+	b := newBackend(t)
+	p := b.parents(t)
+	branch := testBranch(t)
+	var sha string
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(t),
+		CheckDestroy:             b.fileHolds(t, p.repository, branch, "docs/notes.md", "second\n"),
+		Steps: []resource.TestStep{
+			{
+				Config: b.commitFileConfig(p, branch, "docs/notes.md", "first\n", `commit_message = "add the notes"`, `commit_author = "Terraform <terraform@example.org>"`),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestMatchResourceAttr(commitFileAddress, "commit_sha", regexp.MustCompile(`^[0-9a-f]{40}$`)),
+					keptIn(commitFileAddress, "commit_sha", &sha),
+					b.fileHolds(t, p.repository, branch, "docs/notes.md", "first\n"),
+					b.branchHeadIs(t, p.repository, branch, &sha),
+				),
+			},
+			{
+				// A new content is a new commit.
+				Config: b.commitFileConfig(p, branch, "docs/notes.md", "second\n", `commit_message = "change the notes"`),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(commitFileAddress, plancheck.ResourceActionUpdate)},
+				},
+				Check: resource.ComposeAggregateTestCheckFunc(
+					shaChanged(commitFileAddress, &sha),
+					b.fileHolds(t, p.repository, branch, "docs/notes.md", "second\n"),
+					b.branchHeadIs(t, p.repository, branch, &sha),
+				),
+			},
+			{
+				// A new message alone commits nothing.
+				Config: b.commitFileConfig(p, branch, "docs/notes.md", "second\n", `commit_message = "another message"`),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttrPtr(commitFileAddress, "commit_sha", &sha),
+					b.branchHeadIs(t, p.repository, branch, &sha),
+				),
+			},
+			{
+				ResourceName:                         commitFileAddress,
+				ImportState:                          true,
+				ImportStateVerify:                    true,
+				ImportStateVerifyIdentifierAttribute: "path",
+				ImportStateVerifyIgnore:              []string{"commit_message", "commit_sha"},
+				ImportStateId:                        b.workspace + "/" + p.repository + "/" + branch + "/docs/notes.md",
+			},
+		},
+	})
+}
+
+func TestCommitFile_ShowsAChangeMadeOutsideTerraform(t *testing.T) {
+	t.Parallel()
+	b := newBackend(t)
+	p := b.parents(t)
+	branch := testBranch(t)
+	config := b.commitFileConfig(p, branch, "outside.txt", "as configured\n")
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(t),
+		Steps: []resource.TestStep{
+			{
+				Config: config,
+			},
+			{
+				PreConfig: func() {
+					b.commitOutside(t, p.repository, branch, "outside.txt", "changed outside\n")
+				},
+				Config: config,
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(commitFileAddress, plancheck.ResourceActionUpdate)},
+				},
+				Check: b.fileHolds(t, p.repository, branch, "outside.txt", "as configured\n"),
+			},
+			{
+				// A branch deleted outside Terraform takes the file with it.
+				PreConfig: func() {
+					b.deleteBranchOutside(t, p.repository, branch)
+				},
+				Config: config,
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(commitFileAddress, plancheck.ResourceActionCreate)},
+				},
+				Check: b.fileHolds(t, p.repository, branch, "outside.txt", "as configured\n"),
+			},
+		},
+	})
+}
+
+func TestCommitFile_ReadsAFileOnABranchWhoseNameHoldsASlash(t *testing.T) {
+	t.Parallel()
+	b := newBackend(t)
+	p := b.parents(t)
+	branch := "feature/" + testBranch(t)
+	config := b.commitFileConfig(p, branch, "deploy/values.yaml", "replicas: 1\n")
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(t),
+		Steps: []resource.TestStep{
+			{
+				Config: config,
+				Check:  b.fileHolds(t, p.repository, branch, "deploy/values.yaml", "replicas: 1\n"),
+			},
+			{
+				PreConfig: func() {
+					b.commitOutside(t, p.repository, branch, "deploy/values.yaml", "replicas: 3\n")
+				},
+				Config: config,
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(commitFileAddress, plancheck.ResourceActionUpdate)},
+				},
+				Check: b.fileHolds(t, p.repository, branch, "deploy/values.yaml", "replicas: 1\n"),
+			},
+			{
+				// The import finds where the branch's name ends and the path starts.
+				ResourceName:                         commitFileAddress,
+				ImportState:                          true,
+				ImportStateVerify:                    true,
+				ImportStateVerifyIdentifierAttribute: "path",
+				ImportStateVerifyIgnore:              []string{"commit_sha"},
+				ImportStateId:                        b.workspace + "/" + p.repository + "/" + branch + "/deploy/values.yaml",
+			},
+		},
+	})
+}
+
+func TestCommitFile_NamesTheImportIDOfAFileTheBranchHas(t *testing.T) {
+	t.Parallel()
+	b := newBackend(t)
+	p := b.parents(t)
+	mainBranch := b.mainBranch(t, p.repository)
+	importID := regexp.QuoteMeta(fmt.Sprintf("'%s/%s/%s/%s'", b.workspace, p.repository, mainBranch, testReadme))
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(t),
+		Steps: []resource.TestStep{
+			{
+				Config:      b.commitFileConfig(p, mainBranch, testReadme, "# Taken over\n"),
+				ExpectError: regexp.MustCompile(`(?s)Bitbucket already has the file README\.md.*terraform import\s+'bitbucket_commit_file.<name>'\s+` + importID),
+			},
+		},
+	})
+}
+
+func TestCommitFile_RefusesAtPlanTimeWhatBitbucketWouldRefuseOrMove(t *testing.T) {
+	t.Parallel()
+	b := newBackend(t)
+	p := b.parents(t)
+
+	cases := []struct {
+		name     string
+		path     string
+		argument string
+		expected string
+	}{
+		{
+			name:     "a path ending in a slash",
+			path:     "docs/",
+			expected: `ends in a slash`,
+		},
+		{
+			name:     "a path starting with a slash",
+			path:     "/docs/notes.md",
+			expected: `starts with a slash`,
+		},
+		{
+			name:     "a path with an empty part",
+			path:     "docs//notes.md",
+			expected: `two slashes in a row`,
+		},
+		{
+			name:     "a path climbing out of a directory",
+			path:     "docs/../notes.md",
+			expected: `a \. or \.\. part`,
+		},
+		{
+			name:     "an author without an email",
+			path:     "notes.md",
+			argument: `commit_author = "Terraform"`,
+			expected: `Name <email>`,
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			arguments := []string{}
+			if testCase.argument != "" {
+				arguments = append(arguments, testCase.argument)
+			}
+
+			resource.Test(t, resource.TestCase{
+				ProtoV6ProviderFactories: factories(t),
+				Steps: []resource.TestStep{
+					{
+						Config:      b.commitFileConfig(p, "main", testCase.path, "x", arguments...),
+						PlanOnly:    true,
+						ExpectError: regexp.MustCompile(testCase.expected),
+					},
+				},
+			})
+		})
+	}
+}
+
+// commitFileConfig is the test file at path on branch of the parents' repository, holding content.
+func (b *backend) commitFileConfig(p parents, branch, path, content string, arguments ...string) string {
+	lines := []string{
+		fmt.Sprintf("workspace = %q", b.workspace),
+		fmt.Sprintf("repository = %q", p.repository),
+		fmt.Sprintf("branch = %q", branch),
+		fmt.Sprintf("path = %q", path),
+		fmt.Sprintf("content = %q", content),
+	}
+
+	return b.providerBlock(noWaitsAgainstTheFake(b)...) + resourceBlock("bitbucket_commit_file", append(lines, arguments...)...)
+}
+
+// noWaitsAgainstTheFake returns the provider block's verify that reads again at once against the fake,
+// and nothing against the test workspace, which needs the waits.
+func noWaitsAgainstTheFake(b *backend) []string {
+	if b.againstTestWorkspace() {
+		return nil
+	}
+
+	return []string{noWaits}
+}
+
+// testBranch returns a branch no other test of the run uses: the test's key, in lower case with dashes.
+func testBranch(t *testing.T) string {
+	t.Helper()
+
+	return strings.ToLower(strings.ReplaceAll(testKey(t), "_", "-"))
+}
+
+// readFile reads the file at path on branch, through the branch's head commit as a provider must
+// for a branch whose name holds a slash.
+func (b *backend) readFile(ctx context.Context, repository, branch, path string) (string, error) {
+	head, err := b.client.Refs.GetBranch(ctx, b.workspace, repository, branch)
+	if err != nil {
+		return "", err
+	}
+
+	file, err := b.client.Source.GetFile(ctx, b.workspace, repository, head.Target.Hash, path, "")
+	if err != nil {
+		return "", err
+	}
+
+	return string(file.Content), nil
+}
+
+// fileHolds checks that the file at path on branch holds content, waiting while Bitbucket shows an
+// older commit or none.
+func (b *backend) fileHolds(t *testing.T, repository, branch, path, content string) resource.TestCheckFunc {
+	return eventually(func(ctx context.Context) error {
+		held, err := b.readFile(ctx, repository, branch, path)
+		if err != nil {
+			return err
+		}
+
+		if held != content {
+			return fmt.Errorf("%s on %s holds %q, not %q", path, branch, held, content)
+		}
+
+		return nil
+	})
+}
+
+// branchHeadIs checks that branch's head commit is sha, so no other commit was made.
+func (b *backend) branchHeadIs(t *testing.T, repository, branch string, sha *string) resource.TestCheckFunc {
+	return eventually(func(ctx context.Context) error {
+		head, err := b.client.Refs.GetBranch(ctx, b.workspace, repository, branch)
+		if err != nil {
+			return err
+		}
+
+		if head.Target.Hash != *sha {
+			return fmt.Errorf("%s is at %s, not %s", branch, head.Target.Hash, *sha)
+		}
+
+		return nil
+	})
+}
+
+// shaChanged checks that the address's commit_sha is not the one sha holds, and keeps the new one in it.
+func shaChanged(address string, sha *string) resource.TestCheckFunc {
+	return func(state *terraform.State) error {
+		resource, found := state.RootModule().Resources[address]
+		if !found {
+			return fmt.Errorf("%s is not in the state", address)
+		}
+
+		changed := resource.Primary.Attributes["commit_sha"]
+		if changed == *sha {
+			return fmt.Errorf("%s's commit_sha is still %s", address, changed)
+		}
+		*sha = changed
+
+		return nil
+	}
+}
+
+// commitOutside commits content to path on branch without Terraform.
+func (b *backend) commitOutside(t *testing.T, repository, branch, path, content string) {
+	t.Helper()
+
+	_, err := b.client.Source.CommitFiles(t.Context(), b.workspace, repository, models.CommitFiles{
+		Branch: branch,
+		Files:  map[string]string{path: content},
+	})
+	require.NoError(t, err)
+	untilShown(t, func(ctx context.Context) error {
+		held, err := b.readFile(ctx, repository, branch, path)
+		if err == nil && held != content {
+			return fmt.Errorf("%w: %s on %s does not hold the commit yet", client.ErrNotFound, path, branch)
+		}
+
+		return err
+	})
+}
+
+// deleteBranchOutside deletes branch without Terraform, and waits until Bitbucket no longer shows it.
+func (b *backend) deleteBranchOutside(t *testing.T, repository, branch string) {
+	t.Helper()
+
+	require.NoError(t, b.client.Refs.DeleteBranch(t.Context(), b.workspace, repository, branch))
+	require.NoError(t, untilNoError(t.Context(), func(ctx context.Context) error {
+		_, err := b.client.Refs.GetBranch(ctx, b.workspace, repository, branch)
+		if errors.Is(err, client.ErrNotFound) {
+			return nil
+		}
+
+		return fmt.Errorf("%s still shows: %v", branch, err)
+	}))
+}
+
+// mainBranch returns the name of the repository's main branch.
+func (b *backend) mainBranch(t *testing.T, repository string) string {
+	t.Helper()
+
+	held, err := b.client.Repositories.Get(t.Context(), b.workspace, repository)
+	require.NoError(t, err)
+
+	return held.MainBranch.Name
+}

@@ -196,6 +196,21 @@ func (c *checks) addSensitiveString(attribute string, configured types.String, a
 	})
 }
 
+// addContent compares a file's content and shows each side by its size, as a file can be long.
+func (c *checks) addContent(attribute string, configured types.String, answered []byte) {
+	answeredSize := fmt.Sprintf("a file of %d bytes", len(answered))
+	if len(answered) == len(configured.ValueString()) {
+		answeredSize = fmt.Sprintf("another file of %d bytes", len(answered))
+	}
+
+	c.add(configured, check{
+		attribute:  attribute,
+		configured: fmt.Sprintf("a file of %d bytes", len(configured.ValueString())),
+		answered:   answeredSize,
+		differs:    configured.ValueString() != string(answered),
+	})
+}
+
 func (c *checks) addBool(attribute string, configured types.Bool, answered bool) {
 	c.add(configured, shown(attribute, strconv.FormatBool(configured.ValueBool()), strconv.FormatBool(answered)))
 }

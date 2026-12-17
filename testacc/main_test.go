@@ -360,6 +360,12 @@ const (
 	testEnvironment = "tfacc"
 )
 
+// The file of the parents' repository's first commit, which gives it its main branch.
+const (
+	testReadme        = "README.md"
+	testReadmeContent = "# terraform-provider-bitbucket tests\n"
+)
+
 // workspaceParents are the parents TestMain made in the test workspace, which every test shares with
 // keys of its own; nil against the fake.
 //
@@ -388,6 +394,7 @@ func (b *backend) parents(t *testing.T) parents {
 		fakebitbucket.Repository.WithSlug(testRepository),
 	))
 	environment := b.fake.SeedEnvironment(repository, fakebitbucket.NewEnvironment(fakebitbucket.Environment.WithName(testEnvironment)))
+	b.fake.SeedCommit(repository, models.CommitFiles{Files: map[string]string{testReadme: testReadmeContent}})
 
 	return parents{
 		projectKey:  project.Key,
@@ -439,6 +446,16 @@ func (b *backend) makeParents() (*parents, error) {
 	})
 	if err != nil {
 		return made, fmt.Errorf("reading the tests' repository back: %w", err)
+	}
+
+	err = untilNoError(ctx, func(ctx context.Context) error {
+		_, err := b.client.Source.CommitFiles(ctx, b.workspace, testRepository, models.CommitFiles{
+			Files: map[string]string{testReadme: testReadmeContent},
+		})
+		return err
+	})
+	if err != nil {
+		return made, fmt.Errorf("committing the tests' repository's first file: %w", err)
 	}
 
 	environment, err := b.client.Deployments.CreateEnvironment(ctx, b.workspace, testRepository, models.DeploymentEnvironmentRequest{
