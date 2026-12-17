@@ -2,6 +2,7 @@ package testacc
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"regexp"
 	"slices"
@@ -38,6 +39,12 @@ func TestCommitFile_IsCommittedChangedImportedAndLeftOnDestroy(t *testing.T) {
 					keptIn(commitFileAddress, "commit_sha", &sha),
 					b.fileHolds(t, p.repository, branch, "docs/notes.md", "first\n"),
 					b.branchHeadIs(t, p.repository, branch, &sha),
+					b.headCommitIs(p.repository, branch, func(head *models.Commit) error {
+						return errors.Join(
+							expect(head.Message == "add the notes\n", fmt.Sprintf("the message, not %q", head.Message)),
+							expect(head.Author.Raw == "Terraform <terraform@example.org>", "the configured author"),
+						)
+					}),
 				),
 			},
 			{
@@ -50,6 +57,9 @@ func TestCommitFile_IsCommittedChangedImportedAndLeftOnDestroy(t *testing.T) {
 					shaChanged(commitFileAddress, &sha),
 					b.fileHolds(t, p.repository, branch, "docs/notes.md", "second\n"),
 					b.branchHeadIs(t, p.repository, branch, &sha),
+					b.headCommitIs(p.repository, branch, func(head *models.Commit) error {
+						return expect(head.Message == "change the notes\n", fmt.Sprintf("the message, not %q", head.Message))
+					}),
 				),
 			},
 			{
@@ -431,6 +441,18 @@ func (b *backend) branchHeadIs(t *testing.T, repository, branch string, sha *str
 		}
 
 		return nil
+	})
+}
+
+// headCommitIs runs check on the head commit of branch, waiting while it fails.
+func (b *backend) headCommitIs(repository, branch string, check func(*models.Commit) error) resource.TestCheckFunc {
+	return eventually(func(ctx context.Context) error {
+		held, err := b.client.Refs.GetBranch(ctx, b.workspace, repository, branch)
+		if err != nil {
+			return err
+		}
+
+		return check(held.Target)
 	})
 }
 
