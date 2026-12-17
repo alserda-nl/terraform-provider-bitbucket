@@ -3,12 +3,12 @@
 page_title: "bitbucket_branching_model Resource - bitbucket"
 subcategory: ""
 description: |-
-  A repository's branching model: its development and production branches, and the prefixes of its four branch types. Every write sends the whole model, an argument left out at Bitbucket's default, so a change made outside Terraform shows in the next plan. A repository that follows its project's branching model shows as a model to create, and the create switches it to a model of its own; do not set bitbucket_repository's inherit_branching_model to true for the same repository. Removing the resource puts back Bitbucket's default model: development on the main branch, production off, and each branch type on with its kind as its prefix. An API token needs the scope admin:repository:bitbucket.
+  A repository's branching model: its development and production branches, and the prefixes of its four branch types. Every write sends the whole model, with Bitbucket's default for an argument left out, so a change made outside Terraform shows in the next plan. A repository that follows its project's branching model, as bitbucket_repository's inherit_branching_model true makes it, shows as a model to create, and the create switches it to a model of its own; do not set inherit_branching_model to true for the same repository. Removing the resource puts back Bitbucket's default model: development on the main branch, production off, and each branch type on with its kind as its prefix; the repository keeps a model of its own, and default_branch_deletion stays as it is. An API token needs the scope admin:repository:bitbucket.
 ---
 
 # bitbucket_branching_model (Resource)
 
-A repository's branching model: its development and production branches, and the prefixes of its four branch types. Every write sends the whole model, an argument left out at Bitbucket's default, so a change made outside Terraform shows in the next plan. A repository that follows its project's branching model shows as a model to create, and the create switches it to a model of its own; do not set `bitbucket_repository`'s `inherit_branching_model` to true for the same repository. Removing the resource puts back Bitbucket's default model: development on the main branch, production off, and each branch type on with its kind as its prefix. An API token needs the scope `admin:repository:bitbucket`.
+A repository's branching model: its development and production branches, and the prefixes of its four branch types. Every write sends the whole model, with Bitbucket's default for an argument left out, so a change made outside Terraform shows in the next plan. A repository that follows its project's branching model, as `bitbucket_repository`'s `inherit_branching_model` true makes it, shows as a model to create, and the create switches it to a model of its own; do not set `inherit_branching_model` to true for the same repository. Removing the resource puts back Bitbucket's default model: development on the main branch, production off, and each branch type on with its kind as its prefix; the repository keeps a model of its own, and `default_branch_deletion` stays as it is. An API token needs the scope `admin:repository:bitbucket`.
 
 ## Example Usage
 
@@ -69,7 +69,7 @@ resource "bitbucket_branching_model" "website" {
 
 Required:
 
-- `kind` (String) The kind: `bugfix`, `feature`, `hotfix` or `release`.
+- `kind` (String) Which branch type the element sets: `bugfix`, `feature`, `hotfix` or `release`.
 
 Optional:
 
@@ -93,7 +93,7 @@ Optional:
 Optional:
 
 - `branch_does_not_exist` (Boolean, Deprecated) Accepted for configurations written for other providers; Bitbucket ignores it.
-- `enabled` (Boolean) Whether the model has a production branch. False by default; Bitbucket keeps what it is sent for a production branch that is off.
+- `enabled` (Boolean) Whether the model has a production branch. False by default. Bitbucket keeps a `name` sent for a production branch that is off.
 - `name` (String) The branch's name, with `use_mainbranch` false. Bitbucket refuses a name the repository has no branch of, except for a production branch that is off.
 - `use_mainbranch` (Boolean) Whether the branch is the repository's main branch. Left out, true when `name` is left out and false otherwise.
 

@@ -131,12 +131,13 @@ func (r *branchingModelResource) Metadata(_ context.Context, _ resource.Metadata
 func (r *branchingModelResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "A repository's branching model: its development and production branches, and the prefixes of " +
-			"its four branch types. Every write sends the whole model, an argument left out at Bitbucket's default, so a " +
-			"change made outside Terraform shows in the next plan. A repository that follows its project's branching model " +
-			"shows as a model to create, and the create switches it to a model of its own; do not set " +
-			"`bitbucket_repository`'s `inherit_branching_model` to true for the same repository. Removing the resource puts back " +
-			"Bitbucket's default model: development on the main branch, production off, and each branch type on with its " +
-			"kind as its prefix. An API token needs the scope `admin:repository:bitbucket`.",
+			"its four branch types. Every write sends the whole model, with Bitbucket's default for an argument left out, so " +
+			"a change made outside Terraform shows in the next plan. A repository that follows its project's branching " +
+			"model, as `bitbucket_repository`'s `inherit_branching_model` true makes it, shows as a model to create, and the " +
+			"create switches it to a model of its own; do not set `inherit_branching_model` to true for the same repository. " +
+			"Removing the resource puts back Bitbucket's default model: development on the main branch, production off, and " +
+			"each branch type on with its kind as its prefix; the repository keeps a model of its own, and " +
+			"`default_branch_deletion` stays as it is. An API token needs the scope `admin:repository:bitbucket`.",
 		Version: schemaVersion,
 		Attributes: withSettings(ctx, map[string]schema.Attribute{
 			"workspace":   workspaceAttribute(),
@@ -144,8 +145,8 @@ func (r *branchingModelResource) Schema(ctx context.Context, _ resource.SchemaRe
 			"development": modelBranchAttribute("The branch that features are merged into. Left out, the main branch.", nil),
 			"production": modelBranchAttribute("The branch that is deployed to production. Left out, off.", map[string]schema.Attribute{
 				"enabled": schema.BoolAttribute{
-					MarkdownDescription: "Whether the model has a production branch. False by default; Bitbucket keeps what it " +
-						"is sent for a production branch that is off.",
+					MarkdownDescription: "Whether the model has a production branch. False by default. Bitbucket keeps a " +
+						"`name` sent for a production branch that is off.",
 					Optional: true,
 					Computed: true,
 				},
@@ -205,7 +206,7 @@ func branchTypeAttribute() schema.Attribute {
 		NestedObject: schema.NestedAttributeObject{
 			Attributes: map[string]schema.Attribute{
 				"kind": schema.StringAttribute{
-					MarkdownDescription: "The kind: `bugfix`, `feature`, `hotfix` or `release`.",
+					MarkdownDescription: fmt.Sprintf("Which branch type the element sets: %s.", codeList(branchTypeKinds)),
 					Required:            true,
 					Validators:          []validator.String{stringvalidator.OneOf(branchTypeKinds...)},
 				},
