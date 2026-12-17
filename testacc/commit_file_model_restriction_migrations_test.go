@@ -29,20 +29,32 @@ func TestCommitFileModelRestriction_MoveFromDrFaust92WithNothingPlanned(t *testi
 			slug := "tfacc-branches-" + strings.ReplaceAll(release.version, ".", "-")
 			state := b.drfaust92BranchesState(t, release.version, slug)
 			branch, _ := stateAttributes(t, state, "bitbucket_commit_file")["branch"].(string)
-			ours := branchesOurs(b.workspace, slug, branch)
+			ours := branchesOurs(b.workspace, slug, branch, movedValues{
+				content:       movedFileContent,
+				featurePrefix: movedFeaturePrefix,
+				pattern:       movedPattern,
+			})
 
 			var last *terraformRun
+			var lastRoute route
 			for _, route := range routes() {
-				last = newTerraformRun(t)
+				last, lastRoute = newTerraformRun(t), route
 				last.installDrFaust92(release.version)
 				last.write("terraform.tfstate", state)
 				last.migrate(route, release.version, b.providerBlock(), ours)
 			}
 
-			// Our destroy deletes the restriction, puts back Bitbucket's default model and leaves the file.
-			if b.againstTestWorkspace() {
-				last.terraform("destroy", "-auto-approve", "-input=false")
-			}
+			// The moved state takes a change of each object. Our destroy then deletes the restriction, puts
+			// back Bitbucket's default model and leaves the file.
+			changed := branchesOurs(b.workspace, slug, branch, movedValues{
+				content:       movedFileContent + "Changed after the move.\n",
+				featurePrefix: "features/",
+				pattern:       "hotfix/*",
+			})
+			last.write("main.tf", ourConfiguration(lastRoute, release.version, changed)+b.providerBlock())
+			last.terraform("apply", "-auto-approve", "-input=false")
+			require.Empty(t, last.plannedChanges(), "the moved state should take a change")
+			last.terraform("destroy", "-auto-approve", "-input=false")
 		})
 	}
 }
@@ -130,9 +142,16 @@ resource "bitbucket_branch_restriction" "restriction" {
 		movedDevelopment, movedFeaturePrefix, movedKind, movedPattern)
 }
 
+// movedValues are the arguments of the moved objects that the test changes after the move.
+type movedValues struct {
+	content       string
+	featurePrefix string
+	pattern       string
+}
+
 // branchesOurs are the objects in our arguments, at the names DrFaust92's configuration gave them, the
 // model leaving out the branch types at Bitbucket's defaults.
-func branchesOurs(workspace, slug, branch string) []migrated {
+func branchesOurs(workspace, slug, branch string, values movedValues) []migrated {
 	return []migrated{
 		{
 			resourceType: "bitbucket_commit_file",
@@ -142,7 +161,7 @@ func branchesOurs(workspace, slug, branch string) []migrated {
 				fmt.Sprintf("repository     = %q", slug),
 				fmt.Sprintf("branch         = %q", branch),
 				fmt.Sprintf("path           = %q", movedFile),
-				fmt.Sprintf("content        = %q", movedFileContent),
+				fmt.Sprintf("content        = %q", values.content),
 				fmt.Sprintf("commit_message = %q", movedCommitMessage),
 				fmt.Sprintf("commit_author  = %q", movedCommitAuthor),
 			},
@@ -155,7 +174,7 @@ func branchesOurs(workspace, slug, branch string) []migrated {
 				fmt.Sprintf("repository  = %q", slug),
 				fmt.Sprintf("development = { name = %q }", movedDevelopment),
 				"production  = { enabled = true, use_mainbranch = true }",
-				fmt.Sprintf("branch_type = [{ kind = \"feature\", prefix = %q }]", movedFeaturePrefix),
+				fmt.Sprintf("branch_type = [{ kind = \"feature\", prefix = %q }]", values.featurePrefix),
 			},
 		},
 		{
@@ -165,7 +184,7 @@ func branchesOurs(workspace, slug, branch string) []migrated {
 				fmt.Sprintf("workspace  = %q", workspace),
 				fmt.Sprintf("repository = %q", slug),
 				fmt.Sprintf("kind       = %q", movedKind),
-				fmt.Sprintf("pattern    = %q", movedPattern),
+				fmt.Sprintf("pattern    = %q", values.pattern),
 			},
 		},
 	}
