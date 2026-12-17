@@ -46,19 +46,19 @@ resource "bitbucket_branch_restriction" "production_force" {
 
 ### Required
 
-- `kind` (String) What the restriction restricts, such as `push` or `require_approvals_to_merge`. Changing it replaces the restriction, as Bitbucket refuses to change a kind. On the Free plan Bitbucket refuses `enforce_merge_checks`, `reset_pullrequest_approvals_on_change` and `smart_reset_pullrequest_approvals`.
+- `kind` (String) What the restriction restricts: `allow_auto_merge_when_builds_pass`, `delete`, `enforce_merge_checks`, `force`, `push`, `require_all_comments_resolved`, `require_all_dependencies_merged`, `require_approvals_to_merge`, `require_commits_behind`, `require_default_reviewer_approvals_to_merge`, `require_no_changes_requested`, `require_passing_builds_to_merge`, `require_review_group_approvals_to_merge`, `require_tasks_to_be_completed`, `reset_pullrequest_approvals_on_change`, `reset_pullrequest_changes_requested_on_change`, `restrict_merges` or `smart_reset_pullrequest_approvals`. Changing it replaces the restriction, as Bitbucket refuses to change a kind. On the Free plan Bitbucket refuses `enforce_merge_checks`, `reset_pullrequest_approvals_on_change` and `smart_reset_pullrequest_approvals`.
 - `repository` (String) The repository's slug, as in bitbucket.org/acme/website. Changing it makes a new object.
 - `workspace` (String) The workspace's slug, as in bitbucket.org/acme, or its UUID in braces. Changing it makes a new object.
 
 ### Optional
 
 - `branch_match_kind` (String) How the restriction matches branches: `glob`, by `pattern`, the default, or `branching_model`, by `branch_type`.
-- `branch_type` (String) The branch type of the repository's branching model the branches are of, with `branching_model`: `development`, `production`, `bugfix`, `feature`, `hotfix` or `release`. A restriction on a type the model has switched off applies to no branch.
+- `branch_type` (String) With `branching_model`, the branches of the repository's branching model the restriction matches: `development`, `production`, `bugfix`, `feature`, `hotfix` or `release`; `development` and `production` are the model's development and production branches, the others its branch types. A restriction on a type the model has switched off applies to no branch.
 - `pattern` (String) The glob the branches' names match, such as `release/*`, with `glob`. Case matters.
 - `pipelines_source_branches` (Set of String) The source branch names a `push` restriction takes, which Atlassian's API reference describes as allowed to push back to the restricted branch with pipelines. Bitbucket refuses a name git refuses, a pattern such as `release/*` included.
 - `timeouts` (Attributes) (see [below for nested schema](#nestedatt--timeouts))
 - `users` (Set of String) The UUIDs, in braces and lowercase, of the accounts a `push` or `restrict_merges` restriction excepts. Bitbucket ignores an account ID, so a restriction would except nobody. A configuration written for DrFaust92/bitbucket must name its accounts by UUID too.
-- `value` (Number) The count the kind takes: from 1 to 1000 approvals or passing builds for `require_approvals_to_merge`, `require_default_reviewer_approvals_to_merge` and `require_passing_builds_to_merge`, from 0 to 250 commits for `require_commits_behind`; no other kind takes one.
+- `value` (Number) The count the kind takes: from 1 to 1000 approvals or passing builds for `require_approvals_to_merge`, `require_default_reviewer_approvals_to_merge` or `require_passing_builds_to_merge`, from 0 to 250 commits for `require_commits_behind`; no other kind takes one.
 - `verify` (Attributes) How the provider waits for Bitbucket to show a write. It reads an object back after creating or updating it until it answers as configured, every `interval`, at most `max_attempts` times, and paces its other waits the same way, such as a create sent again while Bitbucket answers 404 for a parent made moments before. Bitbucket can answer with an old version, or not at all, for a while after a write. When the reads run out the provider warns and keeps the configured values in the state. It overrides the provider's `verify`; what it leaves out keeps the provider's. (see [below for nested schema](#nestedatt--verify))
 
 ### Read-Only

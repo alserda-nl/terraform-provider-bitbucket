@@ -230,3 +230,16 @@ func knownBoolOr(planned types.Bool, answered bool) types.Bool {
 
 	return planned
 }
+
+// codeList lists values for a description: "`a`, `b` or `c`".
+func codeList(values []string) string {
+	quoted := make([]string, len(values))
+	for i, value := range values {
+		quoted[i] = fmt.Sprintf("`%s`", value)
+	}
+	if len(quoted) < 2 {
+		return strings.Join(quoted, "")
+	}
+
+	return fmt.Sprintf("%s or %s", strings.Join(quoted[:len(quoted)-1], ", "), quoted[len(quoted)-1])
+}

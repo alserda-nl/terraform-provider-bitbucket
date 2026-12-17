@@ -184,9 +184,10 @@ func restrictionMatchAttributes() map[string]schema.Attribute {
 			Optional:            true,
 		},
 		"branch_type": schema.StringAttribute{
-			MarkdownDescription: "The branch type of the repository's branching model the branches are of, with " +
-				"`branching_model`: `development`, `production`, `bugfix`, `feature`, `hotfix` or `release`. A restriction on " +
-				"a type the model has switched off applies to no branch.",
+			MarkdownDescription: fmt.Sprintf("With `branching_model`, the branches of the repository's branching model the "+
+				"restriction matches: %s; `development` and `production` are the model's development and production branches, "+
+				"the others its branch types. A restriction on a type the model has switched off applies to no branch.",
+				codeList(restrictionBranchTypes)),
 			Optional:   true,
 			Validators: []validator.String{stringvalidator.OneOf(restrictionBranchTypes...)},
 		},
@@ -197,24 +198,23 @@ func restrictionMatchAttributes() map[string]schema.Attribute {
 func restrictionRuleAttributes() map[string]schema.Attribute {
 	return map[string]schema.Attribute{
 		"kind": schema.StringAttribute{
-			MarkdownDescription: "What the restriction restricts, such as `push` or `require_approvals_to_merge`. Changing " +
-				"it replaces the restriction, as Bitbucket refuses to change a kind. On the Free plan Bitbucket refuses " +
-				"`enforce_merge_checks`, `reset_pullrequest_approvals_on_change` and `smart_reset_pullrequest_approvals`.",
+			MarkdownDescription: fmt.Sprintf("What the restriction restricts: %s. Changing it replaces the restriction, as "+
+				"Bitbucket refuses to change a kind. On the Free plan Bitbucket refuses `enforce_merge_checks`, "+
+				"`reset_pullrequest_approvals_on_change` and `smart_reset_pullrequest_approvals`.", codeList(restrictionKinds)),
 			Required:      true,
 			Validators:    []validator.String{stringvalidator.OneOf(restrictionKinds...)},
 			PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 		},
 		"value": schema.Int64Attribute{
-			MarkdownDescription: fmt.Sprintf("The count the kind takes: from %d to %d approvals or passing builds for "+
-				"`require_approvals_to_merge`, `require_default_reviewer_approvals_to_merge` and "+
-				"`require_passing_builds_to_merge`, from 0 to %d commits for `%s`; no other kind takes one.",
-				countedKindMinimum, countedKindMaximum, commitsBehindLimit, commitsBehindKind),
+			MarkdownDescription: fmt.Sprintf("The count the kind takes: from %d to %d approvals or passing builds for %s, "+
+				"from 0 to %d commits for `%s`; no other kind takes one.",
+				countedKindMinimum, countedKindMaximum, codeList(countedKinds), commitsBehindLimit, commitsBehindKind),
 			Optional: true,
 		},
 		"users": schema.SetAttribute{
-			MarkdownDescription: "The UUIDs, in braces and lowercase, of the accounts a `push` or `restrict_merges` " +
-				"restriction excepts. Bitbucket ignores an account ID, so a restriction would except nobody. A configuration " +
-				"written for DrFaust92/bitbucket must name its accounts by UUID too.",
+			MarkdownDescription: fmt.Sprintf("The UUIDs, in braces and lowercase, of the accounts a %s restriction excepts. "+
+				"Bitbucket ignores an account ID, so a restriction would except nobody. A configuration written for "+
+				"DrFaust92/bitbucket must name its accounts by UUID too.", codeList(exceptingKinds)),
 			Optional:    true,
 			ElementType: types.StringType,
 			Validators: []validator.Set{setvalidator.ValueStringsAre(stringvalidator.RegexMatches(
@@ -542,7 +542,7 @@ func (m branchRestrictionModel) problems() []restrictionProblem {
 	}
 	if !slices.Contains(exceptingKinds, kind) && hasElements(m.Users) {
 		problems = append(problems, restrictionProblem{attribute: "users", text: fmt.Sprintf(
-			"Bitbucket takes users only on push and restrict_merges, not on %s.", kind)})
+			"Bitbucket takes users only on %s, not on %s.", strings.Join(exceptingKinds, " and "), kind)})
 	}
 	if kind != "push" && hasElements(m.PipelinesSourceBranches) {
 		problems = append(problems, restrictionProblem{attribute: "pipelines_source_branches", text: fmt.Sprintf(
@@ -558,10 +558,10 @@ func (m branchRestrictionModel) matchProblems() []restrictionProblem {
 	if m.BranchMatchKind.ValueString() == models.BranchMatchKindBranchingModel {
 		var problems []restrictionProblem
 		if branchType.IsNull() {
-			problems = append(problems, restrictionProblem{attribute: "branch_type", text: "branching_model matches branches by branch_type, which is missing."})
+			problems = append(problems, restrictionProblem{attribute: "branch_type", text: "branch_match_kind branching_model needs branch_type."})
 		}
 		if !pattern.IsNull() && !pattern.IsUnknown() {
-			problems = append(problems, restrictionProblem{attribute: "pattern", text: "branching_model matches branches by branch_type: leave pattern out."})
+			problems = append(problems, restrictionProblem{attribute: "pattern", text: "branch_match_kind branching_model matches by branch_type: leave pattern out."})
 		}
 
 		return problems
@@ -570,7 +570,7 @@ func (m branchRestrictionModel) matchProblems() []restrictionProblem {
 	var problems []restrictionProblem
 	switch {
 	case pattern.IsNull():
-		problems = append(problems, restrictionProblem{attribute: "pattern", text: "glob matches branches by pattern, which is missing."})
+		problems = append(problems, restrictionProblem{attribute: "pattern", text: "branch_match_kind glob, the default, needs pattern."})
 	case !pattern.IsUnknown() && strings.TrimSpace(pattern.ValueString()) != pattern.ValueString():
 		problems = append(problems, restrictionProblem{attribute: "pattern", text: fmt.Sprintf(
 			"The pattern %q has spaces around it, which Bitbucket removes.", pattern.ValueString())})
