@@ -630,7 +630,7 @@ func (m branchingModelModel) update() models.BranchingModelSettingsUpdate {
 		Development: branchSettingsOf(m.Development).branchUpdate(false),
 		Production:  branchSettingsOf(m.Production).branchUpdate(true),
 	}
-	if !m.DefaultBranchDeletion.IsNull() {
+	if !m.DefaultBranchDeletion.IsNull() && !m.DefaultBranchDeletion.IsUnknown() {
 		update.DefaultBranchDeletion = new(models.StringBool(m.DefaultBranchDeletion.ValueBool()))
 	}
 

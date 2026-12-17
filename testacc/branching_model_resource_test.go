@@ -78,12 +78,11 @@ func TestBranchingModel_IsMadeInTheApplyThatMakesItsRepositoryAndBranch(t *testi
 	})
 }
 
-func TestBranchingModel_PlansNothingForAModelThatNamesBitbucketsDefaults(t *testing.T) {
+func TestBranchingModel_TurnsEveryTypeOffAndLeavesDefaultBranchDeletionAsBitbucketHasIt(t *testing.T) {
 	t.Parallel()
 	b := newBackend(t)
 	p := b.parents(t)
 
-	// A model that names every argument, at Bitbucket's defaults where the values are.
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: factories(t),
 		Steps: []resource.TestStep{
@@ -97,7 +96,10 @@ func TestBranchingModel_PlansNothingForAModelThatNamesBitbucketsDefaults(t *test
     { enabled = false, kind = "bugfix", prefix = "bugfix/" },
   ]`),
 				Check: b.modelHolds(t, "tfacc-model-simple", func(model *models.BranchingModelSettings) error {
-					return expect(slices.Equal(prefixes(model), []string{"bugfix(off)=bugfix/", "feature(off)=feature/", "hotfix(off)=hotfix/", "release(off)=release/"}), fmt.Sprintf("every type off, not %v", prefixes(model)))
+					return errors.Join(
+						expect(slices.Equal(prefixes(model), []string{"bugfix(off)=bugfix/", "feature(off)=feature/", "hotfix(off)=hotfix/", "release(off)=release/"}), fmt.Sprintf("every type off, not %v", prefixes(model))),
+						expect(model.DefaultBranchDeletion == nil, "default_branch_deletion as Bitbucket has it, null"),
+					)
 				}),
 			},
 		},
