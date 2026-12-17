@@ -375,7 +375,7 @@ func nonNil(values []string) []string {
 func branchExists(err error) bool {
 	var apiErr *client.APIError
 
-	return errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusBadRequest && strings.Contains(apiErr.Error(), "BRANCH_ALREADY_EXISTS")
+	return errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusBadRequest && apiErr.Key == "BRANCH_ALREADY_EXISTS"
 }
 
 // branchName refuses a name Bitbucket refuses for a branch. With source, it checks a pipelines source

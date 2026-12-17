@@ -614,7 +614,7 @@ func existingRestriction(err error) (string, bool) {
 		return "", false
 	}
 
-	found := duplicateRestriction.FindStringSubmatch(apiErr.Error())
+	found := duplicateRestriction.FindStringSubmatch(apiErr.Message)
 	if found == nil {
 		return "", false
 	}
