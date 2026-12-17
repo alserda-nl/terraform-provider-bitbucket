@@ -137,7 +137,8 @@ func (r *branchingModelResource) Schema(ctx context.Context, _ resource.SchemaRe
 			"create switches it to a model of its own; do not set `inherit_branching_model` to true for the same repository. " +
 			"Removing the resource puts back Bitbucket's default model: development on the main branch, production off, and " +
 			"each branch type on with its kind as its prefix; the repository keeps a model of its own, and " +
-			"`default_branch_deletion` stays as it is. An API token needs the scope `admin:repository:bitbucket`.",
+			"`default_branch_deletion` stays as it is; a branch restriction on the production branch then applies to no " +
+			"branch. An API token needs the scope `admin:repository:bitbucket`.",
 		Version: schemaVersion,
 		Attributes: withSettings(ctx, map[string]schema.Attribute{
 			"workspace":   workspaceAttribute(),
