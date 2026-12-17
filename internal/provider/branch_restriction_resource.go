@@ -220,7 +220,7 @@ func restrictionRuleAttributes() map[string]schema.Attribute {
 			Optional:    true,
 			ElementType: types.StringType,
 			Validators: []validator.Set{setvalidator.ValueStringsAre(stringvalidator.RegexMatches(
-				lowercaseUUID, "must be an account's UUID in braces, in lowercase, as Bitbucket answers it",
+				lowercaseUUID, "must be an account's UUID in braces, in lowercase, as Bitbucket answers it, not its account ID or username",
 			))},
 		},
 		"pipelines_source_branches": schema.SetAttribute{
