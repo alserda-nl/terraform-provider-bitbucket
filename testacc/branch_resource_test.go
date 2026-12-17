@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -237,6 +238,8 @@ func TestBranch_RefusesAtPlanTimeANameBitbucketRefuses(t *testing.T) {
 
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
 			resource.Test(t, resource.TestCase{
 				ProtoV6ProviderFactories: factories(t),
 				Steps: []resource.TestStep{
@@ -253,13 +256,13 @@ func TestBranch_RefusesAtPlanTimeANameBitbucketRefuses(t *testing.T) {
 
 // branchConfig is the test branch called name in the parents' repository.
 func (b *backend) branchConfig(p parents, name string, arguments ...string) string {
-	lines := []string{
+	lines := slices.Concat([]string{
 		fmt.Sprintf("workspace = %q", b.workspace),
 		fmt.Sprintf("repository = %q", p.repository),
 		fmt.Sprintf("name = %q", name),
-	}
+	}, arguments)
 
-	return b.providerBlock(noWaitsAgainstTheFake(b)...) + resourceBlock("bitbucket_branch", append(lines, arguments...)...)
+	return b.providerBlock(noWaitsAgainstTheFake(b)...) + resourceBlock("bitbucket_branch", lines...)
 }
 
 // branchIsAtTheHeadOf checks that branch is at the head commit of another branch.

@@ -156,17 +156,10 @@ func (r *branchResource) Create(ctx context.Context, req resource.CreateRequest,
 	what := fmt.Sprintf("branch %s", name)
 
 	// The calls go out again while they answer 404, as a repository can straight after its create.
-	target := plan.Target.ValueString()
-	if plan.Target.IsNull() {
-		held, err := callAgain(ctx, settings, what, func() (*models.Repository, error) {
-			return r.data.client.Repositories.Get(ctx, workspace, repository)
-		})
-		if err != nil {
-			resp.Diagnostics.Append(callError(fmt.Sprintf("Cannot read the main branch of repository %s", repository), err, r.data.credential))
-			return
-		}
-
-		target = held.MainBranch.Name
+	target, err := r.target(ctx, settings, plan)
+	if err != nil {
+		resp.Diagnostics.Append(callError(fmt.Sprintf("Cannot read the main branch of repository %s", repository), err, r.data.credential))
+		return
 	}
 
 	created, err := callAgain(ctx, settings, what, func() (*models.Branch, error) {
@@ -200,6 +193,23 @@ func (r *branchResource) Create(ctx context.Context, req resource.CreateRequest,
 	resp.Diagnostics.Append(readDiags...)
 	resp.Diagnostics.Append(plan.answered(ctx, read)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
+}
+
+// target returns what the create makes the branch at: the configured target, or else the repository's
+// main branch, read again while the repository answers 404.
+func (r *branchResource) target(ctx context.Context, settings verifySettings, plan branchModel) (string, error) {
+	if !plan.Target.IsNull() {
+		return plan.Target.ValueString(), nil
+	}
+
+	held, err := callAgain(ctx, settings, fmt.Sprintf("branch %s", plan.Name.ValueString()), func() (*models.Repository, error) {
+		return r.data.client.Repositories.Get(ctx, plan.Workspace.ValueString(), plan.Repository.ValueString())
+	})
+	if err != nil {
+		return "", err
+	}
+
+	return held.MainBranch.Name, nil
 }
 
 func (r *branchResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
