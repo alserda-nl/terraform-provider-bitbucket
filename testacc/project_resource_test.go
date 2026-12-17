@@ -267,13 +267,7 @@ func TestProject_NamesTheImportIDOfAKeyBitbucketHas(t *testing.T) {
 	t.Parallel()
 	b := newBackend(t)
 	key := testKey(t)
-	_, err := b.client.Projects.Create(t.Context(), b.workspace, models.ProjectRequest{
-		Key:       key,
-		Name:      nameOf(key),
-		IsPrivate: true,
-	})
-	require.NoError(t, err)
-	t.Cleanup(func() { b.removeProject(t, key) })
+	b.createProjectOutside(t, key)
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: factories(t),
@@ -440,6 +434,11 @@ func (b *backend) createProjectOutside(t *testing.T, key string) *models.Project
 	})
 	require.NoError(t, err)
 	t.Cleanup(func() { b.removeProject(t, key) })
+
+	untilShown(t, func(ctx context.Context) error {
+		_, err := b.client.Projects.Get(ctx, b.workspace, key)
+		return err
+	})
 
 	return project
 }

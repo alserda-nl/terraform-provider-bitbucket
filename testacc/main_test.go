@@ -111,6 +111,17 @@ func untilNoError(ctx context.Context, call func(context.Context) error) error {
 	return err
 }
 
+// untilShown waits until get reads an object the test made outside Terraform: Bitbucket can answer 404
+// for one for a moment after its create, to a clean-up's delete too.
+func untilShown(t *testing.T, get func(context.Context) error) {
+	t.Helper()
+
+	ctx, cancel := context.WithTimeout(t.Context(), checkTimeout)
+	defer cancel()
+
+	require.NoError(t, untilNoError(ctx, get))
+}
+
 // checkedTestWorkspace returns the backend of the workspace BITBUCKET_TEST_WORKSPACE names, once it
 // has checked that the workspace holds no project.
 func checkedTestWorkspace(workspace string) (*backend, error) {
