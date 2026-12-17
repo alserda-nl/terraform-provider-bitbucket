@@ -5,6 +5,9 @@ import (
 	"context"
 	"maps"
 	"net/http"
+	"net/http/httptest"
+	"net/http/httputil"
+	"net/url"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -406,6 +409,35 @@ func fakeClient(t *testing.T, fake *fakebitbucket.Server) *client.Client {
 	apiClient, err := client.New(
 		client.APIToken{Email: fakebitbucket.Email, Token: fakebitbucket.APIToken},
 		clientOptions(addresses(fake.URL))...,
+	)
+	require.NoError(t, err)
+
+	return apiClient
+}
+
+// clientWithAnswer returns a client on fake whose calls that answers matches get status and body instead.
+func clientWithAnswer(t *testing.T, fake *fakebitbucket.Server, answers func(*http.Request) bool, status int, body string) *client.Client {
+	t.Helper()
+
+	target, err := url.Parse(fake.URL)
+	require.NoError(t, err)
+
+	proxy := httputil.NewSingleHostReverseProxy(target)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !answers(r) {
+			proxy.ServeHTTP(w, r)
+			return
+		}
+
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(body))
+	}))
+	t.Cleanup(server.Close)
+
+	apiClient, err := client.New(
+		client.APIToken{Email: fakebitbucket.Email, Token: fakebitbucket.APIToken},
+		clientOptions(addresses(server.URL))...,
 	)
 	require.NoError(t, err)
 

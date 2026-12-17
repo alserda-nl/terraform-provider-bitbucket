@@ -1,0 +1,117 @@
+{
+  "version": 4,
+  "terraform_version": "1.16.1",
+  "serial": 3,
+  "lineage": "00000000-0000-4000-8000-000000000001",
+  "outputs": {},
+  "resources": [
+    {
+      "mode": "managed",
+      "type": "bitbucket_branch_restriction",
+      "name": "restriction",
+      "provider": "provider[\"registry.terraform.io/drfaust92/bitbucket\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "branch_match_kind": "glob",
+            "branch_type": "",
+            "groups": [],
+            "id": "1",
+            "kind": "delete",
+            "owner": "acme",
+            "pattern": "release/*",
+            "repository": "tfacc-branches-2-52-0",
+            "users": [],
+            "value": 0
+          },
+          "sensitive_attributes": [],
+          "identity_schema_version": 0
+        }
+      ]
+    },
+    {
+      "mode": "managed",
+      "type": "bitbucket_branching_model",
+      "name": "model",
+      "provider": "provider[\"registry.terraform.io/drfaust92/bitbucket\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "branch_type": [
+              {
+                "enabled": true,
+                "kind": "bugfix",
+                "prefix": "bugfix/"
+              },
+              {
+                "enabled": true,
+                "kind": "feature",
+                "prefix": "feat/"
+              },
+              {
+                "enabled": true,
+                "kind": "hotfix",
+                "prefix": "hotfix/"
+              },
+              {
+                "enabled": true,
+                "kind": "release",
+                "prefix": "release/"
+              }
+            ],
+            "default_branch_deletion": false,
+            "development": [
+              {
+                "branch_does_not_exist": false,
+                "is_valid": true,
+                "name": "develop",
+                "use_mainbranch": false
+              }
+            ],
+            "id": "acme/tfacc-branches-2-52-0",
+            "owner": "acme",
+            "production": [
+              {
+                "branch_does_not_exist": false,
+                "enabled": true,
+                "is_valid": true,
+                "name": "",
+                "use_mainbranch": true
+              }
+            ],
+            "repository": "tfacc-branches-2-52-0"
+          },
+          "sensitive_attributes": [],
+          "identity_schema_version": 0
+        }
+      ]
+    },
+    {
+      "mode": "managed",
+      "type": "bitbucket_commit_file",
+      "name": "file",
+      "provider": "provider[\"registry.terraform.io/drfaust92/bitbucket\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "branch": "master",
+            "commit_author": "Terraform <terraform@example.com>",
+            "commit_message": "Add MOVED.md",
+            "commit_sha": "0000000000000000000000000000000000000001",
+            "content": "# Moved from DrFaust92's provider\n",
+            "filename": "MOVED.md",
+            "id": "acme/tfacc-branches-2-52-0/master/MOVED.md",
+            "repo_slug": "tfacc-branches-2-52-0",
+            "workspace": "acme"
+          },
+          "sensitive_attributes": [],
+          "identity_schema_version": 0
+        }
+      ]
+    }
+  ],
+  "check_results": null
+}

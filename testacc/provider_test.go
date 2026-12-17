@@ -323,7 +323,7 @@ func seedProjects(b *backend, keys ...string) {
 	}
 }
 
-func TestWarningRecorder_FailsTheTestOnAnApplysWarning(t *testing.T) {
+func TestWarningsRecorder_FailsTheTestOnAnApplysWarningThatIsNotAllowed(t *testing.T) {
 	t.Parallel()
 	server := warnedServer{
 		warning: &tfprotov6.Diagnostic{
@@ -332,12 +332,39 @@ func TestWarningRecorder_FailsTheTestOnAnApplysWarning(t *testing.T) {
 		},
 	}
 	reported := &reports{}
-	recorder := warningRecorder{ProviderServer: server, test: reported}
+	recorder := warningsRecorder{
+		ProviderServer: server,
+		test:           reported,
+		recorded:       &recordedWarnings{},
+	}
 
 	_, err := recorder.ApplyResourceChange(t.Context(), &tfprotov6.ApplyResourceChangeRequest{TypeName: "bitbucket_repository_variable"})
 
 	require.NoError(t, err)
 	assert.Equal(t, []string{"the apply of bitbucket_repository_variable warned: Bitbucket answers the variable with other values: "}, reported.errors)
+}
+
+func TestWarningsRecorder_RecordsAnAllowedWarning(t *testing.T) {
+	t.Parallel()
+	server := warnedServer{
+		warning: &tfprotov6.Diagnostic{
+			Severity: tfprotov6.DiagnosticSeverityWarning,
+			Summary:  "Branch type switched off",
+		},
+	}
+	reported := &reports{}
+	recorder := warningsRecorder{
+		ProviderServer: server,
+		test:           reported,
+		allowed:        []string{"Branch type switched off"},
+		recorded:       &recordedWarnings{},
+	}
+
+	_, err := recorder.ApplyResourceChange(t.Context(), &tfprotov6.ApplyResourceChangeRequest{TypeName: "bitbucket_branch_restriction"})
+
+	require.NoError(t, err)
+	assert.Empty(t, reported.errors)
+	assert.True(t, recorder.recorded.has("Branch type switched off"))
 }
 
 // warnedServer is a provider server whose applies all return warning.

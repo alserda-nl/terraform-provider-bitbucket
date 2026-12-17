@@ -1,8 +1,10 @@
 package provider
 
 import (
+	"fmt"
 	"testing"
 
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/stretchr/testify/assert"
@@ -139,6 +141,209 @@ func TestDeploymentEnvironmentConversion_ConvertsDrFaust92sDeployment(t *testing
 			}, actual)
 		})
 	}
+}
+
+func TestCommitFileConversion_ConvertsDrFaust92sCommitFile(t *testing.T) {
+	cases := []struct {
+		name         string
+		filename     string
+		expectedPath string
+	}{
+		{
+			name:         "a path as Bitbucket stores it",
+			filename:     "docs/README.md",
+			expectedPath: "docs/README.md",
+		},
+		{
+			name:         "a path with a leading slash, which Bitbucket drops",
+			filename:     "/docs/README.md",
+			expectedPath: "docs/README.md",
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			entry := fmt.Sprintf(`{"branch": "main", "commit_author": "Terraform <terraform@example.com>",
+				"commit_message": "Add the README", "commit_sha": "7c1d4a9e3b5f2c8d6a0e4b7f1c3d5e9a2b4c6d8e", "content": "",
+				"filename": %q, "id": "acme/website/main%s", "repo_slug": "website", "workspace": "Acme"}`,
+				testCase.filename, testCase.filename)
+
+			actual, diags := commitFileConversion().convert(t.Context(), drfaust92StateOf(t, entry))
+
+			require.Empty(t, diags)
+			assert.Equal(t, commitFileModel{
+				Workspace:        types.StringValue("acme"),
+				Repository:       types.StringValue("website"),
+				Branch:           types.StringValue("main"),
+				Path:             types.StringValue(testCase.expectedPath),
+				Content:          types.StringValue(""),
+				CommitMessage:    types.StringValue("Add the README"),
+				CommitAuthor:     types.StringValue("Terraform <terraform@example.com>"),
+				CommitSHA:        types.StringValue("7c1d4a9e3b5f2c8d6a0e4b7f1c3d5e9a2b4c6d8e"),
+				resourceSettings: noSettings(t.Context()),
+			}, actual)
+		})
+	}
+}
+
+func TestBranchingModelConversion_ConvertsDrFaust92sBranchingModel(t *testing.T) {
+	cases := []struct {
+		name     string
+		entry    string
+		expected branchingModelModel
+	}{
+		{
+			name: "gitflow, with every block",
+			entry: `{"branch_type": [{"enabled": true, "kind": "feature", "prefix": "feat/"}, {"enabled": false, "kind": "release", "prefix": ""}],
+				"default_branch_deletion": false, "id": "acme/website", "owner": "Acme", "repository": "website",
+				"development": [{"branch_does_not_exist": false, "is_valid": true, "name": "develop", "use_mainbranch": false}],
+				"production": [{"branch_does_not_exist": true, "enabled": true, "is_valid": true, "name": "", "use_mainbranch": true}]}`,
+			expected: branchingModelModel{
+				Workspace:  types.StringValue("acme"),
+				Repository: types.StringValue("website"),
+				Development: types.ObjectValueMust(developmentTypes, map[string]attr.Value{
+					"name":                  types.StringValue("develop"),
+					"use_mainbranch":        types.BoolValue(false),
+					"branch_does_not_exist": types.BoolNull(),
+				}),
+				Production: types.ObjectValueMust(productionTypes, map[string]attr.Value{
+					"enabled":               types.BoolValue(true),
+					"name":                  types.StringNull(),
+					"use_mainbranch":        types.BoolValue(true),
+					"branch_does_not_exist": types.BoolValue(true),
+				}),
+				BranchType: types.SetValueMust(types.ObjectType{AttrTypes: branchTypeTypes}, []attr.Value{
+					types.ObjectValueMust(branchTypeTypes, map[string]attr.Value{
+						"kind":    types.StringValue("feature"),
+						"enabled": types.BoolValue(true),
+						"prefix":  types.StringValue("feat/"),
+					}),
+					types.ObjectValueMust(branchTypeTypes, map[string]attr.Value{
+						"kind":    types.StringValue("release"),
+						"enabled": types.BoolValue(false),
+						"prefix":  types.StringNull(),
+					}),
+				}),
+				DefaultBranchDeletion: types.BoolValue(false),
+				resourceSettings:      noSettings(t.Context()),
+			},
+		},
+		{
+			name: "without production or branch types",
+			entry: `{"branch_type": [], "id": "acme/website", "owner": "acme", "repository": "website", "production": [],
+				"development": [{"branch_does_not_exist": false, "is_valid": true, "name": "", "use_mainbranch": true}]}`,
+			expected: branchingModelModel{
+				Workspace:  types.StringValue("acme"),
+				Repository: types.StringValue("website"),
+				Development: types.ObjectValueMust(developmentTypes, map[string]attr.Value{
+					"name":                  types.StringNull(),
+					"use_mainbranch":        types.BoolValue(true),
+					"branch_does_not_exist": types.BoolNull(),
+				}),
+				Production:            types.ObjectNull(productionTypes),
+				BranchType:            types.SetNull(types.ObjectType{AttrTypes: branchTypeTypes}),
+				DefaultBranchDeletion: types.BoolNull(),
+				resourceSettings:      noSettings(t.Context()),
+			},
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			actual, diags := branchingModelConversion().convert(t.Context(), drfaust92StateOf(t, testCase.entry))
+
+			require.Empty(t, diags)
+			assert.Equal(t, testCase.expected, actual)
+		})
+	}
+}
+
+func TestBranchRestrictionConversion_ConvertsDrFaust92sBranchRestriction(t *testing.T) {
+	cases := []struct {
+		name     string
+		entry    string
+		expected branchRestrictionModel
+	}{
+		{
+			name: "by pattern, with a value",
+			entry: `{"branch_match_kind": "glob", "branch_type": "", "groups": [], "id": "42001001", "kind": "require_approvals_to_merge",
+				"owner": "Acme", "pattern": "main", "repository": "website", "users": [], "value": 2}`,
+			expected: branchRestrictionModel{
+				Workspace:               types.StringValue("acme"),
+				Repository:              types.StringValue("website"),
+				Kind:                    types.StringValue("require_approvals_to_merge"),
+				BranchMatchKind:         types.StringValue("glob"),
+				Pattern:                 types.StringValue("main"),
+				BranchType:              types.StringNull(),
+				Value:                   types.Int64Value(2),
+				Users:                   types.SetNull(types.StringType),
+				PipelinesSourceBranches: types.SetNull(types.StringType),
+				ID:                      types.Int64Value(42001001),
+				resourceSettings:        noSettings(t.Context()),
+			},
+		},
+		{
+			name: "by branch type, with users, the 0 DrFaust92 writes for a kind without a value left out",
+			entry: `{"branch_match_kind": "branching_model", "branch_type": "production", "id": "42001002", "kind": "push",
+				"owner": "acme", "pattern": "", "repository": "website", "users": ["{0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}"], "value": 0}`,
+			expected: branchRestrictionModel{
+				Workspace:               types.StringValue("acme"),
+				Repository:              types.StringValue("website"),
+				Kind:                    types.StringValue("push"),
+				BranchMatchKind:         types.StringValue("branching_model"),
+				Pattern:                 types.StringNull(),
+				BranchType:              types.StringValue("production"),
+				Value:                   types.Int64Null(),
+				Users:                   types.SetValueMust(types.StringType, []attr.Value{types.StringValue("{0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}")}),
+				PipelinesSourceBranches: types.SetNull(types.StringType),
+				ID:                      types.Int64Value(42001002),
+				resourceSettings:        noSettings(t.Context()),
+			},
+		},
+		{
+			name: "a commits-behind value of 0, which the kind takes",
+			entry: `{"branch_match_kind": "glob", "branch_type": "", "id": "42001003", "kind": "require_commits_behind",
+				"owner": "acme", "pattern": "main", "repository": "website", "users": [], "value": 0}`,
+			expected: branchRestrictionModel{
+				Workspace:               types.StringValue("acme"),
+				Repository:              types.StringValue("website"),
+				Kind:                    types.StringValue("require_commits_behind"),
+				BranchMatchKind:         types.StringValue("glob"),
+				Pattern:                 types.StringValue("main"),
+				BranchType:              types.StringNull(),
+				Value:                   types.Int64Value(0),
+				Users:                   types.SetNull(types.StringType),
+				PipelinesSourceBranches: types.SetNull(types.StringType),
+				ID:                      types.Int64Value(42001003),
+				resourceSettings:        noSettings(t.Context()),
+			},
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			actual, diags := branchRestrictionConversion().convert(t.Context(), drfaust92StateOf(t, testCase.entry))
+
+			require.Empty(t, diags)
+			assert.Equal(t, testCase.expected, actual)
+		})
+	}
+}
+
+func TestBranchRestrictionConversion_RefusesARestrictionThatExceptsGroups(t *testing.T) {
+	entry := `{"branch_match_kind": "glob", "groups": [{"owner": "acme", "slug": "developers"}], "id": "42001001",
+		"kind": "restrict_merges", "owner": "acme", "pattern": "main", "repository": "website"}`
+
+	_, diags := branchRestrictionConversion().convert(t.Context(), drfaust92StateOf(t, entry))
+
+	require.True(t, diags.HasError())
+	assert.Equal(t, "Cannot move a branch restriction that excepts groups", diags[0].Summary())
+	assert.Equal(
+		t,
+		"DrFaust92's entry 42001001, restrict_merges on main in repository acme/website, excepts groups, which this provider "+
+			"does not manage yet: keep it on the provider that made it.",
+		diags[0].Detail(),
+	)
 }
 
 // drfaust92StateOf reads an entry of DrFaust92's state as Terraform stores it.

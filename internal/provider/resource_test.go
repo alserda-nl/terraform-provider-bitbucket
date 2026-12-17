@@ -198,3 +198,33 @@ func writesAre(store *objectStore, expected int) resource.TestCheckFunc {
 		return nil
 	}
 }
+
+func TestCodeList_ListsValuesAsCodeWithOrBeforeTheLast(t *testing.T) {
+	cases := []struct {
+		name     string
+		values   []string
+		expected string
+	}{
+		{
+			name:     "one value",
+			values:   []string{"push"},
+			expected: "`push`",
+		},
+		{
+			name:     "two values",
+			values:   []string{"push", "restrict_merges"},
+			expected: "`push` or `restrict_merges`",
+		},
+		{
+			name:     "three values",
+			values:   []string{"bugfix", "feature", "hotfix"},
+			expected: "`bugfix`, `feature` or `hotfix`",
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			assert.Equal(t, testCase.expected, codeList(testCase.values))
+		})
+	}
+}

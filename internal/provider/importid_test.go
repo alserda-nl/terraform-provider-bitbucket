@@ -16,14 +16,6 @@ import (
 
 var _ fwresource.ResourceWithImportState = (*objectResource)(nil)
 
-// branchImportID is a form whose last part keeps the rest of the id, as a branch's name needs.
-func branchImportID() importID {
-	return importID{
-		resourceType: "bitbucket_branch",
-		parts:        []importPart{{attribute: "workspace"}, {attribute: "repository"}, {attribute: "name", rest: true}},
-	}
-}
-
 func TestImportID_String(t *testing.T) {
 	cases := []struct {
 		name     string
@@ -145,6 +137,45 @@ func TestImportID_ParseKeepsTheRestOfTheIDInTheLastPart(t *testing.T) {
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
 			actual, err := branchImportID().parse(testCase.value)
+
+			if testCase.expectedError != "" {
+				assert.EqualError(t, err, testCase.expectedError)
+				return
+			}
+
+			require.NoError(t, err)
+			assert.Equal(t, testCase.expected, actual)
+		})
+	}
+}
+
+func TestImportID_ParseTakesAWholeNumberForANumberPart(t *testing.T) {
+	cases := []struct {
+		name          string
+		value         string
+		expected      []string
+		expectedError string
+	}{
+		{
+			name:     "a restriction's id",
+			value:    "acme/website/42001001",
+			expected: []string{"acme", "website", "42001001"},
+		},
+		{
+			name:          "an id with a letter",
+			value:         "acme/website/8400x",
+			expectedError: `"acme/website/8400x" does not have the form workspace/repository/id: its id, 8400x, is not a whole number`,
+		},
+		{
+			name:          "a negative id",
+			value:         "acme/website/-1",
+			expectedError: `"acme/website/-1" does not have the form workspace/repository/id: its id, -1, is not a whole number`,
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			actual, err := branchRestrictionImportID().parse(testCase.value)
 
 			if testCase.expectedError != "" {
 				assert.EqualError(t, err, testCase.expectedError)

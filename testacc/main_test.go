@@ -11,7 +11,9 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -147,30 +149,87 @@ func checkedTestWorkspace(workspace string) (*backend, error) {
 // factories serve the provider in the tests' own process, and fail t on a warning an apply returns:
 // terraform-plugin-testing checks a step's errors, but not its warnings.
 func factories(t *testing.T) map[string]func() (tfprotov6.ProviderServer, error) {
+	providers, _ := recordWarnings(t)
+
+	return providers
+}
+
+// recordWarnings returns factories that record the summary of every warning a plan or an apply
+// returns, and fail the test on an apply's warning whose summary is not one of allowed.
+func recordWarnings(t *testing.T, allowed ...string) (map[string]func() (tfprotov6.ProviderServer, error), *recordedWarnings) {
+	recorded := &recordedWarnings{}
+
 	return map[string]func() (tfprotov6.ProviderServer, error){
 		"bitbucket": func() (tfprotov6.ProviderServer, error) {
 			server, err := providerserver.NewProtocol6WithError(provider.New("test")())()
 
-			return warningRecorder{ProviderServer: server, test: t}, err
+			return warningsRecorder{
+				ProviderServer: server,
+				test:           t,
+				allowed:        allowed,
+				recorded:       recorded,
+			}, err
 		},
+	}, recorded
+}
+
+// recordedWarnings are the summaries of the warnings plans and applies returned.
+type recordedWarnings struct {
+	// mutex guards summaries, as the provider's calls come in on Terraform's goroutines.
+	mutex sync.Mutex
+	// summaries are the warnings' summaries, in the order they came.
+	summaries []string
+}
+
+// has reports whether a plan or an apply warned with summary.
+func (r *recordedWarnings) has(summary string) bool {
+	r.mutex.Lock()
+	defer r.mutex.Unlock()
+
+	return slices.Contains(r.summaries, summary)
+}
+
+// add records the warnings among diagnostics.
+func (r *recordedWarnings) add(diagnostics []*tfprotov6.Diagnostic) {
+	r.mutex.Lock()
+	defer r.mutex.Unlock()
+
+	for _, diagnostic := range diagnostics {
+		if diagnostic.Severity == tfprotov6.DiagnosticSeverityWarning {
+			r.summaries = append(r.summaries, diagnostic.Summary)
+		}
 	}
 }
 
-// warningRecorder is the provider's server, failing the test on a warning an apply returns.
-type warningRecorder struct {
+// warningsRecorder is the provider's server, recording the warnings of plans and applies.
+type warningsRecorder struct {
 	// ProviderServer is the provider's own server, which answers every call.
 	tfprotov6.ProviderServer
-	// test is what the warnings fail.
+	// test is what an apply's warning not allowed fails.
 	test interface {
 		Errorf(format string, args ...any)
 	}
+	// allowed are the summaries of the warnings an apply may return.
+	allowed []string
+	// recorded is where the warnings go.
+	recorded *recordedWarnings
 }
 
-func (s warningRecorder) ApplyResourceChange(ctx context.Context, req *tfprotov6.ApplyResourceChangeRequest) (*tfprotov6.ApplyResourceChangeResponse, error) {
+func (s warningsRecorder) PlanResourceChange(ctx context.Context, req *tfprotov6.PlanResourceChangeRequest) (*tfprotov6.PlanResourceChangeResponse, error) {
+	resp, err := s.ProviderServer.PlanResourceChange(ctx, req)
+	if resp != nil {
+		s.recorded.add(resp.Diagnostics)
+	}
+
+	return resp, err
+}
+
+func (s warningsRecorder) ApplyResourceChange(ctx context.Context, req *tfprotov6.ApplyResourceChangeRequest) (*tfprotov6.ApplyResourceChangeResponse, error) {
 	resp, err := s.ProviderServer.ApplyResourceChange(ctx, req)
 	if resp != nil {
+		s.recorded.add(resp.Diagnostics)
 		for _, diagnostic := range resp.Diagnostics {
-			if diagnostic.Severity == tfprotov6.DiagnosticSeverityWarning {
+			if diagnostic.Severity == tfprotov6.DiagnosticSeverityWarning && !slices.Contains(s.allowed, diagnostic.Summary) {
 				s.test.Errorf("the apply of %s warned: %s: %s", req.TypeName, diagnostic.Summary, diagnostic.Detail)
 			}
 		}
@@ -360,6 +419,12 @@ const (
 	testEnvironment = "tfacc"
 )
 
+// The file of the parents' repository's first commit, which gives it its main branch.
+const (
+	testReadme        = "README.md"
+	testReadmeContent = "# terraform-provider-bitbucket tests\n"
+)
+
 // workspaceParents are the parents TestMain made in the test workspace, which every test shares with
 // keys of its own; nil against the fake.
 //
@@ -388,6 +453,7 @@ func (b *backend) parents(t *testing.T) parents {
 		fakebitbucket.Repository.WithSlug(testRepository),
 	))
 	environment := b.fake.SeedEnvironment(repository, fakebitbucket.NewEnvironment(fakebitbucket.Environment.WithName(testEnvironment)))
+	b.fake.SeedCommit(repository, models.CommitFiles{Files: map[string]string{testReadme: testReadmeContent}})
 
 	return parents{
 		projectKey:  project.Key,
@@ -439,6 +505,16 @@ func (b *backend) makeParents() (*parents, error) {
 	})
 	if err != nil {
 		return made, fmt.Errorf("reading the tests' repository back: %w", err)
+	}
+
+	err = untilNoError(ctx, func(ctx context.Context) error {
+		_, err := b.client.Source.CommitFiles(ctx, b.workspace, testRepository, models.CommitFiles{
+			Files: map[string]string{testReadme: testReadmeContent},
+		})
+		return err
+	})
+	if err != nil {
+		return made, fmt.Errorf("committing the tests' repository's first file: %w", err)
 	}
 
 	environment, err := b.client.Deployments.CreateEnvironment(ctx, b.workspace, testRepository, models.DeploymentEnvironmentRequest{
