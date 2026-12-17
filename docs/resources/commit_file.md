@@ -3,12 +3,12 @@
 page_title: "bitbucket_commit_file Resource - bitbucket"
 subcategory: ""
 description: |-
-  A file committed to a branch of a repository. The create commits the file, making the branch from the main branch's head when the repository lacks it, and fails for a file the branch has already. A new content is committed again, unless the branch's file holds it already; a change made outside Terraform shows in the next plan, as the provider reads the file on the branch. Removing the resource leaves the file in the repository: the provider commits nothing then. An API token needs the scopes read:repository:bitbucket and write:repository:bitbucket.
+  A file committed to a branch of a repository. The create commits the file, making the branch from the main branch's head when the repository lacks it, or the main branch itself with a repository's first commit, and fails for a file the branch has already. A new content is committed again, unless the branch's file holds it already; a change made outside Terraform shows in the next plan, as the provider reads the file on the branch. Removing the resource leaves the file in the repository: the provider commits nothing then. An API token needs the scopes read:repository:bitbucket and write:repository:bitbucket.
 ---
 
 # bitbucket_commit_file (Resource)
 
-A file committed to a branch of a repository. The create commits the file, making the branch from the main branch's head when the repository lacks it, and fails for a file the branch has already. A new `content` is committed again, unless the branch's file holds it already; a change made outside Terraform shows in the next plan, as the provider reads the file on the branch. Removing the resource leaves the file in the repository: the provider commits nothing then. An API token needs the scopes `read:repository:bitbucket` and `write:repository:bitbucket`.
+A file committed to a branch of a repository. The create commits the file, making the branch from the main branch's head when the repository lacks it, or the main branch itself with a repository's first commit, and fails for a file the branch has already. A new `content` is committed again, unless the branch's file holds it already; a change made outside Terraform shows in the next plan, as the provider reads the file on the branch. Removing the resource leaves the file in the repository: the provider commits nothing then. An API token needs the scopes `read:repository:bitbucket` and `write:repository:bitbucket`.
 
 ## Example Usage
 

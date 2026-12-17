@@ -91,7 +91,8 @@ func (r *commitFileResource) Metadata(_ context.Context, _ resource.MetadataRequ
 func (r *commitFileResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "A file committed to a branch of a repository. The create commits the file, making the branch " +
-			"from the main branch's head when the repository lacks it, and fails for a file the branch has already. A new " +
+			"from the main branch's head when the repository lacks it, or the main branch itself with a repository's first " +
+			"commit, and fails for a file the branch has already. A new " +
 			"`content` is committed again, unless the branch's file holds it already; a change made outside Terraform " +
 			"shows in the next plan, as the provider reads the file on the branch. Removing the resource leaves the file " +
 			"in the repository: the provider commits nothing then. An API token needs the scopes " +
