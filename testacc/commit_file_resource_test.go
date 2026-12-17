@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
@@ -300,6 +301,104 @@ func TestCommitFile_SaysWhatAnImportIDNamesThatBitbucketDoesNotHave(t *testing.T
 			})
 		})
 	}
+}
+
+func TestCommitFile_CommitsSeveralFilesToABranchThatExistsInOneApply(t *testing.T) {
+	t.Parallel()
+	b := newBackend(t)
+	b.slowCommits()
+	p := b.parents(t)
+	branch := testBranch(t)
+
+	first, firstChecks := b.filesOnBranches(t, p, []string{branch}, 1)
+	all, allChecks := b.filesOnBranches(t, p, []string{branch}, 5)
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(t),
+		Steps: []resource.TestStep{
+			{
+				Config: first,
+				Check:  resource.ComposeAggregateTestCheckFunc(firstChecks...),
+			},
+			{
+				// Four more files at once, on the branch the first one made.
+				Config: all,
+				Check:  resource.ComposeAggregateTestCheckFunc(allChecks...),
+			},
+		},
+	})
+}
+
+func TestCommitFile_CommitsSeveralFilesToANewBranchInOneApply(t *testing.T) {
+	t.Parallel()
+	b := newBackend(t)
+	b.slowCommits()
+	p := b.parents(t)
+
+	config, checks := b.filesOnBranches(t, p, []string{testBranch(t)}, 5)
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(t),
+		Steps: []resource.TestStep{
+			{
+				Config: config,
+				Check:  resource.ComposeAggregateTestCheckFunc(checks...),
+			},
+		},
+	})
+}
+
+func TestCommitFile_CommitsToSeveralBranchesOfOneRepositoryInOneApply(t *testing.T) {
+	t.Parallel()
+	b := newBackend(t)
+	b.slowCommits()
+	p := b.parents(t)
+
+	branches := make([]string, 0, 5)
+	for n := range 5 {
+		branches = append(branches, fmt.Sprintf("%s-%d", testBranch(t), n))
+	}
+	config, checks := b.filesOnBranches(t, p, branches, 1)
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(t),
+		Steps: []resource.TestStep{
+			{
+				Config: config,
+				Check:  resource.ComposeAggregateTestCheckFunc(checks...),
+			},
+		},
+	})
+}
+
+// slowCommits makes the fake's commits take time, during which it refuses another commit to the branch
+// with a 500, as Bitbucket does.
+func (b *backend) slowCommits() {
+	if !b.againstTestWorkspace() {
+		b.fake.SlowCommits(100 * time.Millisecond)
+	}
+}
+
+// filesOnBranches returns a configuration that commits files files to each of branches in the parents'
+// repository, docs/0.md and up, and the checks that each holds its content.
+func (b *backend) filesOnBranches(t *testing.T, p parents, branches []string, files int) (string, []resource.TestCheckFunc) {
+	config := b.providerBlock(noWaitsAgainstTheFake(b)...)
+	checks := make([]resource.TestCheckFunc, 0, files*len(branches))
+	for i, branch := range branches {
+		for n := range files {
+			path, content := fmt.Sprintf("docs/%d.md", n), fmt.Sprintf("file %d\n", n)
+			config += namedResourceBlock("bitbucket_commit_file", fmt.Sprintf("file%d_%d", i, n),
+				fmt.Sprintf("workspace = %q", b.workspace),
+				fmt.Sprintf("repository = %q", p.repository),
+				fmt.Sprintf("branch = %q", branch),
+				fmt.Sprintf("path = %q", path),
+				fmt.Sprintf("content = %q", content),
+			)
+			checks = append(checks, b.fileHolds(t, p.repository, branch, path, content))
+		}
+	}
+
+	return config, checks
 }
 
 func TestCommitFile_RefusesAtPlanTimeWhatBitbucketWouldRefuseOrMove(t *testing.T) {
