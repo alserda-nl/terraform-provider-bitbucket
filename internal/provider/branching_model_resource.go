@@ -858,11 +858,7 @@ func withDefaultBranchTypes(answered []models.BranchType) []models.BranchType {
 
 // answeredName returns a branch's answered name, null when it has none.
 func answeredName(branch models.BranchingModelBranch) types.String {
-	if valueOr(branch.Name, "") == "" {
-		return types.StringNull()
-	}
-
-	return types.StringValue(*branch.Name)
+	return nullIfEmpty(valueOr(branch.Name, ""))
 }
 
 // answeredDeletion returns the answered default_branch_deletion, null until someone sets it.
