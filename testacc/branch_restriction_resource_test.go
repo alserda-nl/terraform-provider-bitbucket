@@ -84,12 +84,12 @@ func TestBranchRestriction_ExceptsTheUsersAndPipelinesItNames(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				Config: b.restrictionConfig(p, `kind = "push"`, fmt.Sprintf("pattern = %q", pattern),
-					fmt.Sprintf("users = [%q]", user), `pipelines_source_branches = ["release/*", "main"]`),
+					fmt.Sprintf("users = [%q]", user), `pipelines_source_branches = ["release/1.0", "main"]`),
 				Check: b.restrictionHolds(t, p, func(restriction *models.BranchRestriction) error {
 					branches := slices.Sorted(slices.Values(restriction.PipelinesSourceBranches))
 					return errors.Join(
 						expect(len(restriction.Users) == 1 && restriction.Users[0].UUID == user, "the test account excepted"),
-						expect(slices.Equal(branches, []string{"main", "release/*"}), fmt.Sprintf("the pipelines' branches, not %v", branches)),
+						expect(slices.Equal(branches, []string{"main", "release/1.0"}), fmt.Sprintf("the pipelines' branches, not %v", branches)),
 					)
 				}),
 			},
@@ -259,7 +259,12 @@ func TestBranchRestriction_RefusesAtPlanTimeWhatBitbucketWouldRefuse(t *testing.
 		{
 			name:      "an empty pipelines branch",
 			arguments: []string{`kind = "push"`, `pattern = "main"`, `pipelines_source_branches = [""]`},
-			expected:  `at\s+least\s+1`,
+			expected:  `it\s+is\s+empty`,
+		},
+		{
+			name:      "a pattern as a pipelines branch",
+			arguments: []string{`kind = "push"`, `pattern = "main"`, `pipelines_source_branches = ["release/*"]`},
+			expected:  `which\s+git\s+refuses`,
 		},
 		{
 			name:      "a glob without a pattern",

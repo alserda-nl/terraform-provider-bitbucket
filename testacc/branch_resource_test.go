@@ -240,7 +240,17 @@ func TestBranch_RefusesAtPlanTimeANameBitbucketRefuses(t *testing.T) {
 		{
 			name:     "a name too long",
 			branch:   strings.Repeat("b", 245),
-			expected: `at\s+most\s+244\s+characters`,
+			expected: `has\s+245\s+characters,\s+and\s+Bitbucket\s+makes\s+branches\s+of\s+at\s+most\s+244`,
+		},
+		{
+			name:     "a part too long",
+			branch:   strings.Repeat("é", 128) + "/x",
+			expected: `part\s+of\s+256\s+bytes`,
+		},
+		{
+			name:     "a last part too long",
+			branch:   strings.Repeat("é", 126),
+			expected: `ends\s+in\s+a\s+part\s+of\s+252\s+bytes`,
 		},
 	}
 

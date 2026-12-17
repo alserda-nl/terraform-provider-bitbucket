@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -24,8 +25,13 @@ import (
 // branchType is the resource's type, which DrFaust92 lacks.
 const branchType = "bitbucket_branch"
 
-// branchNameLimit is the longest branch name Bitbucket makes: it answers 500 for a longer one.
-const branchNameLimit = 244
+// The longest branch name Bitbucket makes, in characters, and its longest part and last part, in bytes:
+// it answers 500 for a longer one.
+const (
+	branchNameLimit     = 244
+	branchPartLimit     = 255
+	branchLastPartLimit = 250
+)
 
 // lackingCounted is how many of a branch's commits that the main branch lacks a refused delete counts.
 const lackingCounted = 100
@@ -97,9 +103,10 @@ func (r *branchResource) Schema(ctx context.Context, _ resource.SchemaRequest, r
 			"workspace":  workspaceAttribute(),
 			"repository": repositoryAttribute(),
 			"name": schema.StringAttribute{
-				MarkdownDescription: fmt.Sprintf("The branch's name, at most %d characters, by git's rules for a branch's "+
-					"name: no space and none of `~ ^ : ? * [ \\`, no two dots in a row, no part that starts with a dot or "+
-					"ends in `.lock`, no leading dash or trailing slash, and not `HEAD`. Changing it makes a new branch.", branchNameLimit),
+				MarkdownDescription: fmt.Sprintf("The branch's name, at most %d characters, with each part between slashes at "+
+					"most %d bytes and the last at most %d, by git's rules for a branch's name: no space and none of "+
+					"`~ ^ : ? * [ \\`, no two dots in a row, no part that starts with a dot or ends in `.lock`, no leading dash "+
+					"or trailing slash, and not `HEAD`. Changing it makes a new branch.", branchNameLimit, branchPartLimit, branchLastPartLimit),
 				Required:      true,
 				Validators:    []validator.String{branchName{}},
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
@@ -369,10 +376,18 @@ func branchExists(err error) bool {
 	return errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusBadRequest && strings.Contains(apiErr.Error(), "BRANCH_ALREADY_EXISTS")
 }
 
-// branchName refuses a name git or Bitbucket refuses for a branch.
-type branchName struct{}
+// branchName refuses a name git or Bitbucket refuses for a branch, or by git's rules alone for a pipelines
+// source branch, which Bitbucket checks so.
+type branchName struct {
+	// source checks a pipelines source branch.
+	source bool
+}
 
-func (branchName) Description(context.Context) string {
+func (v branchName) Description(context.Context) string {
+	if v.source {
+		return "a branch's name by git's rules"
+	}
+
 	return fmt.Sprintf("a branch's name by git's rules, at most %d characters", branchNameLimit)
 }
 
@@ -380,13 +395,17 @@ func (v branchName) MarkdownDescription(ctx context.Context) string {
 	return v.Description(ctx)
 }
 
-func (branchName) ValidateString(_ context.Context, req validator.StringRequest, resp *validator.StringResponse) {
+func (v branchName) ValidateString(_ context.Context, req validator.StringRequest, resp *validator.StringResponse) {
 	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
 		return
 	}
 
 	name := req.ConfigValue.ValueString()
-	if problem := branchNameProblem(name); problem != "" {
+	problemOf := branchNameProblem
+	if v.source {
+		problemOf = sourceBranchProblem
+	}
+	if problem := problemOf(name); problem != "" {
 		resp.Diagnostics.AddAttributeError(req.Path, "Invalid branch name", fmt.Sprintf("%s is %q: it %s.", req.Path, name, problem))
 	}
 }
@@ -396,10 +415,37 @@ func branchNameProblem(name string) string {
 	switch {
 	case name == "":
 		return "is empty"
-	case len(name) > branchNameLimit:
-		return fmt.Sprintf("has %d characters, and Bitbucket makes branches of at most %d characters", len(name), branchNameLimit)
+	case utf8.RuneCountInString(name) > branchNameLimit:
+		return fmt.Sprintf("has %d characters, and Bitbucket makes branches of at most %d", utf8.RuneCountInString(name), branchNameLimit)
 	case name == "HEAD":
 		return "is HEAD, which git keeps for the current commit"
+	}
+
+	parts := strings.Split(name, "/")
+	for _, part := range parts {
+		if len(part) > branchPartLimit {
+			return fmt.Sprintf("has a part of %d bytes, and Bitbucket makes branches whose parts have at most %d", len(part), branchPartLimit)
+		}
+	}
+	if last := parts[len(parts)-1]; len(last) > branchLastPartLimit {
+		return fmt.Sprintf("ends in a part of %d bytes, and Bitbucket makes branches whose last part has at most %d", len(last), branchLastPartLimit)
+	}
+
+	return gitNameProblem(name)
+}
+
+// sourceBranchProblem says what Bitbucket refuses in a pipelines source branch, or nothing.
+func sourceBranchProblem(name string) string {
+	if name == "" {
+		return "is empty"
+	}
+
+	return gitNameProblem(name)
+}
+
+// gitNameProblem says what git refuses in a branch's name, or nothing.
+func gitNameProblem(name string) string {
+	switch {
 	case strings.ContainsAny(name, " ~^:?*[\\"):
 		return `holds a space or any of ~ ^ : ? * [ \, which git refuses in a branch's name`
 	case strings.Contains(name, ".."):
