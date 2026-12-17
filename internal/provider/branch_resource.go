@@ -288,7 +288,14 @@ func (r *branchResource) Delete(ctx context.Context, req resource.DeleteRequest,
 	mainBranch := held.MainBranch.Name
 	lacking, err := r.data.client.Commits.List(ctx, workspace, repository, name, []string{mainBranch}, client.WithLimit(lackingCounted+1))
 	if errors.Is(err, client.ErrNotFound) {
-		return
+		// Only the branch's own 404 says it is gone, not the list's.
+		_, getErr := r.data.client.Refs.GetBranch(ctx, workspace, repository, name)
+		if errors.Is(getErr, client.ErrNotFound) {
+			return
+		}
+		if getErr != nil {
+			err = getErr
+		}
 	}
 	if err != nil {
 		resp.Diagnostics.Append(callError(summary, err, r.data.credential))
