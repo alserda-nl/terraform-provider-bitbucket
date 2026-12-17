@@ -59,8 +59,8 @@ resource "bitbucket_branch" "release" {
 
 - `default_merge_strategy` (String) The merge strategy a pull request from the branch takes by default.
 - `head` (String) The hash of the branch's head commit.
-- `merge_strategies` (List of String) The merge strategies a pull request from the branch can take.
-- `sync_strategies` (List of String) The ways the branch can be brought up to date with the target of its pull request.
+- `merge_strategies` (List of String) The merge strategies Bitbucket lists for pull requests into the branch.
+- `sync_strategies` (List of String) The sync strategies Bitbucket lists for the branch.
 
 <a id="nestedatt--timeouts"></a>
 ### Nested Schema for `timeouts`

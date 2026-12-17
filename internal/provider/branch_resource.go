@@ -131,13 +131,13 @@ func (r *branchResource) Schema(ctx context.Context, _ resource.SchemaRequest, r
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"merge_strategies": schema.ListAttribute{
-				MarkdownDescription: "The merge strategies a pull request from the branch can take.",
+				MarkdownDescription: "The merge strategies Bitbucket lists for pull requests into the branch.",
 				ElementType:         types.StringType,
 				Computed:            true,
 				PlanModifiers:       []planmodifier.List{listplanmodifier.UseStateForUnknown()},
 			},
 			"sync_strategies": schema.ListAttribute{
-				MarkdownDescription: "The ways the branch can be brought up to date with the target of its pull request.",
+				MarkdownDescription: "The sync strategies Bitbucket lists for the branch.",
 				ElementType:         types.StringType,
 				Computed:            true,
 				PlanModifiers:       []planmodifier.List{listplanmodifier.UseStateForUnknown()},
