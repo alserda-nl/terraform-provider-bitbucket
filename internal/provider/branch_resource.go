@@ -11,6 +11,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
@@ -113,20 +114,24 @@ func (r *branchResource) Schema(ctx context.Context, _ resource.SchemaRequest, r
 			"head": schema.StringAttribute{
 				MarkdownDescription: "The hash of the branch's head commit.",
 				Computed:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"default_merge_strategy": schema.StringAttribute{
 				MarkdownDescription: "The merge strategy a pull request from the branch takes by default.",
 				Computed:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"merge_strategies": schema.ListAttribute{
 				MarkdownDescription: "The merge strategies a pull request from the branch can take.",
 				ElementType:         types.StringType,
 				Computed:            true,
+				PlanModifiers:       []planmodifier.List{listplanmodifier.UseStateForUnknown()},
 			},
 			"sync_strategies": schema.ListAttribute{
 				MarkdownDescription: "The ways the branch can be brought up to date with the target of its pull request.",
 				ElementType:         types.StringType,
 				Computed:            true,
+				PlanModifiers:       []planmodifier.List{listplanmodifier.UseStateForUnknown()},
 			},
 		}),
 	}

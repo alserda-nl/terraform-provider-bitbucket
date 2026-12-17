@@ -76,6 +76,14 @@ func TestBranch_IsMadeAtItsTargetAndNeverComparesIt(t *testing.T) {
 				PlanOnly: true,
 			},
 			{
+				// A changed target changes nothing in Bitbucket: the branch stays where it is.
+				Config: b.branchConfig(p, branch, fmt.Sprintf("target = %q", b.mainBranch(t, p.repository))),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(branchAddress, plancheck.ResourceActionUpdate)},
+				},
+				Check: b.fileHolds(t, p.repository, branch, "later.txt", "a later commit\n"),
+			},
+			{
 				// The main branch lacks the branch's commits, so the destroy keeps the branch.
 				Config:      config,
 				Destroy:     true,
