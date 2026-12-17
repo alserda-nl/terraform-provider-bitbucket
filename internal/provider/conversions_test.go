@@ -141,6 +141,27 @@ func TestDeploymentEnvironmentConversion_ConvertsDrFaust92sDeployment(t *testing
 	}
 }
 
+func TestCommitFileConversion_ConvertsDrFaust92sCommitFile(t *testing.T) {
+	entry := `{"branch": "main", "commit_author": "Terraform <terraform@example.com>", "commit_message": "Add the README",
+		"commit_sha": "7c1d4a9e3b5f2c8d6a0e4b7f1c3d5e9a2b4c6d8e", "content": "", "filename": "docs/README.md",
+		"id": "acme/website/main/docs/README.md", "repo_slug": "website", "workspace": "Acme"}`
+
+	actual, diags := commitFileConversion().convert(t.Context(), drfaust92StateOf(t, entry))
+
+	require.Empty(t, diags)
+	assert.Equal(t, commitFileModel{
+		Workspace:        types.StringValue("acme"),
+		Repository:       types.StringValue("website"),
+		Branch:           types.StringValue("main"),
+		Path:             types.StringValue("docs/README.md"),
+		Content:          types.StringValue(""),
+		CommitMessage:    types.StringValue("Add the README"),
+		CommitAuthor:     types.StringValue("Terraform <terraform@example.com>"),
+		CommitSHA:        types.StringValue("7c1d4a9e3b5f2c8d6a0e4b7f1c3d5e9a2b4c6d8e"),
+		resourceSettings: noSettings(t.Context()),
+	}, actual)
+}
+
 // drfaust92StateOf reads an entry of DrFaust92's state as Terraform stores it.
 func drfaust92StateOf(t *testing.T, entry string) drfaust92State {
 	t.Helper()
