@@ -106,8 +106,8 @@ func (r *branchResource) Schema(ctx context.Context, _ resource.SchemaRequest, r
 				MarkdownDescription: fmt.Sprintf("The branch's name, at most %d characters, with each part between slashes at "+
 					"most %d bytes and the last at most %d, by git's rules for a branch's name: no space, control character "+
 					"or `@{` and none of `~ ^ : ? * [ \\`, no two dots in a row, no part that starts with a dot or ends in "+
-					"`.lock`, no leading dash, no leading, trailing or doubled slash, no trailing dot, and not `HEAD`. Changing it "+
-					"makes a new branch.",
+					"`.lock`, no leading dash, no leading, trailing or doubled slash, no trailing dot, and not `HEAD`. A leading "+
+					"`refs/heads/` is part of the name. Changing it makes a new branch.",
 					branchNameLimit, branchPartLimit, branchLastPartLimit),
 				Required:      true,
 				Validators:    []validator.String{branchName{}},
