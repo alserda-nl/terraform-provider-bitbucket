@@ -3,12 +3,12 @@
 page_title: "bitbucket_branch Resource - bitbucket"
 subcategory: ""
 description: |-
-  A branch of a repository, made at target. A repository without a commit has no branch to make one at: commit a file first, with bitbucket_commit_file. Removing the resource deletes the branch only when the repository's main branch holds every commit of it, and otherwise fails, so no commit is lost; Bitbucket also refuses to delete the main branch, and a branch a restriction of the kind delete protects. An API token needs the scopes read:repository:bitbucket and write:repository:bitbucket.
+  A branch of a repository, made at target. A repository without a commit has no branch to make one at: commit a file first, with bitbucket_commit_file. Removing the resource deletes the branch only when the repository's main branch holds every commit of it, and otherwise fails, so no commit is lost; a branch merged by squash keeps commits of its own, so it counts as unmerged. Bitbucket also refuses to delete the main branch, and a branch a restriction of the kind delete protects. An API token needs the scopes read:repository:bitbucket and write:repository:bitbucket.
 ---
 
 # bitbucket_branch (Resource)
 
-A branch of a repository, made at `target`. A repository without a commit has no branch to make one at: commit a file first, with `bitbucket_commit_file`. Removing the resource deletes the branch only when the repository's main branch holds every commit of it, and otherwise fails, so no commit is lost; Bitbucket also refuses to delete the main branch, and a branch a restriction of the kind `delete` protects. An API token needs the scopes `read:repository:bitbucket` and `write:repository:bitbucket`.
+A branch of a repository, made at `target`. A repository without a commit has no branch to make one at: commit a file first, with `bitbucket_commit_file`. Removing the resource deletes the branch only when the repository's main branch holds every commit of it, and otherwise fails, so no commit is lost; a branch merged by squash keeps commits of its own, so it counts as unmerged. Bitbucket also refuses to delete the main branch, and a branch a restriction of the kind `delete` protects. An API token needs the scopes `read:repository:bitbucket` and `write:repository:bitbucket`.
 
 ## Example Usage
 

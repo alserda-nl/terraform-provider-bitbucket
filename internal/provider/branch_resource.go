@@ -95,7 +95,8 @@ func (r *branchResource) Schema(ctx context.Context, _ resource.SchemaRequest, r
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "A branch of a repository, made at `target`. A repository without a commit has no branch to make " +
 			"one at: commit a file first, with `bitbucket_commit_file`. Removing the resource deletes the branch only when " +
-			"the repository's main branch holds every commit of it, and otherwise fails, so no commit is lost; Bitbucket also " +
+			"the repository's main branch holds every commit of it, and otherwise fails, so no commit is lost; a branch merged " +
+			"by squash keeps commits of its own, so it counts as unmerged. Bitbucket also " +
 			"refuses to delete the main branch, and a branch a restriction of the kind `delete` protects. An API token needs the " +
 			"scopes `read:repository:bitbucket` and `write:repository:bitbucket`.",
 		Version: schemaVersion,
@@ -315,7 +316,8 @@ func (r *branchResource) Delete(ctx context.Context, req resource.DeleteRequest,
 	case errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusInternalServerError:
 		resp.Diagnostics.AddError(summary, fmt.Sprintf(
 			"Bitbucket answered 500, as it does for a branch that a branch restriction of the kind delete protects: %v.\n"+
-				"Remove the restriction, or remove the branch from the state to leave it in the repository.",
+				"Remove the restriction, or take the branch out of the state with a `removed` block or `terraform state rm` to "+
+				"leave it in the repository.",
 			err,
 		))
 	default:
@@ -342,7 +344,8 @@ func commitsLacking(summary, mainBranch string, lacking int) diag.Diagnostic {
 
 	return diag.NewErrorDiagnostic(summary, fmt.Sprintf(
 		"The main branch, %s, lacks %s of its commits, which deleting the branch would lose. Merge them into %s, or delete "+
-			"the branch outside Terraform, and destroy again; to leave the branch in the repository, remove it from the state instead.",
+			"the branch outside Terraform, and destroy again; to leave the branch in the repository, take it out of the state "+
+			"instead, with a `removed` block or `terraform state rm`.",
 		mainBranch, counted, mainBranch,
 	))
 }
