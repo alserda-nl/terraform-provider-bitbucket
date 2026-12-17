@@ -104,6 +104,27 @@ resource "terraform_data" "development" {
 	})
 }
 
+func TestBranchingModel_SaysAFailedWriteLeftTheRepositoryOffItsProjectsModel(t *testing.T) {
+	t.Parallel()
+	b := newBackend(t)
+	p := b.parents(t)
+	slug := "tfacc-model-refused"
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(t),
+		Steps: []resource.TestStep{
+			{
+				// No configuration makes the branch, so Bitbucket refuses the model at the apply.
+				Config: b.modelConfig(p, slug, `development = { name = "missing" }`),
+				ExpectError: regexp.MustCompile(fmt.Sprintf(
+					`(?s)Cannot write the branching model of repository %s.*switched\s+repository\s+%s\s+off\s+its\s+project's\s+branching\s+model`,
+					slug, slug,
+				)),
+			},
+		},
+	})
+}
+
 func TestBranchingModel_TurnsEveryTypeOffAndLeavesDefaultBranchDeletionAsBitbucketHasIt(t *testing.T) {
 	t.Parallel()
 	b := newBackend(t)

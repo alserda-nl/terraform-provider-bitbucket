@@ -436,7 +436,11 @@ func (r *branchingModelResource) write(ctx context.Context, plan *branchingModel
 		return r.data.client.BranchingModel.UpdateSettings(ctx, workspace, repository, update)
 	})
 	if err != nil {
-		diags.Append(callError(fmt.Sprintf("Cannot write the %s", what), err, r.data.credential))
+		refused := callError(fmt.Sprintf("Cannot write the %s", what), err, r.data.credential)
+		diags.AddError(refused.Summary(), fmt.Sprintf(
+			"%s\n\nThe write had switched repository %s off its project's branching model first, and that stays.",
+			refused.Detail(), repository,
+		))
 		return false
 	}
 
