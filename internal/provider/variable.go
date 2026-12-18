@@ -557,13 +557,14 @@ func variableAttributes() map[string]schema.Attribute {
 }
 
 // drfaust92Variable returns the attributes every variable resource has from a DrFaust92 entry. The
-// value carries over as DrFaust92 kept it, the configured value, as Bitbucket never answers a secured one.
+// value carries over as DrFaust92 kept it, the configured value, as Bitbucket never answers a secured one;
+// a write-only value's version carries over, so the read keeps the value out of state.
 func drfaust92Variable(ctx context.Context, old drfaust92State) variableFields {
 	return variableFields{
 		Key:              old.StringAt("key"),
 		Value:            old.StringAt("value"),
 		ValueWO:          types.StringNull(),
-		ValueWOVersion:   types.Int64Null(),
+		ValueWOVersion:   old.Int64At("value_wo_version"),
 		Secured:          old.BoolAt("secured"),
 		UUID:             old.StringAt("uuid"),
 		resourceSettings: noSettings(ctx),
