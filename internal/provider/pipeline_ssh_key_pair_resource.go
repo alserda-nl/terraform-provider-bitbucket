@@ -258,6 +258,7 @@ func (r *pipelineSSHKeyPairResource) Read(ctx context.Context, req resource.Read
 	if !sameKey(state.PublicKey.ValueString(), held.PublicKey) {
 		state.PublicKey = types.StringValue(held.PublicKey)
 	}
+
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
 }
 
@@ -386,6 +387,7 @@ func plannedPublicKey(plan pipelineSSHKeyPairModel, state *pipelineSSHKeyPairMod
 		if diags.HasError() {
 			return types.StringUnknown(), diags
 		}
+
 		if state != nil && sameKey(state.PublicKey.ValueString(), derived) {
 			return state.PublicKey, nil
 		}

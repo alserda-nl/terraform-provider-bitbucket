@@ -185,8 +185,12 @@ func TestWithUnknownEvent_NamesTheEventsBitbucketRefusedWithoutSaying(t *testing
 			expectedDetail: "Bitbucket answered 400.\n\nBitbucket gives this answer when one of the events is not one it knows: repo:push, repo:pushed.",
 		},
 		{
-			name:           "a refusal that names its field",
-			err:            &client.APIError{StatusCode: http.StatusBadRequest, Message: "Bad request", Fields: map[string][]string{"url": {"Not an allowed webhook destination"}}},
+			name: "a refusal that names its field",
+			err: &client.APIError{
+				StatusCode: http.StatusBadRequest,
+				Message:    "Bad request",
+				Fields:     map[string][]string{"url": {"Not an allowed webhook destination"}},
+			},
 			expectedDetail: "Bitbucket answered 400.",
 		},
 		{

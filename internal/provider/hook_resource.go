@@ -172,6 +172,7 @@ func (r *hookResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRe
 		}
 	case removeSecret:
 	}
+
 	resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("secret_set"), planned)...)
 }
 
@@ -273,8 +274,13 @@ func (r *hookResource) Update(ctx context.Context, req resource.UpdateRequest, r
 		return
 	}
 
-	updated, err := r.data.client.Webhooks.UpdateRepositoryHook(ctx, plan.Workspace.ValueString(), plan.Repository.ValueString(),
-		plan.UUID.ValueString(), plan.request(secret))
+	updated, err := r.data.client.Webhooks.UpdateRepositoryHook(
+		ctx,
+		plan.Workspace.ValueString(),
+		plan.Repository.ValueString(),
+		plan.UUID.ValueString(),
+		plan.request(secret),
+	)
 	if err != nil {
 		resp.Diagnostics.Append(withUnknownEvent(callError(fmt.Sprintf("Cannot update the %s", plan.name()), err, r.data.credential), err, plan))
 		return
@@ -519,10 +525,11 @@ func secretWriteOf(plan hookModel, state *hookModel) secretWrite {
 // answerLost reports whether a create's answer was lost, so the webhook may exist: no answer arrived,
 // or Bitbucket answered with a server error. A refusal, a failed login or a call never sent makes nothing.
 func answerLost(err error) bool {
-	var apiErr *client.APIError
 	if err == nil || errors.Is(err, client.ErrLogin) || errors.Is(err, client.ErrInvalidOption) {
 		return false
 	}
+
+	var apiErr *client.APIError
 
 	return !errors.As(err, &apiErr) || apiErr.StatusCode >= http.StatusInternalServerError
 }

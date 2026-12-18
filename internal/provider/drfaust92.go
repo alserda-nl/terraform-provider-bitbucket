@@ -194,6 +194,7 @@ func (s drfaust92State) StringSetAt(name string) (types.Set, diag.Diagnostics) {
 			values = append(values, types.StringValue(text))
 		}
 	}
+
 	if len(values) == 0 {
 		return types.SetNull(types.StringType), nil
 	}
