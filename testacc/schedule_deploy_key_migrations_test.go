@@ -91,7 +91,7 @@ resource "bitbucket_deploy_key" "key" {
 `, workspace, slug, hourly, movedPipeline, key, movedLabel)
 }
 
-// keysOurs are the schedule and the key in our arguments, at the names DrFaust92's configuration gave them.
+// keysOurs are the schedule and the key in our arguments, named as DrFaust92's configuration names them.
 func keysOurs(workspace, slug, key string, enabled bool, label string) []migrated {
 	return []migrated{
 		{
@@ -118,9 +118,9 @@ func keysOurs(workspace, slug, key string, enabled bool, label string) []migrate
 	}
 }
 
-// drfaust92KeysState returns the state DrFaust92 makes of a schedule and a deploy key in repository slug:
-// against the test workspace DrFaust92's release from the Registry makes them, envDrFaust92State keeping
-// a copy; against the fake the one testdata keeps, with the fake seeded with what it names.
+// drfaust92KeysState returns DrFaust92's state of a schedule and a deploy key in repository slug:
+// against the test workspace DrFaust92's release from the Registry makes them, envDrFaust92State
+// keeping a copy; against the fake the one testdata keeps, with the fake seeded with what it names.
 func (b *backend) drfaust92KeysState(t *testing.T, release, slug string) string {
 	t.Helper()
 

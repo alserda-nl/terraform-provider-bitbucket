@@ -333,7 +333,8 @@ func (r *pipelineScheduleResource) readBack(ctx context.Context, plan pipelineSc
 	return diags
 }
 
-// name names the schedule in messages by its pattern and branch: "pipeline schedule 0 0 * * * ? * on main".
+// name names the schedule in messages by its pattern and branch, such as
+// "pipeline schedule 0 0 * * * ? * on main".
 func (m pipelineScheduleModel) name() string {
 	return fmt.Sprintf("pipeline schedule %s on %s", m.CronPattern.ValueString(), targetRequest(m.Target).RefName)
 }
