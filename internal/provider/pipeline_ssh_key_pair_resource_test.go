@@ -118,10 +118,17 @@ func TestPublicKeyOf_NeedsThePublicKeyOfAPrivateKeyItCannotRead(t *testing.T) {
 	}
 
 	// Given its public key, a key the provider cannot read goes to Bitbucket, which takes it.
-	actual, diags := publicKeyOf(withPassphrase, types.StringValue("ssh-ed25519 AAAA given"))
+	given := fmt.Sprintf("%s given", publicKeyText(t, key))
+	actual, diags := publicKeyOf(withPassphrase, types.StringValue(given))
 
 	require.Empty(t, diags)
-	assert.Equal(t, "ssh-ed25519 AAAA given", actual)
+	assert.Equal(t, given, actual)
+
+	// Given text that is no public key, it does not, as Bitbucket would store the text.
+	_, diags = publicKeyOf(withPassphrase, types.StringValue("ssh-ed25519 AAAA given"))
+
+	require.Len(t, diags, 1)
+	assert.Equal(t, "Cannot read the public key", diags[0].Summary())
 }
 
 func TestPublicKeyOf_ComparesAConfiguredPublicKeyByTheKey(t *testing.T) {

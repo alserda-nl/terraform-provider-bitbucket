@@ -398,33 +398,39 @@ func plannedPublicKey(plan pipelineSSHKeyPairModel, state *pipelineSSHKeyPairMod
 	}
 }
 
-// publicKeyOf returns the public key that goes with privateKey: configured, once it belongs to the
-// private key, or else derived from it. No diagnostic holds the private key.
+// publicKeyOf returns the public key that goes with privateKey: configured, once it reads as a public
+// key that belongs to the private key, or else derived from it. No diagnostic holds the private key.
 func publicKeyOf(privateKey string, configured types.String) (string, diag.Diagnostics) {
 	var diags diag.Diagnostics
 
-	signer, err := ssh.ParsePrivateKey([]byte(privateKey))
-	if err != nil {
-		if configured.IsNull() {
-			diags.AddError("Cannot derive the public key", unreadablePrivateKey(err))
+	// Bitbucket stores any text as the public key, so a given one is read whatever the private key.
+	var given ssh.PublicKey
+	if !configured.IsNull() {
+		key, err := parsedPublicKey(configured.ValueString())
+		if err != nil {
+			diags.AddError(
+				"Cannot read the public key",
+				"public_key is not a public key in OpenSSH's authorized-keys form, such as \"ssh-ed25519 AAAA...\".",
+			)
+
+			return configured.ValueString(), diags
 		}
-
-		return configured.ValueString(), diags
+		given = key
 	}
 
-	derived := signer.PublicKey()
-	if configured.IsNull() {
-		return authorizedKey(derived), diags
-	}
-
-	given, err := parsedPublicKey(configured.ValueString())
+	signer, err := ssh.ParsePrivateKey([]byte(privateKey))
 	switch {
+	case err != nil && given == nil:
+		diags.AddError("Cannot derive the public key", unreadablePrivateKey(err))
 	case err != nil:
-		diags.AddError("Cannot read the public key",
-			"public_key is not a public key in OpenSSH's authorized-keys form, such as \"ssh-ed25519 AAAA...\".")
-	case !bytes.Equal(given.Marshal(), derived.Marshal()):
-		diags.AddError("The public key does not belong to the private key",
-			fmt.Sprintf("The private key's public key is %s.", authorizedKey(derived)))
+		// A private key the provider cannot read, such as one with a passphrase, goes with the given key.
+	case given == nil:
+		return authorizedKey(signer.PublicKey()), diags
+	case !bytes.Equal(given.Marshal(), signer.PublicKey().Marshal()):
+		diags.AddError(
+			"The public key does not belong to the private key",
+			fmt.Sprintf("The private key's public key is %s.", authorizedKey(signer.PublicKey())),
+		)
 	}
 
 	return configured.ValueString(), diags
