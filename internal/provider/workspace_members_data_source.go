@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
@@ -24,9 +25,14 @@ var memberTypes = map[string]attr.Type{
 	"account_id":   types.StringType,
 	"display_name": types.StringType,
 	"nickname":     types.StringType,
+	"email":        types.StringType,
 }
 
-// workspaceMembersDataSource is bitbucket_workspace_members: every member of a workspace.
+// membersFilterLimit is the most addresses emails takes, the most Bitbucket's members filter takes.
+const membersFilterLimit = 90
+
+// workspaceMembersDataSource is bitbucket_workspace_members: a workspace's members, every one or those
+// with one of the configured addresses.
 type workspaceMembersDataSource struct {
 	// data is the provider's data: the client and the credential's name for its errors.
 	data *providerData
@@ -36,6 +42,8 @@ type workspaceMembersDataSource struct {
 type workspaceMembersModel struct {
 	// Workspace is the workspace whose members are read: its slug, or its UUID in braces.
 	Workspace types.String `tfsdk:"workspace"`
+	// Emails are the addresses whose members are read, null for every member.
+	Emails types.Set `tfsdk:"emails"`
 	// WorkspaceMembers is a set of objects of memberTypes, one a member.
 	WorkspaceMembers types.Set `tfsdk:"workspace_members"`
 	// Members is the set of the members' UUIDs.
@@ -52,12 +60,18 @@ func (d *workspaceMembersDataSource) Metadata(_ context.Context, req datasource.
 
 func (d *workspaceMembersDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "Every member of a workspace. An API token needs the scope `read:workspace:bitbucket`.",
+		MarkdownDescription: "A workspace's members: every member, or with `emails` the members with one of those addresses. An API token needs the scope `read:workspace:bitbucket`.",
 		Attributes: map[string]schema.Attribute{
 			"workspace": schema.StringAttribute{
 				MarkdownDescription: "The workspace's slug, as in bitbucket.org/acme, or its UUID in braces.",
 				Required:            true,
 				Validators:          []validator.String{lowercaseSlug{}},
+			},
+			"emails": schema.SetAttribute{
+				MarkdownDescription: "Keeps only the members with one of these addresses, 1 to 90, in any case, and gives each its `email`. Atlassian documents this filter for workspace administrators, integrations and workspace access tokens.",
+				ElementType:         types.StringType,
+				Optional:            true,
+				Validators:          []validator.Set{setvalidator.SizeBetween(1, membersFilterLimit)},
 			},
 			"workspace_members": schema.SetNestedAttribute{
 				MarkdownDescription: "The members.",
@@ -78,6 +92,10 @@ func (d *workspaceMembersDataSource) Schema(_ context.Context, _ datasource.Sche
 						},
 						"nickname": schema.StringAttribute{
 							MarkdownDescription: "The account's nickname.",
+							Computed:            true,
+						},
+						"email": schema.StringAttribute{
+							MarkdownDescription: "The account's address as the account has it, which can differ in case from the one in `emails`; null without `emails`.",
 							Computed:            true,
 						},
 					},
@@ -103,7 +121,7 @@ func (d *workspaceMembersDataSource) Read(ctx context.Context, req datasource.Re
 		return
 	}
 
-	memberships, err := d.data.client.Workspaces.ListMembers(ctx, config.Workspace.ValueString())
+	memberships, err := d.memberships(ctx, config)
 	if err != nil {
 		resp.Diagnostics.Append(callError(fmt.Sprintf("Cannot read the members of workspace %s", config.Workspace.ValueString()), err, d.data.credential))
 		return
@@ -115,17 +133,33 @@ func (d *workspaceMembersDataSource) Read(ctx context.Context, req datasource.Re
 	resp.Diagnostics.Append(resp.State.Set(ctx, config)...)
 }
 
+// memberships lists the workspace's members: those with one of emails when the configuration has them.
+func (d *workspaceMembersDataSource) memberships(ctx context.Context, config workspaceMembersModel) ([]models.WorkspaceMembership, error) {
+	if config.Emails.IsNull() {
+		return d.data.client.Workspaces.ListMembers(ctx, config.Workspace.ValueString())
+	}
+
+	return d.data.client.Workspaces.ListMembersByEmail(ctx, config.Workspace.ValueString(), setStrings(config.Emails))
+}
+
 // membersOf returns the workspace_members and members sets of the memberships.
 func membersOf(memberships []models.WorkspaceMembership) (types.Set, types.Set, diag.Diagnostics) {
 	members := make([]attr.Value, 0, len(memberships))
 	uuids := make([]attr.Value, 0, len(memberships))
 	for _, membership := range memberships {
 		user := membership.User
+		// Bitbucket answers an address only to a list filtered by it.
+		email := types.StringNull()
+		if user.Email != "" {
+			email = types.StringValue(user.Email)
+		}
+
 		members = append(members, types.ObjectValueMust(memberTypes, map[string]attr.Value{
 			"uuid":         types.StringValue(user.UUID),
 			"account_id":   types.StringValue(user.AccountID),
 			"display_name": types.StringValue(user.DisplayName),
 			"nickname":     types.StringValue(user.Nickname),
+			"email":        email,
 		}))
 		uuids = append(uuids, types.StringValue(user.UUID))
 	}
