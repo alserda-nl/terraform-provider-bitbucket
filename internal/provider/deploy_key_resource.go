@@ -185,7 +185,12 @@ func (r *deployKeyResource) Read(ctx context.Context, req resource.ReadRequest, 
 	workspace, repository, id := state.Workspace.ValueString(), state.Repository.ValueString(), int(state.KeyID.ValueInt64())
 	key, err := r.data.client.Deployments.GetDeployKey(ctx, workspace, repository, id)
 	if errors.Is(err, client.ErrNotFound) {
-		removeMissing(ctx, resp, "deploy key", map[string]any{"workspace": workspace, "repository": repository, "key_id": id, "error": err.Error()})
+		removeMissing(ctx, resp, "deploy key", map[string]any{
+			"workspace":  workspace,
+			"repository": repository,
+			"key_id":     id,
+			"error":      err.Error(),
+		})
 		return
 	}
 	if err != nil {

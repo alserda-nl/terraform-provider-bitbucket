@@ -129,7 +129,7 @@ func (r *pipelineScheduleResource) Schema(ctx context.Context, _ resource.Schema
 	}
 }
 
-// targetAttribute is the branch and the pipeline a schedule runs, which a change of replaces it.
+// targetAttribute is the branch and the pipeline a schedule runs; a change replaces the schedule.
 func targetAttribute() schema.Attribute {
 	return schema.SingleNestedAttribute{
 		MarkdownDescription: "The branch and the pipeline the schedule runs. Bitbucket checks neither: it takes a branch or a " +
@@ -216,7 +216,12 @@ func (r *pipelineScheduleResource) Read(ctx context.Context, req resource.ReadRe
 	workspace, repository, uuid := state.Workspace.ValueString(), state.Repository.ValueString(), state.UUID.ValueString()
 	schedule, err := r.data.client.Pipelines.GetSchedule(ctx, workspace, repository, uuid)
 	if errors.Is(err, client.ErrNotFound) {
-		removeMissing(ctx, resp, "pipeline schedule", map[string]any{"workspace": workspace, "repository": repository, "uuid": uuid, "error": err.Error()})
+		removeMissing(ctx, resp, "pipeline schedule", map[string]any{
+			"workspace":  workspace,
+			"repository": repository,
+			"uuid":       uuid,
+			"error":      err.Error(),
+		})
 		return
 	}
 	if err != nil {
