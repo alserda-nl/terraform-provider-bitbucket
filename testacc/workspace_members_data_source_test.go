@@ -86,7 +86,7 @@ func TestWorkspaceMembers_ListsOnlyTheMembersWithTheAddresses(t *testing.T) {
 	})
 }
 
-func TestWorkspaceMembers_RefusesNoAddressAndMoreThan90(t *testing.T) {
+func TestWorkspaceMembers_RefusesNoAddressMoreThan90AndAnEmptyOne(t *testing.T) {
 	t.Parallel()
 	b := newBackend(t)
 	tooMany := make([]string, 0, 91)
@@ -106,6 +106,11 @@ func TestWorkspaceMembers_RefusesNoAddressAndMoreThan90(t *testing.T) {
 				Config:      b.providerBlock() + fmt.Sprintf("data \"bitbucket_workspace_members\" \"test\" {\n  workspace = %q\n  emails    = []\n}\n", b.workspace),
 				PlanOnly:    true,
 				ExpectError: regexp.MustCompile(`Attribute emails set must contain at least 1 elements and at most 90\s+elements, got: 0`),
+			},
+			{
+				Config:      b.membersConfig(b.workspace, ""),
+				PlanOnly:    true,
+				ExpectError: regexp.MustCompile(`string length must be at least 1, got: 0`),
 			},
 		},
 	})
@@ -150,6 +155,7 @@ func (b *backend) membersConfig(workspace string, emails ...string) string {
 		for _, email := range emails {
 			quoted = append(quoted, strconv.Quote(email))
 		}
+
 		filter = fmt.Sprintf("  emails    = [%s]\n", strings.Join(quoted, ", "))
 	}
 
@@ -186,6 +192,7 @@ func membersAre(expected []models.WorkspaceMembership) resource.TestCheckFunc {
 		}
 
 		held := make(map[string]map[string]string, len(expected))
+		withEmail := make(map[string]bool, len(expected))
 		uuids := make(map[string]bool, len(expected))
 		for i := range expected {
 			member := map[string]string{}
@@ -193,6 +200,7 @@ func membersAre(expected []models.WorkspaceMembership) resource.TestCheckFunc {
 				member[field] = attributes[fmt.Sprintf("workspace_members.%d.%s", i, field)]
 			}
 			held[member["uuid"]] = member
+			_, withEmail[member["uuid"]] = attributes[fmt.Sprintf("workspace_members.%d.email", i)]
 			uuids[attributes[fmt.Sprintf("members.%d", i)]] = true
 		}
 
@@ -203,9 +211,11 @@ func membersAre(expected []models.WorkspaceMembership) resource.TestCheckFunc {
 			switch {
 			case !found:
 				problems = append(problems, fmt.Errorf("the member %s is missing", user.UUID))
-			case member["account_id"] != user.AccountID || member["display_name"] != user.DisplayName || member["nickname"] != user.Nickname,
-				member["email"] != user.Email:
+			case member["account_id"] != user.AccountID || member["display_name"] != user.DisplayName ||
+				member["nickname"] != user.Nickname || member["email"] != user.Email:
 				problems = append(problems, fmt.Errorf("the member %s differs from Bitbucket's", user.UUID))
+			case user.Email == "" && withEmail[user.UUID]:
+				problems = append(problems, fmt.Errorf("the member %s has an email where Bitbucket answered none", user.UUID))
 			}
 			if !uuids[user.UUID] {
 				problems = append(problems, fmt.Errorf("members lacks %s", user.UUID))

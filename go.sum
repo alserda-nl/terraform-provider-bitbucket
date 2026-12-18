@@ -20,6 +20,8 @@ github.com/alserda-nl/go-bitbucket-cloud v0.6.0 h1:fpVs2eMQHAe0+ILSlcwJ+R0m2WjmW
 github.com/alserda-nl/go-bitbucket-cloud v0.6.0/go.mod h1:C/tVkjRNJSN6r8nsnTPXXkSC3fJya7AE2PZfLhbcUAw=
 github.com/alserda-nl/go-bitbucket-cloud v0.6.1-0.20261218165613-be11e5b79f80 h1:2p5PqZQQ8X8BrvPzyYrJnCKdBDiwZjlxLES+oTjx2P4=
 github.com/alserda-nl/go-bitbucket-cloud v0.6.1-0.20261218165613-be11e5b79f80/go.mod h1:C/tVkjRNJSN6r8nsnTPXXkSC3fJya7AE2PZfLhbcUAw=
+github.com/alserda-nl/go-bitbucket-cloud v0.6.1-0.20261218171339-fe78f2e3827b h1:D3uYL/er8Gq5Bc8qXtHn0AQEqXcaHgmE3FsaXkjT470=
+github.com/alserda-nl/go-bitbucket-cloud v0.6.1-0.20261218171339-fe78f2e3827b/go.mod h1:C/tVkjRNJSN6r8nsnTPXXkSC3fJya7AE2PZfLhbcUAw=
 github.com/apparentlymart/go-textseg/v12 v12.0.0/go.mod h1:S/4uRK2UtaQttw1GenVJEynmyUenKwP++x/+DdGV/Ec=
 github.com/apparentlymart/go-textseg/v15 v15.0.0 h1:uYvfpb3DyLSCGWnctWKGj857c6ew1u1fNQOlOtuGxQY=
 github.com/apparentlymart/go-textseg/v15 v15.0.0/go.mod h1:K8XmNZdhEBkdlyDdvbmmsvpAG721bKi0joRfFdHIWJ4=

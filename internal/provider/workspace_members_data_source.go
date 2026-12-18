@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
+	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
@@ -71,7 +72,10 @@ func (d *workspaceMembersDataSource) Schema(_ context.Context, _ datasource.Sche
 				MarkdownDescription: "Keeps only the members with one of these addresses, 1 to 90, in any case, and gives each its `email`. Atlassian documents this filter for workspace administrators, integrations and workspace access tokens.",
 				ElementType:         types.StringType,
 				Optional:            true,
-				Validators:          []validator.Set{setvalidator.SizeBetween(1, membersFilterLimit)},
+				Validators: []validator.Set{
+					setvalidator.SizeBetween(1, membersFilterLimit),
+					setvalidator.ValueStringsAre(stringvalidator.LengthAtLeast(1)),
+				},
 			},
 			"workspace_members": schema.SetNestedAttribute{
 				MarkdownDescription: "The members.",
@@ -148,18 +152,13 @@ func membersOf(memberships []models.WorkspaceMembership) (types.Set, types.Set, 
 	uuids := make([]attr.Value, 0, len(memberships))
 	for _, membership := range memberships {
 		user := membership.User
-		// Bitbucket answers an address only to a list filtered by it.
-		email := types.StringNull()
-		if user.Email != "" {
-			email = types.StringValue(user.Email)
-		}
-
 		members = append(members, types.ObjectValueMust(memberTypes, map[string]attr.Value{
 			"uuid":         types.StringValue(user.UUID),
 			"account_id":   types.StringValue(user.AccountID),
 			"display_name": types.StringValue(user.DisplayName),
 			"nickname":     types.StringValue(user.Nickname),
-			"email":        email,
+			// Bitbucket answers an address only to a list filtered by it.
+			"email": nullIfEmpty(user.Email),
 		}))
 		uuids = append(uuids, types.StringValue(user.UUID))
 	}
