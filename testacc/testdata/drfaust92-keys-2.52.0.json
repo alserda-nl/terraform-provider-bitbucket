@@ -1,0 +1,65 @@
+{
+  "version": 4,
+  "terraform_version": "1.16.1",
+  "serial": 3,
+  "lineage": "00000000-0000-4000-8000-000000000001",
+  "outputs": {},
+  "resources": [
+    {
+      "mode": "managed",
+      "type": "bitbucket_deploy_key",
+      "name": "key",
+      "provider": "provider[\"registry.terraform.io/drfaust92/bitbucket\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "comment": "moved@example.com",
+            "id": "acme/tfacc-keys-2-52-0/1",
+            "key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMU7BnbXg3Y9rBPgrUSlh9SRHXIc6r3ynhRGxjN1vQv/ moved@example.com",
+            "key_id": "1",
+            "label": "moved",
+            "repository": "tfacc-keys-2-52-0",
+            "workspace": "acme"
+          },
+          "sensitive_attributes": [],
+          "identity_schema_version": 0
+        }
+      ]
+    },
+    {
+      "mode": "managed",
+      "type": "bitbucket_pipeline_schedule",
+      "name": "schedule",
+      "provider": "provider[\"registry.terraform.io/drfaust92/bitbucket\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "cron_pattern": "0 0 * * * ? *",
+            "enabled": true,
+            "id": "acme/tfacc-keys-2-52-0/{00000000-0000-4000-8000-000000000002}",
+            "repository": "tfacc-keys-2-52-0",
+            "target": [
+              {
+                "ref_name": "main",
+                "ref_type": "branch",
+                "selector": [
+                  {
+                    "pattern": "moved",
+                    "type": "custom"
+                  }
+                ]
+              }
+            ],
+            "uuid": "{00000000-0000-4000-8000-000000000002}",
+            "workspace": "acme"
+          },
+          "sensitive_attributes": [],
+          "identity_schema_version": 0
+        }
+      ]
+    }
+  ],
+  "check_results": null
+}
