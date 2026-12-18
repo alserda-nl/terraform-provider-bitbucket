@@ -365,18 +365,10 @@ func (r *branchRestrictionResource) Delete(ctx context.Context, req resource.Del
 		return
 	}
 
-	ctx, cancel, diags := withTimeout(ctx, "delete", state.Timeouts.Delete)
-	defer cancel()
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-
-	id := int(state.ID.ValueInt64())
-	err := r.data.client.BranchRestrictions.Delete(ctx, state.Workspace.ValueString(), state.Repository.ValueString(), id)
-	if err != nil && !errors.Is(err, client.ErrNotFound) {
-		resp.Diagnostics.Append(callError(fmt.Sprintf("Cannot delete %s", state.name()), err, r.data.credential))
-	}
+	summary := fmt.Sprintf("Cannot delete %s", state.name())
+	resp.Diagnostics.Append(r.data.deleteObject(ctx, state.Timeouts.Delete, summary, func(ctx context.Context) error {
+		return r.data.client.BranchRestrictions.Delete(ctx, state.Workspace.ValueString(), state.Repository.ValueString(), int(state.ID.ValueInt64()))
+	})...)
 }
 
 func (r *branchRestrictionResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
