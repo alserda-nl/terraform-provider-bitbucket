@@ -13,6 +13,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
+	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 	"github.com/hashicorp/terraform-plugin-testing/tfversion"
 	"github.com/stretchr/testify/require"
 
@@ -332,13 +333,49 @@ func TestHook_SaysWhichEventsBitbucketDoesNotKnow(t *testing.T) {
 	t.Parallel()
 	b := newBackend(t)
 	p := b.parents(t)
+	url := hookURL(t)
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: factories(t),
+		CheckDestroy:             b.hooksGone(p, url),
 		Steps: []resource.TestStep{
 			{
-				Config:      b.hookConfig(p, hookURL(t), `["repo:push", "repo:pushed"]`),
+				Config:      b.hookConfig(p, url, `["repo:push", "repo:pushed"]`),
 				ExpectError: wrappedMessage("Bitbucket gives this answer when one of the events is not one it knows: repo:push, repo:pushed."),
+			},
+			{
+				Config: b.hookConfig(p, url, `["repo:push"]`),
+			},
+			{
+				// An update's refusal says the same.
+				Config:      b.hookConfig(p, url, `["repo:push", "repo:pushed"]`),
+				ExpectError: wrappedMessage("Bitbucket gives this answer when one of the events is not one it knows: repo:push, repo:pushed."),
+			},
+		},
+	})
+}
+
+func TestHook_TakesASecretKnownOnlyAtApply(t *testing.T) {
+	t.Parallel()
+	b := newBackend(t)
+	p := b.parents(t)
+	url := hookURL(t)
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(t),
+		CheckDestroy:             b.hooksGone(p, url),
+		Steps: []resource.TestStep{
+			{
+				// terraform_data's output is unknown until its create, so secret_set waits for the apply.
+				Config: "resource \"terraform_data\" \"secret\" {\n  input = \"first\"\n}\n" +
+					b.hookConfig(p, url, `["repo:push"]`, "secret = terraform_data.secret.output"),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{plancheck.ExpectUnknownValue(hookAddress, tfjsonpath.New("secret_set"))},
+				},
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(hookAddress, "secret_set", "true"),
+					b.hookSentSecret(http.MethodPost, ptr("first")),
+				),
 			},
 		},
 	})

@@ -73,6 +73,32 @@ func TestPipelineSSHKeyPair_IsCreatedImportedUpdatedAndDeleted(t *testing.T) {
 	})
 }
 
+func TestPipelineSSHKeyPair_DerivesThePublicKeyOfAKeyKnownOnlyAtApply(t *testing.T) {
+	t.Parallel()
+	b := newBackend(t)
+	p := b.parents(t)
+	slug := "tfacc-pair-later"
+	pair := fakebitbucket.NewSSHKeyPair()
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(t),
+		Steps: []resource.TestStep{
+			{
+				// terraform_data's output is unknown until its create, so the public key waits for the apply.
+				Config: fmt.Sprintf("resource \"terraform_data\" \"key\" {\n  input = %q\n}\n", pair.PrivateKey) +
+					b.keyPairConfig(p, slug, "private_key = terraform_data.key.output"),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{plancheck.ExpectUnknownValue(keyPairAddress, tfjsonpath.New("public_key"))},
+				},
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(keyPairAddress, "public_key", pair.PublicKey),
+					b.keyPairHolds(slug, pair.PublicKey),
+				),
+			},
+		},
+	})
+}
+
 func TestPipelineSSHKeyPair_RefusesARepositoryThatHasAPair(t *testing.T) {
 	t.Parallel()
 	b := newBackend(t)
