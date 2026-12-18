@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
@@ -717,11 +716,6 @@ func branchRestrictionConversion() drfaust92Conversion[branchRestrictionModel] {
 		identifiedBy: []string{"workspace", "repository", "id"},
 		convert: func(ctx context.Context, old drfaust92State) (branchRestrictionModel, diag.Diagnostics) {
 			var diags diag.Diagnostics
-			id := types.Int64Null()
-			if number, err := strconv.ParseInt(old.StringAt("id").ValueString(), 10, 64); err == nil {
-				id = types.Int64Value(number)
-			}
-
 			var users []attr.Value
 			listed, _ := old["users"].([]any)
 			for _, user := range listed {
@@ -753,7 +747,7 @@ func branchRestrictionConversion() drfaust92Conversion[branchRestrictionModel] {
 				Value:                   value,
 				Users:                   usersSet,
 				PipelinesSourceBranches: types.SetNull(types.StringType),
-				ID:                      id,
+				ID:                      old.NumberAt("id"),
 				resourceSettings:        noSettings(ctx),
 			}
 			if groups, _ := old["groups"].([]any); len(groups) > 0 {
