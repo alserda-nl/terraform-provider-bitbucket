@@ -1,0 +1,213 @@
+{
+  "version": 4,
+  "terraform_version": "1.16.1",
+  "serial": 6,
+  "lineage": "00000000-0000-4000-8000-000000000001",
+  "outputs": {},
+  "resources": [
+    {
+      "mode": "managed",
+      "type": "bitbucket_hook",
+      "name": "hook",
+      "provider": "provider[\"registry.terraform.io/drfaust92/bitbucket\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "active": true,
+            "description": "Moved",
+            "events": [
+              "pullrequest:fulfilled",
+              "repo:push"
+            ],
+            "history_enabled": false,
+            "id": "{00000000-0000-4000-8000-000000000002}",
+            "owner": "acme",
+            "repository": "tfacc-hooks-2-57-0",
+            "secret": "moved-secret",
+            "secret_set": true,
+            "secret_wo": null,
+            "secret_wo_version": null,
+            "skip_cert_verification": false,
+            "url": "https://example.com/moved",
+            "uuid": "{00000000-0000-4000-8000-000000000002}"
+          },
+          "sensitive_attributes": [
+            [
+              {
+                "type": "get_attr",
+                "value": "secret"
+              }
+            ],
+            [
+              {
+                "type": "get_attr",
+                "value": "secret_wo"
+              }
+            ]
+          ],
+          "identity_schema_version": 0
+        }
+      ]
+    },
+    {
+      "mode": "managed",
+      "type": "bitbucket_hook",
+      "name": "unchecked",
+      "provider": "provider[\"registry.terraform.io/drfaust92/bitbucket\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "active": true,
+            "description": "Unchecked",
+            "events": [
+              "repo:push"
+            ],
+            "history_enabled": false,
+            "id": "{00000000-0000-4000-8000-000000000003}",
+            "owner": "acme",
+            "repository": "tfacc-hooks-2-57-0",
+            "secret": "",
+            "secret_set": false,
+            "secret_wo": null,
+            "secret_wo_version": null,
+            "skip_cert_verification": true,
+            "url": "https://example.com/moved/unchecked",
+            "uuid": "{00000000-0000-4000-8000-000000000003}"
+          },
+          "sensitive_attributes": [
+            [
+              {
+                "type": "get_attr",
+                "value": "secret"
+              }
+            ],
+            [
+              {
+                "type": "get_attr",
+                "value": "secret_wo"
+              }
+            ]
+          ],
+          "identity_schema_version": 0
+        }
+      ]
+    },
+    {
+      "mode": "managed",
+      "type": "bitbucket_hook",
+      "name": "write_only",
+      "provider": "provider[\"registry.terraform.io/drfaust92/bitbucket\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "active": true,
+            "description": "Write-only",
+            "events": [
+              "repo:push"
+            ],
+            "history_enabled": false,
+            "id": "{00000000-0000-4000-8000-000000000004}",
+            "owner": "acme",
+            "repository": "tfacc-hooks-2-57-0",
+            "secret": "",
+            "secret_set": true,
+            "secret_wo": null,
+            "secret_wo_version": "1",
+            "skip_cert_verification": false,
+            "url": "https://example.com/moved/write-only",
+            "uuid": "{00000000-0000-4000-8000-000000000004}"
+          },
+          "sensitive_attributes": [
+            [
+              {
+                "type": "get_attr",
+                "value": "secret"
+              }
+            ],
+            [
+              {
+                "type": "get_attr",
+                "value": "secret_wo"
+              }
+            ]
+          ],
+          "identity_schema_version": 0
+        }
+      ]
+    },
+    {
+      "mode": "managed",
+      "type": "bitbucket_pipeline_ssh_key",
+      "name": "pair",
+      "provider": "provider[\"registry.terraform.io/drfaust92/bitbucket\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "id": "acme/tfacc-hooks-2-57-0",
+            "private_key": "made-up private key",
+            "private_key_wo": null,
+            "private_key_wo_version": null,
+            "public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBpzfPypl7XIAiq4qk4OPJS76mUx5xZEIsMAdUZOnNlG",
+            "repository": "tfacc-hooks-2-57-0",
+            "workspace": "acme"
+          },
+          "sensitive_attributes": [
+            [
+              {
+                "type": "get_attr",
+                "value": "private_key"
+              }
+            ],
+            [
+              {
+                "type": "get_attr",
+                "value": "private_key_wo"
+              }
+            ]
+          ],
+          "identity_schema_version": 0
+        }
+      ]
+    },
+    {
+      "mode": "managed",
+      "type": "bitbucket_pipeline_ssh_key",
+      "name": "write_only",
+      "provider": "provider[\"registry.terraform.io/drfaust92/bitbucket\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "id": "acme/tfacc-hooks-2-57-0-wo",
+            "private_key": "",
+            "private_key_wo": null,
+            "private_key_wo_version": "1",
+            "public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPiexxCHf3ZDyD3piajwIueyRWpimMcpjLKhHgzMPVTa",
+            "repository": "tfacc-hooks-2-57-0-wo",
+            "workspace": "acme"
+          },
+          "sensitive_attributes": [
+            [
+              {
+                "type": "get_attr",
+                "value": "private_key"
+              }
+            ],
+            [
+              {
+                "type": "get_attr",
+                "value": "private_key_wo"
+              }
+            ]
+          ],
+          "identity_schema_version": 0
+        }
+      ]
+    }
+  ],
+  "check_results": null
+}

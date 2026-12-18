@@ -1,0 +1,103 @@
+{
+  "version": 4,
+  "terraform_version": "1.16.1",
+  "serial": 4,
+  "lineage": "00000000-0000-4000-8000-000000000001",
+  "outputs": {},
+  "resources": [
+    {
+      "mode": "managed",
+      "type": "bitbucket_hook",
+      "name": "hook",
+      "provider": "provider[\"registry.terraform.io/drfaust92/bitbucket\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "active": true,
+            "description": "Moved",
+            "events": [
+              "pullrequest:fulfilled",
+              "repo:push"
+            ],
+            "history_enabled": false,
+            "id": "{00000000-0000-4000-8000-000000000002}",
+            "owner": "acme",
+            "repository": "tfacc-hooks-2-51-0",
+            "secret": "moved-secret",
+            "secret_set": true,
+            "skip_cert_verification": false,
+            "url": "https://example.com/moved",
+            "uuid": "{00000000-0000-4000-8000-000000000002}"
+          },
+          "sensitive_attributes": [
+            [
+              {
+                "type": "get_attr",
+                "value": "secret"
+              }
+            ]
+          ],
+          "identity_schema_version": 0
+        }
+      ]
+    },
+    {
+      "mode": "managed",
+      "type": "bitbucket_hook",
+      "name": "unchecked",
+      "provider": "provider[\"registry.terraform.io/drfaust92/bitbucket\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "active": true,
+            "description": "Unchecked",
+            "events": [
+              "repo:push"
+            ],
+            "history_enabled": false,
+            "id": "{00000000-0000-4000-8000-000000000003}",
+            "owner": "acme",
+            "repository": "tfacc-hooks-2-51-0",
+            "secret": "",
+            "secret_set": false,
+            "skip_cert_verification": true,
+            "url": "https://example.com/moved/unchecked",
+            "uuid": "{00000000-0000-4000-8000-000000000003}"
+          },
+          "sensitive_attributes": [
+            [
+              {
+                "type": "get_attr",
+                "value": "secret"
+              }
+            ]
+          ],
+          "identity_schema_version": 0
+        }
+      ]
+    },
+    {
+      "mode": "managed",
+      "type": "bitbucket_pipeline_ssh_key",
+      "name": "pair",
+      "provider": "provider[\"registry.terraform.io/drfaust92/bitbucket\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "id": "acme/tfacc-hooks-2-51-0",
+            "private_key": "made-up private key",
+            "public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILVUWE51PnPjxcQNQ/VPz0mLL82BIqhhS40urtbDeGI7",
+            "repository": "tfacc-hooks-2-51-0",
+            "workspace": "acme"
+          },
+          "sensitive_attributes": [],
+          "identity_schema_version": 0
+        }
+      ]
+    }
+  ],
+  "check_results": null
+}
