@@ -27,14 +27,18 @@ type drfaust92Release struct {
 	version string
 	// plain says the release can make a variable that is not secured.
 	plain bool
+	// writeOnly says the release takes value_wo, whose value it keeps out of its state.
+	writeOnly bool
 }
 
-// drfaust92Releases are the releases infrastructure configurations run: the last two.
+// drfaust92Releases are the releases a migration starts from: 2.51.0, the last before DrFaust92
+// regenerated its client, 2.52.0, the first after it, and 2.57.0, with write-only values.
 func drfaust92Releases() []drfaust92Release {
 	return []drfaust92Release{
 		{version: "2.51.0", plain: true},
 		// 2.52.0 leaves secured out of a create when it is false, which Bitbucket refuses.
 		{version: "2.52.0", plain: false},
+		{version: "2.57.0", plain: true, writeOnly: true},
 	}
 }
 
@@ -86,6 +90,8 @@ type drfaust92Variable struct {
 	value string
 	// secured says whether it is secured.
 	secured bool
+	// writeOnly says its value goes through value_wo, which DrFaust92 keeps out of its state.
+	writeOnly bool
 }
 
 // drfaust92Start returns the state DrFaust92 makes of release's variables: against the test workspace
@@ -185,34 +191,41 @@ func (b *backend) removeListed(ctx context.Context, t *testing.T, p parents, var
 	}
 }
 
-// drfaust92Variables are the variables release makes: one of each type secured and, unless the
-// release cannot make one, one plain.
+// drfaust92Variables are the variables release makes: of each type one secured, one plain unless the
+// release cannot make one, and one plain through value_wo when the release takes it.
 func drfaust92Variables(t *testing.T, release drfaust92Release) []drfaust92Variable {
 	t.Helper()
 
 	var variables []drfaust92Variable
 	for _, kind := range variableKinds() {
-		for _, secured := range []bool{false, true} {
-			if !secured && !release.plain {
-				continue
-			}
-
-			name := strings.TrimPrefix(kind.resourceType, "bitbucket_") + "_plain"
-			if secured {
-				name = strings.TrimPrefix(kind.resourceType, "bitbucket_") + "_secured"
-			}
-
+		add := func(suffix string, secured, writeOnly bool) {
+			name := strings.TrimPrefix(kind.resourceType, "bitbucket_") + suffix
 			variables = append(variables, drfaust92Variable{
 				resourceType: kind.resourceType,
 				name:         name,
 				key:          strings.ToUpper(fmt.Sprintf("%s_%s", testKey(t), name)),
-				value:        "value-of-" + name,
+				value:        valueOf(name),
 				secured:      secured,
+				writeOnly:    writeOnly,
 			})
+		}
+
+		if release.plain {
+			add("_plain", false, false)
+		}
+		add("_secured", true, false)
+		if release.writeOnly {
+			add("_write_only", false, true)
 		}
 	}
 
 	return variables
+}
+
+// valueOf is the value of the variable a migration test names name: DrFaust92's state keeps no
+// write-only value, from which the fake would be seeded.
+func valueOf(name string) string {
+	return "value-of-" + name
 }
 
 // drfaust92Configuration is DrFaust92's configuration of variables, in its own arguments.
@@ -221,13 +234,19 @@ func drfaust92Configuration(t *testing.T, release drfaust92Release, workspace st
 
 	configuration := terraformBlock(requiredProvider{name: "bitbucket", source: drfaust92Source, version: release.version}) + "\nprovider \"bitbucket\" {}\n"
 	for _, variable := range variables {
+		// DrFaust92 types value_wo_version as a string.
+		value := fmt.Sprintf("value   = %q", variable.value)
+		if variable.writeOnly {
+			value = fmt.Sprintf("value_wo = %q\n  value_wo_version = \"1\"", variable.value)
+		}
+
 		configuration += fmt.Sprintf(
-			"\nresource %q %q {\n  %s\n  key     = %q\n  value   = %q\n  secured = %t\n}\n",
+			"\nresource %q %q {\n  %s\n  key     = %q\n  %s\n  secured = %t\n}\n",
 			variable.resourceType,
 			variable.name,
 			kindOf(t, variable.resourceType).drfaust92Parent(workspace, p),
 			variable.key,
-			variable.value,
+			value,
 			variable.secured,
 		)
 	}
@@ -241,14 +260,19 @@ func ourVariables(t *testing.T, b *backend, p parents, variables []drfaust92Vari
 
 	ours := make([]migrated, len(variables))
 	for i, variable := range variables {
+		value := []string{fmt.Sprintf("value   = %q", variable.value)}
+		if variable.writeOnly {
+			value = []string{fmt.Sprintf("value_wo = %q", variable.value), "value_wo_version = 1"}
+		}
+
 		ours[i] = migrated{
 			resourceType: variable.resourceType,
 			name:         variable.name,
-			arguments: append(
+			arguments: slices.Concat(
 				kindOf(t, variable.resourceType).parentArguments(b, p),
-				fmt.Sprintf("key     = %q", variable.key),
-				fmt.Sprintf("value   = %q", variable.value),
-				fmt.Sprintf("secured = %t", variable.secured),
+				[]string{fmt.Sprintf("key     = %q", variable.key)},
+				value,
+				[]string{fmt.Sprintf("secured = %t", variable.secured)},
 			),
 		}
 	}
@@ -271,12 +295,14 @@ func (b *backend) seededDrFaust92Start(t *testing.T, release drfaust92Release, p
 	for _, resource := range entries.Resources {
 		for _, instance := range resource.Instances {
 			attributes := instance.Attributes
+			version, _ := attributes["value_wo_version"].(string)
 			variable := drfaust92Variable{
 				resourceType: resource.Type,
 				name:         resource.Name,
 				key:          attributes["key"].(string),
-				value:        attributes["value"].(string),
+				value:        valueOf(resource.Name),
 				secured:      attributes["secured"].(bool),
+				writeOnly:    version != "",
 			}
 			variables = append(variables, variable)
 

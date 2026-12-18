@@ -1,0 +1,337 @@
+{
+  "version": 4,
+  "terraform_version": "1.16.1",
+  "serial": 10,
+  "lineage": "00000000-0000-4000-8000-000000000001",
+  "outputs": {},
+  "resources": [
+    {
+      "mode": "managed",
+      "type": "bitbucket_deployment_variable",
+      "name": "deployment_variable_plain",
+      "provider": "provider[\"registry.terraform.io/drfaust92/bitbucket\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "deployment": "acme/tfacc:{00000000-0000-4000-8000-000000000002}",
+            "id": "{00000000-0000-4000-8000-000000000003}",
+            "key": "TFACC_TESTVARIABLES_MOVEFROMDRFAUST92WITHNOTHINGPLANNED_2_57_0_DEPLOYMENT_VARIABLE_PLAIN",
+            "secured": false,
+            "uuid": "{00000000-0000-4000-8000-000000000003}",
+            "value": "value-of-deployment_variable_plain",
+            "value_wo": null,
+            "value_wo_version": null
+          },
+          "sensitive_attributes": [
+            [
+              {
+                "type": "get_attr",
+                "value": "value"
+              }
+            ],
+            [
+              {
+                "type": "get_attr",
+                "value": "value_wo"
+              }
+            ]
+          ],
+          "identity_schema_version": 0
+        }
+      ]
+    },
+    {
+      "mode": "managed",
+      "type": "bitbucket_deployment_variable",
+      "name": "deployment_variable_secured",
+      "provider": "provider[\"registry.terraform.io/drfaust92/bitbucket\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "deployment": "acme/tfacc:{00000000-0000-4000-8000-000000000002}",
+            "id": "{00000000-0000-4000-8000-000000000004}",
+            "key": "TFACC_TESTVARIABLES_MOVEFROMDRFAUST92WITHNOTHINGPLANNED_2_57_0_DEPLOYMENT_VARIABLE_SECURED",
+            "secured": true,
+            "uuid": "{00000000-0000-4000-8000-000000000004}",
+            "value": "value-of-deployment_variable_secured",
+            "value_wo": null,
+            "value_wo_version": null
+          },
+          "sensitive_attributes": [
+            [
+              {
+                "type": "get_attr",
+                "value": "value"
+              }
+            ],
+            [
+              {
+                "type": "get_attr",
+                "value": "value_wo"
+              }
+            ]
+          ],
+          "identity_schema_version": 0
+        }
+      ]
+    },
+    {
+      "mode": "managed",
+      "type": "bitbucket_deployment_variable",
+      "name": "deployment_variable_write_only",
+      "provider": "provider[\"registry.terraform.io/drfaust92/bitbucket\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "deployment": "acme/tfacc:{00000000-0000-4000-8000-000000000002}",
+            "id": "{00000000-0000-4000-8000-000000000005}",
+            "key": "TFACC_TESTVARIABLES_MOVEFROMDRFAUST92WITHNOTHINGPLANNED_2_57_0_DEPLOYMENT_VARIABLE_WRITE_ONLY",
+            "secured": false,
+            "uuid": "{00000000-0000-4000-8000-000000000005}",
+            "value": "",
+            "value_wo": null,
+            "value_wo_version": "1"
+          },
+          "sensitive_attributes": [
+            [
+              {
+                "type": "get_attr",
+                "value": "value"
+              }
+            ],
+            [
+              {
+                "type": "get_attr",
+                "value": "value_wo"
+              }
+            ]
+          ],
+          "identity_schema_version": 0
+        }
+      ]
+    },
+    {
+      "mode": "managed",
+      "type": "bitbucket_repository_variable",
+      "name": "repository_variable_plain",
+      "provider": "provider[\"registry.terraform.io/drfaust92/bitbucket\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "id": "TFACC_TESTVARIABLES_MOVEFROMDRFAUST92WITHNOTHINGPLANNED_2_57_0_REPOSITORY_VARIABLE_PLAIN",
+            "key": "TFACC_TESTVARIABLES_MOVEFROMDRFAUST92WITHNOTHINGPLANNED_2_57_0_REPOSITORY_VARIABLE_PLAIN",
+            "repository": "acme/tfacc",
+            "secured": false,
+            "uuid": "{00000000-0000-4000-8000-000000000006}",
+            "value": "value-of-repository_variable_plain",
+            "value_wo": null,
+            "value_wo_version": null,
+            "workspace": "acme"
+          },
+          "sensitive_attributes": [
+            [
+              {
+                "type": "get_attr",
+                "value": "value"
+              }
+            ],
+            [
+              {
+                "type": "get_attr",
+                "value": "value_wo"
+              }
+            ]
+          ],
+          "identity_schema_version": 0
+        }
+      ]
+    },
+    {
+      "mode": "managed",
+      "type": "bitbucket_repository_variable",
+      "name": "repository_variable_secured",
+      "provider": "provider[\"registry.terraform.io/drfaust92/bitbucket\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "id": "TFACC_TESTVARIABLES_MOVEFROMDRFAUST92WITHNOTHINGPLANNED_2_57_0_REPOSITORY_VARIABLE_SECURED",
+            "key": "TFACC_TESTVARIABLES_MOVEFROMDRFAUST92WITHNOTHINGPLANNED_2_57_0_REPOSITORY_VARIABLE_SECURED",
+            "repository": "acme/tfacc",
+            "secured": true,
+            "uuid": "{00000000-0000-4000-8000-000000000007}",
+            "value": "value-of-repository_variable_secured",
+            "value_wo": null,
+            "value_wo_version": null,
+            "workspace": "acme"
+          },
+          "sensitive_attributes": [
+            [
+              {
+                "type": "get_attr",
+                "value": "value"
+              }
+            ],
+            [
+              {
+                "type": "get_attr",
+                "value": "value_wo"
+              }
+            ]
+          ],
+          "identity_schema_version": 0
+        }
+      ]
+    },
+    {
+      "mode": "managed",
+      "type": "bitbucket_repository_variable",
+      "name": "repository_variable_write_only",
+      "provider": "provider[\"registry.terraform.io/drfaust92/bitbucket\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "id": "TFACC_TESTVARIABLES_MOVEFROMDRFAUST92WITHNOTHINGPLANNED_2_57_0_REPOSITORY_VARIABLE_WRITE_ONLY",
+            "key": "TFACC_TESTVARIABLES_MOVEFROMDRFAUST92WITHNOTHINGPLANNED_2_57_0_REPOSITORY_VARIABLE_WRITE_ONLY",
+            "repository": "acme/tfacc",
+            "secured": false,
+            "uuid": "{00000000-0000-4000-8000-000000000008}",
+            "value": "",
+            "value_wo": null,
+            "value_wo_version": "1",
+            "workspace": "acme"
+          },
+          "sensitive_attributes": [
+            [
+              {
+                "type": "get_attr",
+                "value": "value"
+              }
+            ],
+            [
+              {
+                "type": "get_attr",
+                "value": "value_wo"
+              }
+            ]
+          ],
+          "identity_schema_version": 0
+        }
+      ]
+    },
+    {
+      "mode": "managed",
+      "type": "bitbucket_workspace_variable",
+      "name": "workspace_variable_plain",
+      "provider": "provider[\"registry.terraform.io/drfaust92/bitbucket\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "id": "acme/{00000000-0000-4000-8000-000000000009}",
+            "key": "TFACC_TESTVARIABLES_MOVEFROMDRFAUST92WITHNOTHINGPLANNED_2_57_0_WORKSPACE_VARIABLE_PLAIN",
+            "secured": false,
+            "uuid": "{00000000-0000-4000-8000-000000000009}",
+            "value": "value-of-workspace_variable_plain",
+            "value_wo": null,
+            "value_wo_version": null,
+            "workspace": "acme"
+          },
+          "sensitive_attributes": [
+            [
+              {
+                "type": "get_attr",
+                "value": "value"
+              }
+            ],
+            [
+              {
+                "type": "get_attr",
+                "value": "value_wo"
+              }
+            ]
+          ],
+          "identity_schema_version": 0
+        }
+      ]
+    },
+    {
+      "mode": "managed",
+      "type": "bitbucket_workspace_variable",
+      "name": "workspace_variable_secured",
+      "provider": "provider[\"registry.terraform.io/drfaust92/bitbucket\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "id": "acme/{00000000-0000-4000-8000-000000000010}",
+            "key": "TFACC_TESTVARIABLES_MOVEFROMDRFAUST92WITHNOTHINGPLANNED_2_57_0_WORKSPACE_VARIABLE_SECURED",
+            "secured": true,
+            "uuid": "{00000000-0000-4000-8000-000000000010}",
+            "value": "value-of-workspace_variable_secured",
+            "value_wo": null,
+            "value_wo_version": null,
+            "workspace": "acme"
+          },
+          "sensitive_attributes": [
+            [
+              {
+                "type": "get_attr",
+                "value": "value"
+              }
+            ],
+            [
+              {
+                "type": "get_attr",
+                "value": "value_wo"
+              }
+            ]
+          ],
+          "identity_schema_version": 0
+        }
+      ]
+    },
+    {
+      "mode": "managed",
+      "type": "bitbucket_workspace_variable",
+      "name": "workspace_variable_write_only",
+      "provider": "provider[\"registry.terraform.io/drfaust92/bitbucket\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "id": "acme/{00000000-0000-4000-8000-000000000011}",
+            "key": "TFACC_TESTVARIABLES_MOVEFROMDRFAUST92WITHNOTHINGPLANNED_2_57_0_WORKSPACE_VARIABLE_WRITE_ONLY",
+            "secured": false,
+            "uuid": "{00000000-0000-4000-8000-000000000011}",
+            "value": "",
+            "value_wo": null,
+            "value_wo_version": "1",
+            "workspace": "acme"
+          },
+          "sensitive_attributes": [
+            [
+              {
+                "type": "get_attr",
+                "value": "value"
+              }
+            ],
+            [
+              {
+                "type": "get_attr",
+                "value": "value_wo"
+              }
+            ]
+          ],
+          "identity_schema_version": 0
+        }
+      ]
+    }
+  ],
+  "check_results": null
+}

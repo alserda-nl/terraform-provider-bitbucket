@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
@@ -193,14 +194,20 @@ func (s drfaust92State) BoolAt(name string) types.Bool {
 	return types.BoolValue(value)
 }
 
-// Int64At returns a whole-number attribute, null when it is missing or not a whole number.
+// Int64At returns a whole-number attribute, also one kept as a string, such as value_wo_version; null
+// when it is missing or not a whole number.
 func (s drfaust92State) Int64At(name string) types.Int64 {
-	number, ok := s[name].(json.Number)
-	if !ok {
+	var text string
+	switch value := s[name].(type) {
+	case json.Number:
+		text = value.String()
+	case string:
+		text = value
+	default:
 		return types.Int64Null()
 	}
 
-	value, err := number.Int64()
+	value, err := strconv.ParseInt(text, 10, 64)
 	if err != nil {
 		return types.Int64Null()
 	}

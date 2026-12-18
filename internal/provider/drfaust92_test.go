@@ -71,6 +71,8 @@ func TestDrFaust92State_ReadsLeniently(t *testing.T) {
 		"is_private": true,
 		"size":       json.Number("12"),
 		"fraction":   json.Number("1.5"),
+		"version":    "2",
+		"label":      "v2",
 	}
 
 	assert.Equal(t, types.StringValue("deploy"), state.StringAt("name"))
@@ -84,6 +86,8 @@ func TestDrFaust92State_ReadsLeniently(t *testing.T) {
 	assert.Equal(t, types.Int64Value(12), state.Int64At("size"))
 	assert.Equal(t, types.Int64Null(), state.Int64At("fraction"))
 	assert.Equal(t, types.Int64Null(), state.Int64At("missing"))
+	assert.Equal(t, types.Int64Value(2), state.Int64At("version"), "a whole number kept as a string")
+	assert.Equal(t, types.Int64Null(), state.Int64At("label"))
 }
 
 func TestDrFaust92State_WorkspaceAndRepository(t *testing.T) {
