@@ -114,8 +114,10 @@ func TestPipelineSSHKeyPair_RefusesARepositoryThatHasAPair(t *testing.T) {
 			{
 				PreConfig: func() { b.putKeyPairOutside(t, slug, fakebitbucket.NewSSHKeyPair()) },
 				Config:    b.keyPairConfig(p, slug, privateKeyArgument(fakebitbucket.NewSSHKeyPair().PrivateKey)),
-				ExpectError: regexp.MustCompile(fmt.Sprintf(`(?s)Bitbucket already has the SSH key pair of %[1]s.*by its import id %[1]s:`,
-					regexp.QuoteMeta(fmt.Sprintf("%s/%s", b.workspace, slug)))),
+				ExpectError: regexp.MustCompile(fmt.Sprintf(
+					`(?s)Bitbucket already has the SSH key pair of %[1]s.*terraform import\s+'bitbucket_pipeline_ssh_key_pair.<name>'\s+'%[1]s'`,
+					regexp.QuoteMeta(fmt.Sprintf("%s/%s", b.workspace, slug)),
+				)),
 			},
 		},
 	})
