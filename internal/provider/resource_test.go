@@ -185,7 +185,7 @@ func TestNoSettings_LeavesBothSettingsOut(t *testing.T) {
 	assert.Equal(t, resourceVerifyAttribute().GetType(), actual.Verify.Type(t.Context()))
 
 	assert.True(t, actual.Timeouts.IsNull())
-	assert.Equal(t, timeoutsAttribute(t.Context()).GetType(), actual.Timeouts.Type(t.Context()))
+	assert.Equal(t, timeoutsAttribute(t.Context(), true).GetType(), actual.Timeouts.Type(t.Context()))
 }
 
 // writesAre checks, right after the apply, that the store took expected writes.
