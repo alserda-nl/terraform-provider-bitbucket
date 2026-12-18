@@ -184,6 +184,23 @@ func (s drfaust92State) BlockAt(name string) drfaust92State {
 	return entry
 }
 
+// StringSetAt returns the strings of a set DrFaust92 keeps as a list, such as a webhook's events, null
+// when the list is missing or holds no string.
+func (s drfaust92State) StringSetAt(name string) (types.Set, diag.Diagnostics) {
+	listed, _ := s[name].([]any)
+	var values []attr.Value
+	for _, value := range listed {
+		if text, ok := value.(string); ok {
+			values = append(values, types.StringValue(text))
+		}
+	}
+	if len(values) == 0 {
+		return types.SetNull(types.StringType), nil
+	}
+
+	return types.SetValue(types.StringType, values)
+}
+
 // BoolAt returns a bool attribute, null when it is missing or not a bool.
 func (s drfaust92State) BoolAt(name string) types.Bool {
 	value, ok := s[name].(bool)
