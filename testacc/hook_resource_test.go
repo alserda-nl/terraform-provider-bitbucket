@@ -599,6 +599,7 @@ func (b *backend) setHookSecret(t *testing.T, p parents, url, secret string) {
 		URL:                  hook.URL,
 	})
 	require.NoError(t, err)
+
 	untilShown(t, func(ctx context.Context) error {
 		held, err := b.client.Webhooks.GetRepositoryHook(ctx, b.workspace, p.repository, hook.UUID)
 		if err != nil {

@@ -397,6 +397,7 @@ func (b *backend) putKeyPairOutside(t *testing.T, slug string, pair models.Pipel
 
 	_, err := b.client.Pipelines.PutSSHKeyPair(t.Context(), b.workspace, slug, pair)
 	require.NoError(t, err)
+
 	untilShown(t, func(ctx context.Context) error {
 		held, err := b.client.Pipelines.GetSSHKeyPair(ctx, b.workspace, slug)
 		if err != nil {

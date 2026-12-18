@@ -213,6 +213,7 @@ func hooksOurs(workspace string, moved movedHooks, pairs map[string]movedPair, u
 			},
 		},
 	}
+
 	if moved.writeOnlySlug == "" {
 		return ours
 	}
@@ -323,6 +324,7 @@ func (b *backend) seededDrFaust92Hooks(t *testing.T, moved movedHooks) string {
 		repository, _ := attributes["repository"].(string)
 		b.seedMovedHook(t, repositories[repository], attributes)
 	}
+
 	for _, attributes := range stateInstances(t, state, "bitbucket_pipeline_ssh_key") {
 		repository, _ := attributes["repository"].(string)
 		privateKey, _ := attributes["private_key"].(string)

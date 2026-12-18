@@ -145,6 +145,7 @@ func (r *pipelineSSHKeyPairResource) ValidateConfig(ctx context.Context, req res
 	if privateKey.IsNull() {
 		privateKey = config.PrivateKeyWO
 	}
+
 	if privateKey.IsNull() || privateKey.IsUnknown() || config.PublicKey.IsUnknown() {
 		return
 	}
