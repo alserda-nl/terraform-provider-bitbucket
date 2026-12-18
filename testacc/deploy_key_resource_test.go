@@ -66,6 +66,7 @@ func TestDeployKey_IsAddedImportedAndReplaced(t *testing.T) {
 					PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(deployKeyAddress, plancheck.ResourceActionUpdate)},
 				},
 				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(deployKeyAddress, "key", key+" ci@example.com"),
 					resource.TestCheckResourceAttr(deployKeyAddress, "comment", "deploy@example.com"),
 					b.deployKeyHolds(t, p, func(held *models.DeployKey) error {
 						return expect(held.Comment == "deploy@example.com", "the comment the key was added with")
@@ -81,6 +82,40 @@ func TestDeployKey_IsAddedImportedAndReplaced(t *testing.T) {
 				Check: b.deployKeyHolds(t, p, func(held *models.DeployKey) error {
 					return expect(held.Label == label+"-new" && held.Comment == "ci@example.com", "the new label and comment")
 				}),
+			},
+		},
+	})
+}
+
+func TestDeployKey_TakesACommentOnAnImportedKeyInPlace(t *testing.T) {
+	t.Parallel()
+	b := newBackend(t)
+	p := b.parents(t)
+	key := fakebitbucket.NewEd25519Key()
+	id := b.addDeployKeyOutside(t, p, key+" laptop")
+	config := b.deployKeyConfig(p, key+" ci@example.com")
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(t),
+		CheckDestroy:             b.deployKeysGone(p, key),
+		Steps: []resource.TestStep{
+			{
+				Config:             config,
+				ResourceName:       deployKeyAddress,
+				ImportState:        true,
+				ImportStateId:      fmt.Sprintf("%s/%s/%d", b.workspace, p.repository, id),
+				ImportStatePersist: true,
+			},
+			{
+				// The import holds the key as Bitbucket answers it, without a comment.
+				Config: config,
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(deployKeyAddress, plancheck.ResourceActionUpdate)},
+				},
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(deployKeyAddress, "key", key+" ci@example.com"),
+					resource.TestCheckResourceAttr(deployKeyAddress, "comment", "laptop"),
+				),
 			},
 		},
 	})
