@@ -285,12 +285,7 @@ func TestHook_IsCreatedInTheApplyThatMakesItsRepository(t *testing.T) {
 		ProtoV6ProviderFactories: factories(t),
 		Steps: []resource.TestStep{
 			{
-				Config: b.providerBlock(noWaitsAgainstTheFake(b)...) +
-					resourceBlock("bitbucket_repository",
-						fmt.Sprintf("workspace = %q", b.workspace),
-						fmt.Sprintf("project_key = %q", p.projectKey),
-						fmt.Sprintf("name = %q", slug),
-					) +
+				Config: b.ownRepositoryConfig(p, slug) +
 					resourceBlock("bitbucket_hook",
 						fmt.Sprintf("workspace = %q", b.workspace),
 						"repository = bitbucket_repository.test.slug",

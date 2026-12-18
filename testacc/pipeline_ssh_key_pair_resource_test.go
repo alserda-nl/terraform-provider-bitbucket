@@ -109,7 +109,7 @@ func TestPipelineSSHKeyPair_RefusesARepositoryThatHasAPair(t *testing.T) {
 		ProtoV6ProviderFactories: factories(t),
 		Steps: []resource.TestStep{
 			{
-				Config: b.keyPairRepositoryConfig(p, slug),
+				Config: b.ownRepositoryConfig(p, slug),
 			},
 			{
 				PreConfig: func() { b.putKeyPairOutside(t, slug, fakebitbucket.NewSSHKeyPair()) },
@@ -240,7 +240,7 @@ func TestPipelineSSHKeyPair_ChecksAWriteOnlyKeyAgainstItsPublicKeyAtApply(t *tes
 			},
 			{
 				// Nothing reached Bitbucket.
-				Config: b.keyPairRepositoryConfig(p, slug),
+				Config: b.ownRepositoryConfig(p, slug),
 				Check:  b.keyPairMissing(slug),
 			},
 		},
@@ -319,19 +319,10 @@ func passphraseKey(t *testing.T) (string, string) {
 	return string(pem.EncodeToMemory(block)), strings.TrimSpace(string(ssh.MarshalAuthorizedKey(publicKey)))
 }
 
-// keyPairRepositoryConfig is a repository of the test's own, named slug, as a repository holds one pair.
-func (b *backend) keyPairRepositoryConfig(p parents, slug string) string {
-	return b.providerBlock(noWaitsAgainstTheFake(b)...) +
-		resourceBlock("bitbucket_repository",
-			fmt.Sprintf("workspace = %q", b.workspace),
-			fmt.Sprintf("project_key = %q", p.projectKey),
-			fmt.Sprintf("name = %q", slug),
-		)
-}
-
-// keyPairConfig is the repository named slug with the test pair of arguments.
+// keyPairConfig is a repository of the test's own, named slug, as a repository holds one pair, with
+// the test pair of arguments.
 func (b *backend) keyPairConfig(p parents, slug string, arguments ...string) string {
-	return b.keyPairRepositoryConfig(p, slug) +
+	return b.ownRepositoryConfig(p, slug) +
 		resourceBlock("bitbucket_pipeline_ssh_key_pair", slices.Concat([]string{
 			fmt.Sprintf("workspace = %q", b.workspace),
 			"repository = bitbucket_repository.test.slug",
