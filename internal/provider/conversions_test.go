@@ -510,6 +510,52 @@ func TestHookConversion_ConvertsDrFaust92sHook(t *testing.T) {
 	}
 }
 
+func TestPipelineSSHKeyPairConversion_ConvertsDrFaust92sPipelineSSHKey(t *testing.T) {
+	cases := []struct {
+		name     string
+		entry    string
+		expected pipelineSSHKeyPairModel
+	}{
+		{
+			name: "a pair with its private key in state",
+			entry: `{"id": "Acme/website", "private_key": "-----BEGIN OPENSSH PRIVATE KEY-----", "public_key": "ssh-ed25519 AAAAC3Nza",
+				"repository": "website", "workspace": "Acme"}`,
+			expected: pipelineSSHKeyPairModel{
+				Workspace:           types.StringValue("acme"),
+				Repository:          types.StringValue("website"),
+				PrivateKey:          types.StringValue("-----BEGIN OPENSSH PRIVATE KEY-----"),
+				PrivateKeyWO:        types.StringNull(),
+				PrivateKeyWOVersion: types.Int64Null(),
+				PublicKey:           types.StringValue("ssh-ed25519 AAAAC3Nza"),
+				resourceSettings:    noSettings(t.Context()),
+			},
+		},
+		{
+			name: "a pair with a write-only private key, whose version DrFaust92 keeps as a string",
+			entry: `{"id": "acme/website", "private_key": "", "private_key_wo_version": "3", "public_key": "ssh-ed25519 AAAAC3Nza",
+				"repository": "website", "workspace": "acme"}`,
+			expected: pipelineSSHKeyPairModel{
+				Workspace:           types.StringValue("acme"),
+				Repository:          types.StringValue("website"),
+				PrivateKey:          types.StringNull(),
+				PrivateKeyWO:        types.StringNull(),
+				PrivateKeyWOVersion: types.Int64Value(3),
+				PublicKey:           types.StringValue("ssh-ed25519 AAAAC3Nza"),
+				resourceSettings:    noSettings(t.Context()),
+			},
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			actual, diags := pipelineSSHKeyPairConversion().convert(t.Context(), drfaust92StateOf(t, testCase.entry))
+
+			require.Empty(t, diags)
+			assert.Equal(t, testCase.expected, actual)
+		})
+	}
+}
+
 func TestBranchRestrictionConversion_RefusesARestrictionThatExceptsGroups(t *testing.T) {
 	entry := `{"branch_match_kind": "glob", "groups": [{"owner": "acme", "slug": "developers"}], "id": "42001001",
 		"kind": "restrict_merges", "owner": "acme", "pattern": "main", "repository": "website"}`
