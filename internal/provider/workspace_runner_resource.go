@@ -99,8 +99,8 @@ func (r *workspaceRunnerResource) Schema(ctx context.Context, _ resource.SchemaR
 	attributes["timeouts"] = timeoutsAttribute(ctx, false)
 
 	resp.Schema = schema.Schema{
-		MarkdownDescription: fmt.Sprintf("A self-hosted runner of a workspace, which runs pipeline steps on a machine of its "+
-			"owner's. %s Create the runner in Bitbucket and import it; this provider then changes its name and labels, and "+
+		MarkdownDescription: fmt.Sprintf("A workspace's self-hosted runner, which runs pipeline steps on its owner's own "+
+			"machine. %s Create the runner in Bitbucket and import it; this provider then changes its name and labels, and "+
 			"deletes it with the resource. Two runners may share a name. An API token needs the scopes "+
 			"`read:runner:bitbucket` and `write:runner:bitbucket`.", runnerImportOnly),
 		Version:    schemaVersion,
@@ -119,8 +119,8 @@ func runnerAttributes() map[string]schema.Attribute {
 			PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 		},
 		"name": schema.StringAttribute{
-			MarkdownDescription: fmt.Sprintf("The runner's name, 1 to %d characters as Bitbucket counts them, an emoji "+
-				"counting as two.", runnerNameLength),
+			MarkdownDescription: fmt.Sprintf("The runner's name, 1 to %d characters as Bitbucket counts them: in UTF-16 "+
+				"code units, so a character beyond U+FFFF, as most emoji are, counts as two.", runnerNameLength),
 			Required:   true,
 			Validators: []validator.String{runnerName{}},
 		},
@@ -139,8 +139,8 @@ func runnerAttributes() map[string]schema.Attribute {
 			PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 		},
 		"oauth_client_id": schema.StringAttribute{
-			MarkdownDescription: "The ID of the OAuth client a runner process registers with. Its secret is not here: " +
-				"Bitbucket gives it only in its answer to the runner's create.",
+			MarkdownDescription: "The ID of the OAuth client a runner process registers with. Its secret is not in the " +
+				"state: Bitbucket gives it only once, when the runner is created.",
 			Computed:      true,
 			PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 		},
@@ -167,7 +167,7 @@ func (r *workspaceRunnerResource) ModifyPlan(ctx context.Context, req resource.M
 	var stated types.String
 	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("workspace"), &stated)...)
 	if !planned.Equal(stated) {
-		resp.Diagnostics.Append(moveRefusal())
+		resp.Diagnostics.Append(moveRefusal(stated))
 	}
 }
 
@@ -202,6 +202,10 @@ func (r *workspaceRunnerResource) Read(ctx context.Context, req resource.ReadReq
 
 	labels, diags := types.SetValueFrom(ctx, types.StringType, nonNil(runner.Labels))
 	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	state.Name = types.StringValue(runner.Name)
 	state.Labels = labels
 	state.UUID = types.StringValue(runner.UUID)
@@ -310,7 +314,8 @@ func createRefusal(workspace types.String) diag.Diagnostic {
 		"Cannot create a runner",
 		fmt.Sprintf(
 			"%s\n\nCreate the runner in Bitbucket and import it by its workspace and UUID:\n\n"+
-				"  terraform import '%s.<name>' %s\n\nor with an import block in the configuration.",
+				"  terraform import '%s.<name>' %s\n\nor with an import block in the configuration; or, to manage no "+
+				"runner here, remove the resource from the configuration.",
 			runnerImportOnly,
 			workspaceRunnerType,
 			shellQuoted(objectID),
@@ -318,26 +323,28 @@ func createRefusal(workspace types.String) diag.Diagnostic {
 	)
 }
 
-// moveRefusal is the error of a plan that moves a runner to another workspace, which takes a new runner.
-func moveRefusal() diag.Diagnostic {
+// moveRefusal is the error of a plan that changes the workspace of a runner in stated, which would take
+// a new runner.
+func moveRefusal(stated types.String) diag.Diagnostic {
 	return diag.NewAttributeErrorDiagnostic(
 		path.Root("workspace"),
-		"Cannot move a runner to another workspace",
+		"Cannot change a runner's workspace",
 		fmt.Sprintf(
-			"A runner stays in its workspace, so the move takes a new runner. %s\n\nCreate the runner in the "+
-				"new workspace in Bitbucket, and import it once this one has left the configuration, which deletes it, "+
-				"or the state, with terraform state rm.",
-			runnerImportOnly,
+			"A runner stays in the workspace it was imported from, %s, written as in its import id. This provider "+
+				"only imports runners, so a runner of another workspace is created there in Bitbucket and imported. "+
+				"Let go of this one first: remove it from the state with terraform state rm, which keeps it in "+
+				"Bitbucket, or remove its resource from the configuration and apply, which deletes it.",
+			stated.ValueString(),
 		),
 	)
 }
 
-// runnerName refuses a name Bitbucket refuses: an empty one, or one over 50 UTF-16 units, which is how
-// Bitbucket counts characters, an emoji as two.
+// runnerName refuses a name Bitbucket refuses: an empty one, or one over 50 UTF-16 code units, which is
+// how Bitbucket counts characters.
 type runnerName struct{}
 
 func (runnerName) Description(context.Context) string {
-	return fmt.Sprintf("1 to %d characters, an emoji counting as two", runnerNameLength)
+	return fmt.Sprintf("1 to %d UTF-16 code units", runnerNameLength)
 }
 
 func (v runnerName) MarkdownDescription(ctx context.Context) string {
@@ -355,7 +362,11 @@ func (runnerName) ValidateString(_ context.Context, req validator.StringRequest,
 		resp.Diagnostics.AddAttributeError(req.Path, "Invalid runner name", fmt.Sprintf("%s is empty; Bitbucket refuses an empty name.", req.Path))
 	case length > runnerNameLength:
 		resp.Diagnostics.AddAttributeError(req.Path, "Invalid runner name", fmt.Sprintf(
-			"%s is %d characters long as Bitbucket counts, an emoji as two; Bitbucket takes at most %d.", req.Path, length, runnerNameLength,
+			"%s is %d characters long as Bitbucket counts, in UTF-16 code units, where most emoji count as two; "+
+				"Bitbucket takes at most %d.",
+			req.Path,
+			length,
+			runnerNameLength,
 		))
 	}
 }
@@ -414,13 +425,12 @@ func labelProblems(selfHosted bool, platforms []string, custom int, refused []st
 		))
 	}
 
-	switch len(platforms) {
-	case 0:
+	switch {
+	case len(platforms) == 0:
 		problems = append(problems, fmt.Sprintf(
 			"holds no platform label, which Bitbucket would add; it needs one of %s.", orList(runnerPlatforms()),
 		))
-	case 1:
-	default:
+	case len(platforms) > 1:
 		problems = append(problems, fmt.Sprintf(
 			"holds the platform labels %s; Bitbucket takes one of %s.", strings.Join(platforms, " and "), orList(runnerPlatforms()),
 		))

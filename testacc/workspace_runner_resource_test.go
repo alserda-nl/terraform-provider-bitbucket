@@ -130,7 +130,7 @@ func TestWorkspaceRunner_RefusesToMoveARunnerToAnotherWorkspace(t *testing.T) {
 			},
 			{
 				Config:      b.runnerConfig(other.Slug, "tfacc moved", `["self.hosted", "linux"]`),
-				ExpectError: wrappedMessage("Cannot move a runner to another workspace"),
+				ExpectError: wrappedMessage("Cannot change a runner's workspace"),
 			},
 		},
 	})

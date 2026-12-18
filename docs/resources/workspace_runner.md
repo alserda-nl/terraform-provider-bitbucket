@@ -3,12 +3,12 @@
 page_title: "bitbucket_workspace_runner Resource - bitbucket"
 subcategory: ""
 description: |-
-  A self-hosted runner of a workspace, which runs pipeline steps on a machine of its owner's. This provider only imports runners: Bitbucket gives a runner's OAuth client secret only once, in its answer to the runner's create, a runner process needs that secret to register, and this provider keeps no secret in state. Create the runner in Bitbucket and import it; this provider then changes its name and labels, and deletes it with the resource. Two runners may share a name. An API token needs the scopes read:runner:bitbucket and write:runner:bitbucket.
+  A workspace's self-hosted runner, which runs pipeline steps on its owner's own machine. This provider only imports runners: Bitbucket gives a runner's OAuth client secret only once, in its answer to the runner's create, a runner process needs that secret to register, and this provider keeps no secret in state. Create the runner in Bitbucket and import it; this provider then changes its name and labels, and deletes it with the resource. Two runners may share a name. An API token needs the scopes read:runner:bitbucket and write:runner:bitbucket.
 ---
 
 # bitbucket_workspace_runner (Resource)
 
-A self-hosted runner of a workspace, which runs pipeline steps on a machine of its owner's. This provider only imports runners: Bitbucket gives a runner's OAuth client secret only once, in its answer to the runner's create, a runner process needs that secret to register, and this provider keeps no secret in state. Create the runner in Bitbucket and import it; this provider then changes its name and labels, and deletes it with the resource. Two runners may share a name. An API token needs the scopes `read:runner:bitbucket` and `write:runner:bitbucket`.
+A workspace's self-hosted runner, which runs pipeline steps on its owner's own machine. This provider only imports runners: Bitbucket gives a runner's OAuth client secret only once, in its answer to the runner's create, a runner process needs that secret to register, and this provider keeps no secret in state. Create the runner in Bitbucket and import it; this provider then changes its name and labels, and deletes it with the resource. Two runners may share a name. An API token needs the scopes `read:runner:bitbucket` and `write:runner:bitbucket`.
 
 ## Example Usage
 
@@ -32,7 +32,7 @@ resource "bitbucket_workspace_runner" "build" {
 ### Required
 
 - `labels` (Set of String) The runner's whole set of labels: `self.hosted`, one platform label of `linux`, `linux.shell`, `linux.arm64`, `windows` or `macos`, and at most 10 custom labels of lowercase letters, digits and dots. Bitbucket adds `self.hosted` to a runner without it, and `linux` to one without a platform label, so the set names both.
-- `name` (String) The runner's name, 1 to 50 characters as Bitbucket counts them, an emoji counting as two.
+- `name` (String) The runner's name, 1 to 50 characters as Bitbucket counts them: in UTF-16 code units, so a character beyond U+FFFF, as most emoji are, counts as two.
 - `workspace` (String) The workspace's slug, as in bitbucket.org/acme, or its UUID in braces. A change asks for a new runner, which this provider cannot create.
 
 ### Optional
@@ -42,7 +42,7 @@ resource "bitbucket_workspace_runner" "build" {
 
 ### Read-Only
 
-- `oauth_client_id` (String) The ID of the OAuth client a runner process registers with. Its secret is not here: Bitbucket gives it only in its answer to the runner's create.
+- `oauth_client_id` (String) The ID of the OAuth client a runner process registers with. Its secret is not in the state: Bitbucket gives it only once, when the runner is created.
 - `uuid` (String) The runner's UUID in braces, which its import id ends in.
 
 <a id="nestedatt--timeouts"></a>
