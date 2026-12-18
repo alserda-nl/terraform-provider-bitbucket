@@ -330,6 +330,123 @@ func TestBranchRestrictionConversion_ConvertsDrFaust92sBranchRestriction(t *test
 	}
 }
 
+func TestPipelineScheduleConversion_ConvertsDrFaust92sPipelineSchedule(t *testing.T) {
+	cases := []struct {
+		name     string
+		entry    string
+		expected pipelineScheduleModel
+	}{
+		{
+			name: "its target and selector blocks",
+			entry: `{"cron_pattern": "0 0 * * * ? *", "enabled": true, "id": "Acme/website/{7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f}",
+				"repository": "website", "target": [{"ref_name": "main", "ref_type": "branch", "selector": [{"pattern": "nightly", "type": "custom"}]}],
+				"uuid": "{7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f}", "workspace": "Acme"}`,
+			expected: pipelineScheduleModel{
+				Workspace:   types.StringValue("acme"),
+				Repository:  types.StringValue("website"),
+				Enabled:     types.BoolValue(true),
+				CronPattern: types.StringValue("0 0 * * * ? *"),
+				Target: types.ObjectValueMust(targetTypes, map[string]attr.Value{
+					"ref_name": types.StringValue("main"),
+					"ref_type": types.StringValue("branch"),
+					"selector": types.ObjectValueMust(selectorTypes, map[string]attr.Value{
+						"type":    types.StringValue("custom"),
+						"pattern": types.StringValue("nightly"),
+					}),
+				}),
+				UUID:             types.StringValue("{7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f}"),
+				resourceSettings: noSettings(t.Context()),
+			},
+		},
+		{
+			name: "a target without its selector, which the read fills in",
+			entry: `{"cron_pattern": "0 0 * * * ? *", "enabled": false, "repository": "website",
+				"target": [{"ref_name": "main", "ref_type": "branch", "selector": []}], "uuid": "{7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f}", "workspace": "acme"}`,
+			expected: pipelineScheduleModel{
+				Workspace:   types.StringValue("acme"),
+				Repository:  types.StringValue("website"),
+				Enabled:     types.BoolValue(false),
+				CronPattern: types.StringValue("0 0 * * * ? *"),
+				Target: types.ObjectValueMust(targetTypes, map[string]attr.Value{
+					"ref_name": types.StringValue("main"),
+					"ref_type": types.StringValue("branch"),
+					"selector": types.ObjectNull(selectorTypes),
+				}),
+				UUID:             types.StringValue("{7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f}"),
+				resourceSettings: noSettings(t.Context()),
+			},
+		},
+		{
+			name:  "no target, which the read fills in",
+			entry: `{"cron_pattern": "0 0 * * * ? *", "enabled": true, "repository": "website", "uuid": "{7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f}", "workspace": "acme"}`,
+			expected: pipelineScheduleModel{
+				Workspace:        types.StringValue("acme"),
+				Repository:       types.StringValue("website"),
+				Enabled:          types.BoolValue(true),
+				CronPattern:      types.StringValue("0 0 * * * ? *"),
+				Target:           types.ObjectNull(targetTypes),
+				UUID:             types.StringValue("{7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f}"),
+				resourceSettings: noSettings(t.Context()),
+			},
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			actual, diags := pipelineScheduleConversion().convert(t.Context(), drfaust92StateOf(t, testCase.entry))
+
+			require.Empty(t, diags)
+			assert.Equal(t, testCase.expected, actual)
+		})
+	}
+}
+
+func TestDeployKeyConversion_ConvertsDrFaust92sDeployKey(t *testing.T) {
+	cases := []struct {
+		name     string
+		entry    string
+		expected deployKeyModel
+	}{
+		{
+			name: "a key with its comment and a label",
+			entry: `{"comment": "deploy@example.com", "id": "acme/website/12345678", "key": "ssh-ed25519 AAAAC3Nza deploy@example.com",
+				"key_id": "12345678", "label": "deploy", "repository": "website", "workspace": "Acme"}`,
+			expected: deployKeyModel{
+				Workspace:        types.StringValue("acme"),
+				Repository:       types.StringValue("website"),
+				Key:              types.StringValue("ssh-ed25519 AAAAC3Nza deploy@example.com"),
+				Label:            types.StringValue("deploy"),
+				Comment:          types.StringValue("deploy@example.com"),
+				KeyID:            types.Int64Value(12345678),
+				resourceSettings: noSettings(t.Context()),
+			},
+		},
+		{
+			name: "a key without a comment or a label, which DrFaust92 writes empty",
+			entry: `{"comment": "", "id": "acme/website/12345679", "key": "ssh-ed25519 AAAAC3Nza", "key_id": "12345679", "label": "",
+				"repository": "website", "workspace": "acme"}`,
+			expected: deployKeyModel{
+				Workspace:        types.StringValue("acme"),
+				Repository:       types.StringValue("website"),
+				Key:              types.StringValue("ssh-ed25519 AAAAC3Nza"),
+				Label:            types.StringNull(),
+				Comment:          types.StringValue(""),
+				KeyID:            types.Int64Value(12345679),
+				resourceSettings: noSettings(t.Context()),
+			},
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			actual, diags := deployKeyConversion().convert(t.Context(), drfaust92StateOf(t, testCase.entry))
+
+			require.Empty(t, diags)
+			assert.Equal(t, testCase.expected, actual)
+		})
+	}
+}
+
 func TestBranchRestrictionConversion_RefusesARestrictionThatExceptsGroups(t *testing.T) {
 	entry := `{"branch_match_kind": "glob", "groups": [{"owner": "acme", "slug": "developers"}], "id": "42001001",
 		"kind": "restrict_merges", "owner": "acme", "pattern": "main", "repository": "website"}`

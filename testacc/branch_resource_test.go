@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/alserda-nl/go-bitbucket-cloud/client"
+	"github.com/alserda-nl/go-bitbucket-cloud/fakebitbucket"
 	"github.com/alserda-nl/go-bitbucket-cloud/models"
 )
 
@@ -299,8 +300,7 @@ func TestBranch_RefusesAtPlanTimeANameBitbucketRefuses(t *testing.T) {
 	}
 }
 
-// branchConfig is the test branch called name in the parents' repository.
-func TestBranchRules_SayWhenTheirRepositoryNeverShows(t *testing.T) {
+func TestRepositoryObjects_SayWhenTheirRepositoryNeverShows(t *testing.T) {
 	t.Parallel()
 	missing := parents{repository: "nosuchrepository"}
 
@@ -343,6 +343,22 @@ func TestBranchRules_SayWhenTheirRepositoryNeverShows(t *testing.T) {
 			method: http.MethodPost,
 			path:   "/2.0/repositories/acme/nosuchrepository/branch-restrictions",
 		},
+		{
+			name: "a pipeline schedule",
+			config: func(b *backend) string {
+				return b.scheduleConfig(missing, "nightly", "enabled = true", fmt.Sprintf("cron_pattern = %q", hourly))
+			},
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/nosuchrepository/pipelines_config/schedules",
+		},
+		{
+			name: "a deploy key",
+			config: func(b *backend) string {
+				return b.deployKeyConfig(missing, fakebitbucket.NewEd25519Key())
+			},
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/nosuchrepository/deploy-keys",
+		},
 	}
 
 	for _, testCase := range cases {
@@ -373,6 +389,7 @@ func TestBranchRules_SayWhenTheirRepositoryNeverShows(t *testing.T) {
 	}
 }
 
+// branchConfig is the test branch called name in the parents' repository.
 func (b *backend) branchConfig(p parents, name string, arguments ...string) string {
 	return b.repositoryResource(p, "bitbucket_branch", slices.Concat([]string{fmt.Sprintf("name = %q", name)}, arguments)...)
 }
