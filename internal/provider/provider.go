@@ -199,8 +199,10 @@ func (p *bitbucketProvider) Resources(context.Context) []func() resource.Resourc
 		newBranchRestrictionResource,
 		newBranchingModelResource,
 		newCommitFileResource,
+		newDeployKeyResource,
 		newDeploymentEnvironmentResource,
 		newDeploymentVariableResource,
+		newPipelineScheduleResource,
 		newProjectResource,
 		newRepositoryResource,
 		newRepositoryVariableResource,
@@ -211,6 +213,7 @@ func (p *bitbucketProvider) Resources(context.Context) []func() resource.Resourc
 func (p *bitbucketProvider) DataSources(context.Context) []func() datasource.DataSource {
 	return []func() datasource.DataSource{
 		newWorkspaceDataSource,
+		newWorkspaceMembersDataSource,
 	}
 }
 

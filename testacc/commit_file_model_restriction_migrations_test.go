@@ -324,13 +324,6 @@ func (b *backend) seededDrFaust92Branches(t *testing.T, release, slug string) st
 func drfaust92ModelUpdate(t *testing.T, stated map[string]any) models.BranchingModelSettingsUpdate {
 	t.Helper()
 
-	block := func(name string) map[string]any {
-		blocks, _ := stated[name].([]any)
-		require.Len(t, blocks, 1, "the model's %s", name)
-		held, _ := blocks[0].(map[string]any)
-
-		return held
-	}
 	branch := func(held map[string]any) *models.BranchingModelBranchUpdate {
 		useMainBranch, _ := held["use_mainbranch"].(bool)
 		update := &models.BranchingModelBranchUpdate{UseMainBranch: &useMainBranch}
@@ -345,8 +338,8 @@ func drfaust92ModelUpdate(t *testing.T, stated map[string]any) models.BranchingM
 	}
 
 	update := models.BranchingModelSettingsUpdate{
-		Development: branch(block("development")),
-		Production:  branch(block("production")),
+		Development: branch(stateBlock(t, stated, "development")),
+		Production:  branch(stateBlock(t, stated, "production")),
 	}
 
 	types, _ := stated["branch_type"].([]any)
@@ -363,6 +356,17 @@ func drfaust92ModelUpdate(t *testing.T, stated map[string]any) models.BranchingM
 	}
 
 	return update
+}
+
+// stateBlock returns the one entry of a block a DrFaust92 state keeps as a list of one.
+func stateBlock(t *testing.T, attributes map[string]any, name string) map[string]any {
+	t.Helper()
+
+	blocks, _ := attributes[name].([]any)
+	require.Len(t, blocks, 1, "the %s block", name)
+	block, _ := blocks[0].(map[string]any)
+
+	return block
 }
 
 // stateAttributes returns the attributes of the one instance of resourceType in a state DrFaust92 wrote.

@@ -215,6 +215,17 @@ func (s drfaust92State) Int64At(name string) types.Int64 {
 	return types.Int64Value(value)
 }
 
+// NumberAt returns a whole number DrFaust92 keeps as a string, such as a branch restriction's id, null
+// when it is missing or not a whole number.
+func (s drfaust92State) NumberAt(name string) types.Int64 {
+	number, err := strconv.ParseInt(s.StringAt(name).ValueString(), 10, 64)
+	if err != nil {
+		return types.Int64Null()
+	}
+
+	return types.Int64Value(number)
+}
+
 // WorkspaceAt returns a workspace's slug attribute in lowercase, as every resource takes it, null as
 // StringAt gives it.
 func (s drfaust92State) WorkspaceAt(name string) types.String {
