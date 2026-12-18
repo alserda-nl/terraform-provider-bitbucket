@@ -151,7 +151,8 @@ func (r *workspaceRunnerResource) Configure(_ context.Context, req resource.Conf
 	r.data = withCredential(req.ProviderData, &resp.Diagnostics)
 }
 
-// ModifyPlan refuses a plan that creates a runner, and a change of workspace, which replaces it.
+// ModifyPlan refuses a plan that creates a runner, and one whose workspace may differ from the state's,
+// which replaces it.
 func (r *workspaceRunnerResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
 	if req.Plan.Raw.IsNull() {
 		return
@@ -159,6 +160,10 @@ func (r *workspaceRunnerResource) ModifyPlan(ctx context.Context, req resource.M
 
 	var planned types.String
 	resp.Diagnostics.Append(req.Plan.GetAttribute(ctx, path.Root("workspace"), &planned)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	if req.State.Raw.IsNull() {
 		resp.Diagnostics.Append(createRefusal(planned))
 		return
@@ -166,7 +171,22 @@ func (r *workspaceRunnerResource) ModifyPlan(ctx context.Context, req resource.M
 
 	var stated types.String
 	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("workspace"), &stated)...)
-	if !planned.Equal(stated) {
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	switch {
+	case planned.IsUnknown():
+		resp.Diagnostics.AddAttributeError(
+			path.Root("workspace"),
+			"Cannot plan a runner whose workspace is known only after apply",
+			fmt.Sprintf(
+				"A runner stays in the workspace it was imported from, %s, so its workspace must be known when "+
+					"Terraform plans.",
+				stated.ValueString(),
+			),
+		)
+	case !planned.Equal(stated):
 		resp.Diagnostics.Append(moveRefusal(stated))
 	}
 }
@@ -237,7 +257,10 @@ func (r *workspaceRunnerResource) Update(ctx context.Context, req resource.Updat
 
 	_, err := r.data.client.Pipelines.UpdateWorkspaceRunner(ctx, plan.Workspace.ValueString(), plan.UUID.ValueString(), plan.request())
 	if err != nil {
-		resp.Diagnostics.Append(callError(fmt.Sprintf("Cannot update the %s", plan.name()), err, r.data.credential))
+		// The state names the runner as Bitbucket still has it, which a rename would not.
+		var state workspaceRunnerModel
+		resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+		resp.Diagnostics.Append(callError(fmt.Sprintf("Cannot update the %s", state.name()), err, r.data.credential))
 		return
 	}
 
@@ -332,8 +355,8 @@ func moveRefusal(stated types.String) diag.Diagnostic {
 		fmt.Sprintf(
 			"A runner stays in the workspace it was imported from, %s, written as in its import id. This provider "+
 				"only imports runners, so a runner of another workspace is created there in Bitbucket and imported. "+
-				"Let go of this one first: remove it from the state with terraform state rm, which keeps it in "+
-				"Bitbucket, or remove its resource from the configuration and apply, which deletes it.",
+				"Let go of this one first: take it out of the state with a `removed` block or `terraform state rm`, "+
+				"which keeps it in Bitbucket, or remove its resource from the configuration and apply, which deletes it.",
 			stated.ValueString(),
 		),
 	)

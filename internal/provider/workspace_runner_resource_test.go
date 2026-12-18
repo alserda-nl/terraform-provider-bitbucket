@@ -190,6 +190,60 @@ func TestWorkspaceRunnerCreate_RefusesAsItsPlanDoes(t *testing.T) {
 	assert.Equal(t, diag.Diagnostics{createRefusal(types.StringValue("acme"))}, resp.Diagnostics)
 }
 
+func TestWorkspaceRunnerModifyPlan_RefusesAPlanThatTakesANewRunner(t *testing.T) {
+	runners := &workspaceRunnerResource{}
+	runnerSchema := schemaOfRunners(t, runners)
+	objectType := runnerSchema.Type().TerraformType(t.Context()).(tftypes.Object)
+	inAcme := nullsBut(objectType, map[string]tftypes.Value{"workspace": tftypes.NewValue(tftypes.String, "acme")})
+	cases := []struct {
+		name      string
+		state     tftypes.Value
+		workspace tftypes.Value
+		expected  []string
+	}{
+		{
+			name:      "a runner to create",
+			state:     tftypes.NewValue(objectType, nil),
+			workspace: tftypes.NewValue(tftypes.String, "acme"),
+			expected:  []string{"Cannot create a runner"},
+		},
+		{
+			name:      "the same workspace",
+			state:     inAcme,
+			workspace: tftypes.NewValue(tftypes.String, "acme"),
+		},
+		{
+			name:      "another workspace",
+			state:     inAcme,
+			workspace: tftypes.NewValue(tftypes.String, "other"),
+			expected:  []string{"Cannot change a runner's workspace"},
+		},
+		{
+			name:      "a workspace known only after apply",
+			state:     inAcme,
+			workspace: tftypes.NewValue(tftypes.String, tftypes.UnknownValue),
+			expected:  []string{"Cannot plan a runner whose workspace is known only after apply"},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			req := resource.ModifyPlanRequest{
+				Plan: tfsdk.Plan{
+					Schema: runnerSchema,
+					Raw:    nullsBut(objectType, map[string]tftypes.Value{"workspace": tc.workspace}),
+				},
+				State: tfsdk.State{Schema: runnerSchema, Raw: tc.state},
+			}
+
+			var resp resource.ModifyPlanResponse
+			runners.ModifyPlan(t.Context(), req, &resp)
+
+			assert.Equal(t, tc.expected, errorSummaries(resp.Diagnostics))
+		})
+	}
+}
+
 func TestWorkspaceRunnerUpdate_KeepsTheStateItHadWhenBitbucketRefuses(t *testing.T) {
 	fake := fakebitbucket.New(t)
 	workspace := fake.SeedWorkspace(fakebitbucket.NewWorkspace(fakebitbucket.Workspace.WithSlug("acme")))
@@ -240,6 +294,21 @@ func runnerValue(t *testing.T, runnerSchema schema.Schema, uuid, name string, la
 		"uuid":            tftypes.NewValue(tftypes.String, uuid),
 		"oauth_client_id": tftypes.NewValue(tftypes.String, "client-id"),
 	})
+}
+
+// errorSummaries returns the summaries of the errors in diags, nil when it holds none.
+func errorSummaries(diags diag.Diagnostics) []string {
+	errs := diags.Errors()
+	if len(errs) == 0 {
+		return nil
+	}
+
+	summaries := make([]string, len(errs))
+	for i, d := range errs {
+		summaries[i] = d.Summary()
+	}
+
+	return summaries
 }
 
 // errorDetails returns the details of the errors in diags, nil when it holds none.
