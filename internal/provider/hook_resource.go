@@ -323,7 +323,7 @@ func (r *hookResource) importForm() importID {
 }
 
 // sentSecret returns the secret a write of plan sends after state, nil for none: secret, or else
-// secret_wo from the configuration, which Terraform leaves out of the plan, or an empty one to remove it.
+// secret_wo from the configuration, as the plan leaves it out, or an empty one to remove it.
 func (r *hookResource) sentSecret(ctx context.Context, config tfsdk.Config, plan hookModel, state *hookModel, diags *diag.Diagnostics) *string {
 	switch secretWriteOf(plan, state) {
 	case sendSecret:
@@ -523,7 +523,7 @@ func secretWriteOf(plan hookModel, state *hookModel) secretWrite {
 }
 
 // answerLost reports whether a create's answer was lost, so the webhook may exist: no answer arrived,
-// or Bitbucket answered with a server error. A refusal, a failed login or a call never sent makes nothing.
+// or Bitbucket answered with a server error. A refusal, a failed login or an unsent call makes none.
 func answerLost(err error) bool {
 	if err == nil || errors.Is(err, client.ErrLogin) || errors.Is(err, client.ErrInvalidOption) {
 		return false

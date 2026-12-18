@@ -314,7 +314,8 @@ func (r *pipelineSSHKeyPairResource) ImportState(ctx context.Context, req resour
 	pipelineSSHKeyPairImportID().importState(ctx, req, resp)
 }
 
-// MoveState moves DrFaust92's bitbucket_pipeline_ssh_key. No UpgradeState: DrFaust92 has no type of this name.
+// MoveState moves DrFaust92's bitbucket_pipeline_ssh_key; there is no UpgradeState, as DrFaust92 has
+// no type of this name.
 func (r *pipelineSSHKeyPairResource) MoveState(context.Context) []resource.StateMover {
 	return pipelineSSHKeyPairConversion().movers()
 }
