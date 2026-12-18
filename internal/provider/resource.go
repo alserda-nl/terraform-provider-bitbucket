@@ -22,7 +22,7 @@ import (
 	"github.com/alserda-nl/go-bitbucket-cloud/models"
 )
 
-// schemaVersion is every resource's schema version. DrFaust92 2.51.0 and 2.52.0 declare none, so
+// schemaVersion is every resource's schema version. DrFaust92's releases up to 2.57.0 declare none, so
 // their entries are at version 0, which goes through the resource's conversion.
 const schemaVersion = 1
 

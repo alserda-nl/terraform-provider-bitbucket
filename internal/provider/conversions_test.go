@@ -464,6 +464,43 @@ func TestBranchRestrictionConversion_RefusesARestrictionThatExceptsGroups(t *tes
 }
 
 // drfaust92StateOf reads an entry of DrFaust92's state as Terraform stores it.
+func TestVariableConversion_CarriesAWriteOnlyValuesVersionOver(t *testing.T) {
+	cases := []struct {
+		name            string
+		entry           string
+		expectedValue   types.String
+		expectedVersion types.Int64
+	}{
+		{
+			name:            "a value in state",
+			entry:           `{"key": "TOKEN", "value": "plain", "secured": false}`,
+			expectedValue:   types.StringValue("plain"),
+			expectedVersion: types.Int64Null(),
+		},
+		{
+			name:            "a write-only value, whose version DrFaust92 keeps as a string",
+			entry:           `{"key": "TOKEN", "value": "", "value_wo_version": "2", "secured": false}`,
+			expectedValue:   types.StringNull(),
+			expectedVersion: types.Int64Value(2),
+		},
+		{
+			name:            "a write-only value whose version is not a whole number",
+			entry:           `{"key": "TOKEN", "value": "", "value_wo_version": "v2", "secured": true}`,
+			expectedValue:   types.StringNull(),
+			expectedVersion: types.Int64Null(),
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			actual := drfaust92Variable(t.Context(), drfaust92StateOf(t, testCase.entry))
+
+			assert.Equal(t, testCase.expectedValue, actual.Value)
+			assert.Equal(t, testCase.expectedVersion, actual.ValueWOVersion)
+		})
+	}
+}
+
 func drfaust92StateOf(t *testing.T, entry string) drfaust92State {
 	t.Helper()
 

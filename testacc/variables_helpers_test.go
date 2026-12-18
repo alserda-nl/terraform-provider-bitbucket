@@ -202,7 +202,12 @@ func (kind variableKind) resource(b *backend, p parents, arguments ...string) st
 
 // resourceBlock is a resource of resourceType named test, with its arguments one a line.
 func resourceBlock(resourceType string, arguments ...string) string {
-	return fmt.Sprintf("resource %q \"test\" {\n  %s\n}\n", resourceType, strings.Join(arguments, "\n  "))
+	return namedResourceBlock(resourceType, "test", arguments...)
+}
+
+// namedResourceBlock is a resource of resourceType named name, with its arguments one a line.
+func namedResourceBlock(resourceType, name string, arguments ...string) string {
+	return fmt.Sprintf("resource %q %q {\n  %s\n}\n", resourceType, name, strings.Join(arguments, "\n  "))
 }
 
 // address is the test variable's address in the configuration.

@@ -95,7 +95,8 @@ func (r *commitFileResource) Schema(ctx context.Context, _ resource.SchemaReques
 			"commit, and fails for a file the branch has already. A new " +
 			"`content` is committed again, unless the branch's file holds it already; a change made outside Terraform " +
 			"shows in the next plan, as the provider reads the file on the branch. Removing the resource leaves the file " +
-			"in the repository: the provider commits nothing then. An API token needs the scopes " +
+			"in the repository: the provider commits nothing then. The files of one branch are committed one at a time, " +
+			"as Bitbucket refuses a commit while another to its branch is in progress. An API token needs the scopes " +
 			"`read:repository:bitbucket` and `write:repository:bitbucket`.",
 		Version: schemaVersion,
 		Attributes: withSettings(ctx, map[string]schema.Attribute{
@@ -373,8 +374,19 @@ func (r *commitFileResource) readFile(ctx context.Context, workspace, repository
 	return r.data.client.Source.GetFile(ctx, workspace, repository, revision, filePath, ifNoneMatch)
 }
 
-// commit commits the planned content and returns the commit's hash.
+// commit commits the planned content once no other commit to the branch is in progress, and returns the
+// commit's hash.
 func (r *commitFileResource) commit(ctx context.Context, plan commitFileModel) (string, error) {
+	unlock, err := r.data.commits.lock(ctx, branchKey{
+		workspace:  plan.Workspace.ValueString(),
+		repository: plan.Repository.ValueString(),
+		branch:     plan.Branch.ValueString(),
+	})
+	if err != nil {
+		return "", err
+	}
+	defer unlock()
+
 	return r.data.client.Source.CommitFiles(ctx, plan.Workspace.ValueString(), plan.Repository.ValueString(), models.CommitFiles{
 		Author:  plan.CommitAuthor.ValueString(),
 		Branch:  plan.Branch.ValueString(),

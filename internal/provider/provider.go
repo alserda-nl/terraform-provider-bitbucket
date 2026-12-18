@@ -84,6 +84,8 @@ type providerData struct {
 	credential string
 	// verify is the provider's default for the reads after a create or an update.
 	verify verifySettings
+	// commits lets one commit at a time go to each branch.
+	commits branchLocks
 }
 
 // New returns the provider for providerserver.Serve, tagged with the release's version.
