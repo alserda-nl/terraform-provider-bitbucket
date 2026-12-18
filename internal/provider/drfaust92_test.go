@@ -149,6 +149,14 @@ func TestDrFaust92State_WorkspaceAndRepository(t *testing.T) {
 	}
 }
 
+func TestDrFaust92State_NumberAt(t *testing.T) {
+	state := drfaust92State{"key_id": "12345678", "empty": "", "label": "ci"}
+
+	assert.Equal(t, types.Int64Value(12345678), state.NumberAt("key_id"))
+	assert.Equal(t, types.Int64Null(), state.NumberAt("empty"))
+	assert.Equal(t, types.Int64Null(), state.NumberAt("label"), "text that is no number is null")
+}
+
 func TestDrFaust92State_WorkspaceAt(t *testing.T) {
 	state := drfaust92State{"workspace": "Acme", "empty": ""}
 
