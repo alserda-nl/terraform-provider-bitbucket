@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/hashicorp/terraform-plugin-testing/config"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
@@ -432,6 +433,14 @@ func TestHook_PassesOnBitbucketsRefusals(t *testing.T) {
 func TestHook_RefusesAtPlanTimeWhatBitbucketWouldRefuse(t *testing.T) {
 	t.Parallel()
 
+	// The secret is a character no error holds otherwise, so each match shows the error does not hold it.
+	const secretVariable = `variable "secret" {
+  type      = string
+  sensitive = true
+}
+`
+	secret := strings.Repeat("§", 129)
+
 	cases := []struct {
 		name          string
 		arguments     []string
@@ -444,8 +453,13 @@ func TestHook_RefusesAtPlanTimeWhatBitbucketWouldRefuse(t *testing.T) {
 		},
 		{
 			name:          "a secret over 128 characters",
-			arguments:     []string{`events = ["repo:push"]`, fmt.Sprintf("secret = %q", strings.Repeat("s", 129))},
+			arguments:     []string{`events = ["repo:push"]`, "secret = var.secret"},
 			expectedError: `Attribute secret UTF-8 character count must be between 1 and 128, got: 129`,
+		},
+		{
+			name:          "a write-only secret over 128 characters",
+			arguments:     []string{`events = ["repo:push"]`, "secret_wo = var.secret", "secret_wo_version = 1"},
+			expectedError: `Attribute secret_wo UTF-8 character count must be between 1 and 128, got: 129`,
 		},
 		{
 			name:          "both kinds of secret",
@@ -470,9 +484,13 @@ func TestHook_RefusesAtPlanTimeWhatBitbucketWouldRefuse(t *testing.T) {
 				TerraformVersionChecks:   []tfversion.TerraformVersionCheck{tfversion.SkipBelow(tfversion.Version1_11_0)},
 				Steps: []resource.TestStep{
 					{
-						Config:      b.repositoryResource(p, "bitbucket_hook", append([]string{fmt.Sprintf("url = %q", hookURL(t))}, testCase.arguments...)...),
-						PlanOnly:    true,
-						ExpectError: regexp.MustCompile(testCase.expectedError),
+						Config:          fmt.Sprintf("%s%s", secretVariable, b.repositoryResource(p, "bitbucket_hook", append([]string{fmt.Sprintf("url = %q", hookURL(t))}, testCase.arguments...)...)),
+						ConfigVariables: config.Variables{"secret": config.StringVariable(secret)},
+						PlanOnly:        true,
+						ExpectError: regexp.MustCompile(fmt.Sprintf(
+							`(?s)\A[^§]*%s[^§]*\z`,
+							strings.ReplaceAll(testCase.expectedError, " ", `\s+`),
+						)),
 					},
 				},
 			})
