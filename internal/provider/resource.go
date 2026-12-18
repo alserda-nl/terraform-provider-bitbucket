@@ -17,6 +17,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 
@@ -164,6 +165,18 @@ func avatarLinks(avatar types.String) *models.AvatarLinks {
 	}
 
 	return &models.AvatarLinks{Avatar: models.Link{Href: avatar.ValueString()}}
+}
+
+// stateOf returns the state as a model, nil before a create, when there is none.
+func stateOf[T any](ctx context.Context, state tfsdk.State) (*T, diag.Diagnostics) {
+	if state.Raw.IsNull() {
+		return nil, nil
+	}
+
+	var model T
+	diags := state.Get(ctx, &model)
+
+	return &model, diags
 }
 
 // deleteObject runs remove within the delete's timeout and reports its error under summary, but a
