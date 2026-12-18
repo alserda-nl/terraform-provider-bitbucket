@@ -208,6 +208,7 @@ func (p *bitbucketProvider) Resources(context.Context) []func() resource.Resourc
 		newProjectResource,
 		newRepositoryResource,
 		newRepositoryVariableResource,
+		newWorkspaceRunnerResource,
 		newWorkspaceVariableResource,
 	}
 }
