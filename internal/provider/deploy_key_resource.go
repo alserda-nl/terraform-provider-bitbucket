@@ -377,8 +377,13 @@ func rsaBits(key string) (int, bool) {
 		return 0, false
 	}
 
-	// Every key ssh parses is a CryptoPublicKey; only an RSA one gives an *rsa.PublicKey.
-	rsaKey, isRSA := public.(ssh.CryptoPublicKey).CryptoPublicKey().(*rsa.PublicKey)
+	// A certificate is no CryptoPublicKey, and only an RSA key gives an *rsa.PublicKey.
+	cryptoKey, isKey := public.(ssh.CryptoPublicKey)
+	if !isKey {
+		return 0, false
+	}
+
+	rsaKey, isRSA := cryptoKey.CryptoPublicKey().(*rsa.PublicKey)
 	if !isRSA {
 		return 0, false
 	}
