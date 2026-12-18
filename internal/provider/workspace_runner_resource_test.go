@@ -8,12 +8,15 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/alserda-nl/go-bitbucket-cloud/fakebitbucket"
 )
 
 func TestRunnerName_CountsCharactersAsBitbucketDoes(t *testing.T) {
@@ -31,18 +34,22 @@ func TestRunnerName_CountsCharactersAsBitbucketDoes(t *testing.T) {
 			runnerName: strings.Repeat("é", 50),
 		},
 		{
+			name:       "50 symbols of one UTF-16 unit each",
+			runnerName: strings.Repeat("\u2764", 50),
+		},
+		{
 			name:       "25 emoji",
 			runnerName: strings.Repeat("\U0001F600", 25),
 		},
 		{
 			name:       "51 letters",
 			runnerName: strings.Repeat("n", 51),
-			expected:   []string{"name is 51 characters long as Bitbucket counts, an emoji as two; Bitbucket takes at most 50."},
+			expected:   []string{"name is 51 characters long as Bitbucket counts, in UTF-16 code units, where most emoji count as two; Bitbucket takes at most 50."},
 		},
 		{
 			name:       "26 emoji",
 			runnerName: strings.Repeat("\U0001F600", 26),
-			expected:   []string{"name is 52 characters long as Bitbucket counts, an emoji as two; Bitbucket takes at most 50."},
+			expected:   []string{"name is 52 characters long as Bitbucket counts, in UTF-16 code units, where most emoji count as two; Bitbucket takes at most 50."},
 		},
 		{
 			name:       "an empty name",
@@ -169,11 +176,10 @@ func TestCreateRefusal_SaysWhyAndHowToImportTheRunner(t *testing.T) {
 
 func TestWorkspaceRunnerCreate_RefusesAsItsPlanDoes(t *testing.T) {
 	runners := &workspaceRunnerResource{}
-	schemaResp := &resource.SchemaResponse{}
-	runners.Schema(t.Context(), resource.SchemaRequest{}, schemaResp)
+	runnerSchema := schemaOfRunners(t, runners)
 	plan := tfsdk.Plan{
-		Schema: schemaResp.Schema,
-		Raw: nullsBut(schemaResp.Schema.Type().TerraformType(t.Context()).(tftypes.Object), map[string]tftypes.Value{
+		Schema: runnerSchema,
+		Raw: nullsBut(runnerSchema.Type().TerraformType(t.Context()).(tftypes.Object), map[string]tftypes.Value{
 			"workspace": tftypes.NewValue(tftypes.String, "acme"),
 		}),
 	}
@@ -182,6 +188,58 @@ func TestWorkspaceRunnerCreate_RefusesAsItsPlanDoes(t *testing.T) {
 	runners.Create(t.Context(), resource.CreateRequest{Plan: plan}, &resp)
 
 	assert.Equal(t, diag.Diagnostics{createRefusal(types.StringValue("acme"))}, resp.Diagnostics)
+}
+
+func TestWorkspaceRunnerUpdate_KeepsTheStateItHadWhenBitbucketRefuses(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	workspace := fake.SeedWorkspace(fakebitbucket.NewWorkspace(fakebitbucket.Workspace.WithSlug("acme")))
+	runner := fake.SeedWorkspaceRunner(workspace, fakebitbucket.NewRunner())
+	runners := &workspaceRunnerResource{data: &providerData{client: fakeClient(t, fake), credential: "the fake's API token"}}
+	runnerSchema := schemaOfRunners(t, runners)
+	state := tfsdk.State{
+		Schema: runnerSchema,
+		Raw:    runnerValue(t, runnerSchema, runner.UUID, runner.Name, runner.Labels...),
+	}
+	// Bitbucket refuses two platform labels, which only the plan-time check keeps out of a plan.
+	plan := tfsdk.Plan{
+		Schema: runnerSchema,
+		Raw:    runnerValue(t, runnerSchema, runner.UUID, runner.Name, "self.hosted", "linux", "windows"),
+	}
+
+	resp := &resource.UpdateResponse{State: state}
+	runners.Update(t.Context(), resource.UpdateRequest{Plan: plan, State: state}, resp)
+
+	require.Len(t, resp.Diagnostics.Errors(), 1)
+	assert.Contains(t, resp.Diagnostics.Errors()[0].Detail(), "Only one platform label must be provided.")
+	assert.True(t, resp.State.Raw.Equal(state.Raw), "the state as it was")
+}
+
+// schemaOfRunners returns bitbucket_workspace_runner's schema.
+func schemaOfRunners(t *testing.T, runners *workspaceRunnerResource) schema.Schema {
+	t.Helper()
+
+	var resp resource.SchemaResponse
+	runners.Schema(t.Context(), resource.SchemaRequest{}, &resp)
+
+	return resp.Schema
+}
+
+// runnerValue is a runner in workspace acme as Terraform holds it, its settings left out.
+func runnerValue(t *testing.T, runnerSchema schema.Schema, uuid, name string, labels ...string) tftypes.Value {
+	t.Helper()
+
+	labelValues := make([]tftypes.Value, len(labels))
+	for i, label := range labels {
+		labelValues[i] = tftypes.NewValue(tftypes.String, label)
+	}
+
+	return nullsBut(runnerSchema.Type().TerraformType(t.Context()).(tftypes.Object), map[string]tftypes.Value{
+		"workspace":       tftypes.NewValue(tftypes.String, "acme"),
+		"name":            tftypes.NewValue(tftypes.String, name),
+		"labels":          tftypes.NewValue(tftypes.Set{ElementType: tftypes.String}, labelValues),
+		"uuid":            tftypes.NewValue(tftypes.String, uuid),
+		"oauth_client_id": tftypes.NewValue(tftypes.String, "client-id"),
+	})
 }
 
 // errorDetails returns the details of the errors in diags, nil when it holds none.
