@@ -226,6 +226,10 @@ func (p *bitbucketProvider) Resources(context.Context) []func() resource.Resourc
 
 func (p *bitbucketProvider) DataSources(context.Context) []func() datasource.DataSource {
 	return []func() datasource.DataSource{
+		newCurrentUserDataSource,
+		newPipelineOIDCConfigDataSource,
+		newPipelineOIDCKeysDataSource,
+		newUserDataSource,
 		newWebhookEventsDataSource,
 		newWorkspaceDataSource,
 		newWorkspaceMembersDataSource,

@@ -154,8 +154,9 @@ func factories(t *testing.T) map[string]func() (tfprotov6.ProviderServer, error)
 	return providers
 }
 
-// recordWarnings returns factories that record the summary of every warning a read, a plan or an
-// apply returns, and fail the test on an apply's warning whose summary is not one of allowed.
+// recordWarnings returns factories that record the summary of every warning a data source's
+// validation, a read, a plan or an apply returns, and fail the test on an apply's warning whose
+// summary is not one of allowed.
 func recordWarnings(t *testing.T, allowed ...string) (map[string]func() (tfprotov6.ProviderServer, error), *recordedWarnings) {
 	recorded := &recordedWarnings{}
 
@@ -173,7 +174,7 @@ func recordWarnings(t *testing.T, allowed ...string) (map[string]func() (tfproto
 	}, recorded
 }
 
-// recordedWarnings are the summaries of the warnings reads, plans and applies returned.
+// recordedWarnings are the summaries of the warnings validations, reads, plans and applies returned.
 type recordedWarnings struct {
 	// mutex guards summaries, as the provider's calls come in on Terraform's goroutines.
 	mutex sync.Mutex
@@ -181,7 +182,7 @@ type recordedWarnings struct {
 	summaries []string
 }
 
-// has reports whether a read, a plan or an apply warned with summary.
+// has reports whether a validation, a read, a plan or an apply warned with summary.
 func (r *recordedWarnings) has(summary string) bool {
 	r.mutex.Lock()
 	defer r.mutex.Unlock()
@@ -201,7 +202,7 @@ func (r *recordedWarnings) add(diagnostics []*tfprotov6.Diagnostic) {
 	}
 }
 
-// warningsRecorder is the provider's server, recording the warnings of plans and applies.
+// warningsRecorder is the provider's server, recording the warnings recordWarnings names.
 type warningsRecorder struct {
 	// ProviderServer is the provider's own server, which answers every call.
 	tfprotov6.ProviderServer
@@ -213,6 +214,15 @@ type warningsRecorder struct {
 	allowed []string
 	// recorded is where the warnings go.
 	recorded *recordedWarnings
+}
+
+func (s warningsRecorder) ValidateDataResourceConfig(ctx context.Context, req *tfprotov6.ValidateDataResourceConfigRequest) (*tfprotov6.ValidateDataResourceConfigResponse, error) {
+	resp, err := s.ProviderServer.ValidateDataResourceConfig(ctx, req)
+	if resp != nil {
+		s.recorded.add(resp.Diagnostics)
+	}
+
+	return resp, err
 }
 
 func (s warningsRecorder) PlanResourceChange(ctx context.Context, req *tfprotov6.PlanResourceChangeRequest) (*tfprotov6.PlanResourceChangeResponse, error) {
