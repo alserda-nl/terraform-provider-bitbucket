@@ -5,13 +5,9 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
-	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
 	"github.com/alserda-nl/go-bitbucket-cloud/client"
@@ -73,12 +69,7 @@ func (r *projectBranchingModelResource) Schema(ctx context.Context, _ resource.S
 		taken:      "Bitbucket takes a name that no repository of the project has a branch of.",
 	})
 	attributes["workspace"] = workspaceAttribute()
-	attributes["project_key"] = schema.StringAttribute{
-		MarkdownDescription: "The key of the project the model is of. Changing it makes a new object.",
-		Required:            true,
-		Validators:          []validator.String{stringvalidator.RegexMatches(projectKey, projectKeyRule)},
-		PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
-	}
+	attributes["project_key"] = projectKeyAttribute("The key of the project the model is of.")
 
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "A project's branching model: its development and production branches, and the prefixes of its " +

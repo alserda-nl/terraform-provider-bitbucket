@@ -1,0 +1,52 @@
+{
+  "version": 4,
+  "terraform_version": "1.16.1",
+  "serial": 3,
+  "lineage": "00000000-0000-4000-8000-000000000001",
+  "outputs": {},
+  "resources": [
+    {
+      "mode": "managed",
+      "type": "bitbucket_default_reviewers",
+      "name": "reviewers",
+      "provider": "provider[\"registry.terraform.io/drfaust92/bitbucket\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "id": "acme/moved-reviewers-2-57-0/reviewers",
+            "owner": "acme",
+            "repository": "moved-reviewers-2-57-0",
+            "reviewers": [
+              "{00000000-0000-4000-8000-000000000002}"
+            ]
+          },
+          "sensitive_attributes": [],
+          "identity_schema_version": 0
+        }
+      ]
+    },
+    {
+      "mode": "managed",
+      "type": "bitbucket_project_default_reviewers",
+      "name": "reviewers",
+      "provider": "provider[\"registry.terraform.io/drfaust92/bitbucket\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "id": "acme/REVIEWERS2570",
+            "project": "REVIEWERS2570",
+            "reviewers": [
+              "{00000000-0000-4000-8000-000000000002}"
+            ],
+            "workspace": "acme"
+          },
+          "sensitive_attributes": [],
+          "identity_schema_version": 0
+        }
+      ]
+    }
+  ],
+  "check_results": null
+}

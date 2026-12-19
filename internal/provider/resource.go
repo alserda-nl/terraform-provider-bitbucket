@@ -148,6 +148,25 @@ func repositoryAttribute() schema.Attribute {
 	}
 }
 
+// projectKeyAttribute is the key of the project a resource is of, which a change of replaces the object.
+func projectKeyAttribute(description string) schema.Attribute {
+	return schema.StringAttribute{
+		MarkdownDescription: fmt.Sprintf("%s Changing it makes a new object.", description),
+		Required:            true,
+		Validators:          []validator.String{stringvalidator.RegexMatches(projectKey, projectKeyRule)},
+		PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
+	}
+}
+
+// accountUUID refuses an account named otherwise than by its UUID in braces, in lowercase, as Bitbucket
+// answers it: an account ID or a username would read back as the UUID and show a change at every plan.
+func accountUUID() validator.String {
+	return stringvalidator.RegexMatches(
+		lowercaseUUID,
+		"must be an account's UUID in braces, in lowercase, as Bitbucket answers it, not its account ID or username",
+	)
+}
+
 // avatarAttribute is a project's or a repository's picture, whose description starts with picture.
 // Bitbucket never answers it as sent.
 func avatarAttribute(picture string) schema.Attribute {
