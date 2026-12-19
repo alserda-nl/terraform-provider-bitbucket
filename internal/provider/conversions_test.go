@@ -637,6 +637,42 @@ func TestWorkspaceWebhookConversion_ConvertsDrFaust92sWorkspaceHook(t *testing.T
 	}
 }
 
+func TestRepositoryDefaultReviewersConversion_ConvertsDrFaust92sDefaultReviewers(t *testing.T) {
+	entry := `{"id": "Acme/website/reviewers", "owner": "Acme", "repository": "website",
+		"reviewers": ["{11111111-2222-4333-8444-555555555555}"]}`
+	expected := repositoryDefaultReviewersModel{
+		Workspace:  types.StringValue("acme"),
+		Repository: types.StringValue("website"),
+		defaultReviewersFields: defaultReviewersFields{
+			Reviewers:        stringSet(t, "{11111111-2222-4333-8444-555555555555}"),
+			resourceSettings: noSettings(t.Context()),
+		},
+	}
+
+	actual, diags := repositoryDefaultReviewersConversion().convert(t.Context(), drfaust92StateOf(t, entry))
+
+	require.Empty(t, diags)
+	assert.Equal(t, expected, actual)
+}
+
+func TestProjectDefaultReviewersConversion_ConvertsDrFaust92sProjectDefaultReviewers(t *testing.T) {
+	entry := `{"id": "acme/WEB", "project": "WEB", "workspace": "Acme",
+		"reviewers": ["{11111111-2222-4333-8444-555555555555}", "{66666666-7777-4888-8999-000000000000}"]}`
+	expected := projectDefaultReviewersModel{
+		Workspace:  types.StringValue("acme"),
+		ProjectKey: types.StringValue("WEB"),
+		defaultReviewersFields: defaultReviewersFields{
+			Reviewers:        stringSet(t, "{11111111-2222-4333-8444-555555555555}", "{66666666-7777-4888-8999-000000000000}"),
+			resourceSettings: noSettings(t.Context()),
+		},
+	}
+
+	actual, diags := projectDefaultReviewersConversion().convert(t.Context(), drfaust92StateOf(t, entry))
+
+	require.Empty(t, diags)
+	assert.Equal(t, expected, actual)
+}
+
 func TestPipelineSSHKeyPairConversion_ConvertsDrFaust92sPipelineSSHKey(t *testing.T) {
 	cases := []struct {
 		name     string
