@@ -449,7 +449,7 @@ func sameExpiry(one, other types.String) bool {
 	return oneTime.Equal(otherTime)
 }
 
-// keptExpiry returns the state's expiry while it names the time Bitbucket answers, and else the answer's.
+// keptExpiry returns the state's expiry while it names the time Bitbucket answers, else the answer's.
 func keptExpiry(stated types.String, answered *time.Time) types.String {
 	if expiry, known := expiryOf(stated); known && answered != nil && expiry.Equal(*answered) {
 		return stated

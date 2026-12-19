@@ -152,8 +152,8 @@ func (r *pipelineSSHKnownHostResource) Schema(ctx context.Context, _ resource.Sc
 	}
 }
 
-// ValidateConfig refuses a key that is not base64, which Bitbucket refuses, and one that is no SSH public
-// key or of another type than key_type, which Bitbucket would take and a pipeline's SSH would not.
+// ValidateConfig refuses a key that is not base64, as Bitbucket does, and one that is no SSH public
+// key or not of key_type, which Bitbucket takes and a pipeline's SSH does not.
 func (r *pipelineSSHKnownHostResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
 	var config pipelineSSHKnownHostModel
 	resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)

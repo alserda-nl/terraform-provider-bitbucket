@@ -152,7 +152,7 @@ func TestUserSSHKey_KeepsTheExpiryAsConfiguredWhileItNamesTheSameTime(t *testing
 				},
 			},
 			{
-				// Another time makes a new key, as Bitbucket changes no expiry; a date stands for its midnight in UTC.
+				// Another time makes a new key, as Bitbucket changes no expiry; a date means its midnight UTC.
 				Config: b.userSSHKeyConfig(user, key, withLabel, `expires_on = "2099-03-01"`),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(userSSHKeyAddress, plancheck.ResourceActionDestroyBeforeCreate)},
