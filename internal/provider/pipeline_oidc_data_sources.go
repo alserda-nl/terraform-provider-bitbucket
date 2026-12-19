@@ -6,7 +6,6 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
-	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -74,7 +73,7 @@ func (d *pipelineOIDCConfigDataSource) Schema(_ context.Context, _ datasource.Sc
 		MarkdownDescription: fmt.Sprintf("The OpenID Connect discovery document of a workspace's Pipelines, which a cloud "+
 			"provider's trust setup takes for the tokens Bitbucket gives pipeline steps. %s", withoutCredentialNote),
 		Attributes: map[string]schema.Attribute{
-			"workspace": oidcWorkspaceAttribute(),
+			"workspace": workspaceDataAttribute(),
 			"oidc_config": schema.StringAttribute{
 				MarkdownDescription: "The document as Bitbucket answers it, as JSON, for `jsondecode`.",
 				Computed:            true,
@@ -97,7 +96,7 @@ func (d *pipelineOIDCKeysDataSource) Schema(_ context.Context, _ datasource.Sche
 		MarkdownDescription: fmt.Sprintf("The key set that signs the OpenID Connect tokens of a workspace's Pipelines: its "+
 			"public keys, as a JSON Web Key Set. %s", withoutCredentialNote),
 		Attributes: map[string]schema.Attribute{
-			"workspace": oidcWorkspaceAttribute(),
+			"workspace": workspaceDataAttribute(),
 			"keys": schema.StringAttribute{
 				MarkdownDescription: "The key set as Bitbucket answers it, as JSON, for `jsondecode`. Public keys anyone can read, " +
 					"so not sensitive: an output that marks them `sensitive`, as configurations written for DrFaust92/bitbucket " +
@@ -105,15 +104,6 @@ func (d *pipelineOIDCKeysDataSource) Schema(_ context.Context, _ datasource.Sche
 				Computed: true,
 			},
 		},
-	}
-}
-
-// oidcWorkspaceAttribute is the workspace whose OpenID Connect provider a data source reads.
-func oidcWorkspaceAttribute() schema.Attribute {
-	return schema.StringAttribute{
-		MarkdownDescription: "The workspace's slug, as in bitbucket.org/acme, or its UUID in braces.",
-		Required:            true,
-		Validators:          []validator.String{lowercaseSlug{}},
 	}
 }
 

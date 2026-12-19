@@ -145,19 +145,3 @@ func emailsOf(listed []models.Email) (types.Set, diag.Diagnostics) {
 
 	return email, diags
 }
-
-// accountIDDataAttribute is an account's Atlassian account ID, as a data source reads it.
-func accountIDDataAttribute() schema.Attribute {
-	return schema.StringAttribute{
-		MarkdownDescription: "The account's Atlassian account ID.",
-		Computed:            true,
-	}
-}
-
-// nicknameDataAttribute is an account's nickname, as a data source reads it.
-func nicknameDataAttribute() schema.Attribute {
-	return schema.StringAttribute{
-		MarkdownDescription: "The account's nickname.",
-		Computed:            true,
-	}
-}

@@ -63,11 +63,7 @@ func (d *workspaceMembersDataSource) Schema(_ context.Context, _ datasource.Sche
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "A workspace's members: every member, or with `emails` the members with one of those addresses. An API token needs the scope `read:workspace:bitbucket`.",
 		Attributes: map[string]schema.Attribute{
-			"workspace": schema.StringAttribute{
-				MarkdownDescription: "The workspace's slug, as in bitbucket.org/acme, or its UUID in braces.",
-				Required:            true,
-				Validators:          []validator.String{lowercaseSlug{}},
-			},
+			"workspace": workspaceDataAttribute(),
 			"emails": schema.SetAttribute{
 				MarkdownDescription: "Keeps only the members with one of these addresses, 1 to 90, in any case, and gives each its `email`. Atlassian documents this filter for workspace administrators, integrations and workspace access tokens.",
 				ElementType:         types.StringType,
