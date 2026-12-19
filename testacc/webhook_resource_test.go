@@ -314,7 +314,7 @@ func TestWebhook_ShowsAWebhookDeletedOutsideTerraform(t *testing.T) {
 			},
 			{
 				PreConfig: func() {
-					require.NoError(t, b.client.Webhooks.DeleteRepositoryHook(t.Context(), b.workspace, p.repository, b.webhookWithURL(t, p, url).UUID))
+					require.NoError(t, b.client.Webhooks.DeleteRepositoryWebhook(t.Context(), b.workspace, p.repository, b.webhookWithURL(t, p, url).UUID))
 				},
 				Config: config,
 				ConfigPlanChecks: resource.ConfigPlanChecks{
@@ -531,7 +531,7 @@ func (b *backend) webhookHolds(t *testing.T, p parents, check func(*models.Webho
 		uuid := state.RootModule().Resources[webhookAddress].Primary.Attributes["uuid"]
 
 		return eventually(func(ctx context.Context) error {
-			held, err := b.client.Webhooks.GetRepositoryHook(ctx, b.workspace, p.repository, uuid)
+			held, err := b.client.Webhooks.GetRepositoryWebhook(ctx, b.workspace, p.repository, uuid)
 			if err != nil {
 				return err
 			}
@@ -544,7 +544,7 @@ func (b *backend) webhookHolds(t *testing.T, p parents, check func(*models.Webho
 // webhooksGone checks that the repository holds no webhook to url.
 func (b *backend) webhooksGone(p parents, url string) resource.TestCheckFunc {
 	return eventually(func(ctx context.Context) error {
-		webhooks, err := b.client.Webhooks.ListRepositoryHooks(ctx, b.workspace, p.repository)
+		webhooks, err := b.client.Webhooks.ListRepositoryWebhooks(ctx, b.workspace, p.repository)
 		if errors.Is(err, client.ErrNotFound) {
 			return nil
 		}
@@ -566,7 +566,7 @@ func (b *backend) webhookWithURL(t *testing.T, p parents, url string) models.Web
 
 	var found models.WebhookSubscription
 	untilShown(t, func(ctx context.Context) error {
-		webhooks, err := b.client.Webhooks.ListRepositoryHooks(ctx, b.workspace, p.repository)
+		webhooks, err := b.client.Webhooks.ListRepositoryWebhooks(ctx, b.workspace, p.repository)
 		if err != nil {
 			return err
 		}
@@ -589,7 +589,7 @@ func (b *backend) setWebhookSecret(t *testing.T, p parents, url, secret string) 
 	t.Helper()
 
 	webhook := b.webhookWithURL(t, p, url)
-	_, err := b.client.Webhooks.UpdateRepositoryHook(t.Context(), b.workspace, p.repository, webhook.UUID, models.WebhookSubscriptionRequest{
+	_, err := b.client.Webhooks.UpdateRepositoryWebhook(t.Context(), b.workspace, p.repository, webhook.UUID, models.WebhookSubscriptionRequest{
 		Active:               webhook.Active,
 		Description:          webhook.Description,
 		Events:               webhook.Events,
@@ -601,7 +601,7 @@ func (b *backend) setWebhookSecret(t *testing.T, p parents, url, secret string) 
 	require.NoError(t, err)
 
 	untilShown(t, func(ctx context.Context) error {
-		held, err := b.client.Webhooks.GetRepositoryHook(ctx, b.workspace, p.repository, webhook.UUID)
+		held, err := b.client.Webhooks.GetRepositoryWebhook(ctx, b.workspace, p.repository, webhook.UUID)
 		if err != nil {
 			return err
 		}
