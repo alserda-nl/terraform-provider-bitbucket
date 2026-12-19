@@ -16,7 +16,7 @@ const (
 	projectUUID     = "{6d1e4b2a-8c3f-4e5d-9a7b-1c2d3e4f5a6b}"
 	repositoryUUID  = "{0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}"
 	environmentUUID = "{4f9c2a71-3d8e-4b6a-9c0d-2e7f1a5b8c3d}"
-	hookUUID        = "{8a3c5e7f-2b4d-4f6a-8c1e-3d5f7a9b1c2e}"
+	webhookUUID     = "{8a3c5e7f-2b4d-4f6a-8c1e-3d5f7a9b1c2e}"
 )
 
 func TestProjectConversion_ConvertsDrFaust92sProject(t *testing.T) {
@@ -448,18 +448,18 @@ func TestDeployKeyConversion_ConvertsDrFaust92sDeployKey(t *testing.T) {
 	}
 }
 
-func TestHookConversion_ConvertsDrFaust92sHook(t *testing.T) {
+func TestWebhookConversion_ConvertsDrFaust92sWebhook(t *testing.T) {
 	cases := []struct {
 		name     string
 		entry    string
-		expected hookModel
+		expected webhookModel
 	}{
 		{
-			name: "a hook with its secret in state",
+			name: "a webhook with its secret in state",
 			entry: fmt.Sprintf(`{"active": true, "description": "Deploys", "events": ["repo:updated", "repo:push"],
 				"history_enabled": false, "id": %[1]q, "owner": "Acme", "repository": "website", "secret": "first",
-				"secret_set": true, "skip_cert_verification": true, "url": "https://example.com/hook", "uuid": %[1]q}`, hookUUID),
-			expected: hookModel{
+				"secret_set": true, "skip_cert_verification": true, "url": "https://example.com/hook", "uuid": %[1]q}`, webhookUUID),
+			expected: webhookModel{
 				Workspace:            types.StringValue("acme"),
 				Repository:           types.StringValue("website"),
 				URL:                  types.StringValue("https://example.com/hook"),
@@ -472,16 +472,16 @@ func TestHookConversion_ConvertsDrFaust92sHook(t *testing.T) {
 				SecretWO:             types.StringNull(),
 				SecretWOVersion:      types.Int64Null(),
 				SecretSet:            types.BoolValue(true),
-				UUID:                 types.StringValue(hookUUID),
+				UUID:                 types.StringValue(webhookUUID),
 				resourceSettings:     noSettings(t.Context()),
 			},
 		},
 		{
-			name: "a hook with a write-only secret, whose version DrFaust92 keeps as a string",
+			name: "a webhook with a write-only secret, whose version DrFaust92 keeps as a string",
 			entry: fmt.Sprintf(`{"active": false, "description": "", "events": ["repo:push"], "history_enabled": false,
 				"id": %[1]q, "owner": "acme", "repository": "website", "secret": "", "secret_set": true,
-				"secret_wo_version": "2", "skip_cert_verification": false, "url": "https://example.com/hook", "uuid": %[1]q}`, hookUUID),
-			expected: hookModel{
+				"secret_wo_version": "2", "skip_cert_verification": false, "url": "https://example.com/hook", "uuid": %[1]q}`, webhookUUID),
+			expected: webhookModel{
 				Workspace:            types.StringValue("acme"),
 				Repository:           types.StringValue("website"),
 				URL:                  types.StringValue("https://example.com/hook"),
@@ -494,7 +494,7 @@ func TestHookConversion_ConvertsDrFaust92sHook(t *testing.T) {
 				SecretWO:             types.StringNull(),
 				SecretWOVersion:      types.Int64Value(2),
 				SecretSet:            types.BoolValue(true),
-				UUID:                 types.StringValue(hookUUID),
+				UUID:                 types.StringValue(webhookUUID),
 				resourceSettings:     noSettings(t.Context()),
 			},
 		},
@@ -502,7 +502,7 @@ func TestHookConversion_ConvertsDrFaust92sHook(t *testing.T) {
 
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
-			actual, diags := hookConversion().convert(t.Context(), drfaust92StateOf(t, testCase.entry))
+			actual, diags := webhookConversion().convert(t.Context(), drfaust92StateOf(t, testCase.entry))
 
 			require.Empty(t, diags)
 			assert.Equal(t, testCase.expected, actual)

@@ -27,18 +27,18 @@ import (
 	"github.com/alserda-nl/go-bitbucket-cloud/models"
 )
 
-// hookType is the resource's type, the same as DrFaust92's.
-const hookType = "bitbucket_hook"
+// webhookType is the resource's type.
+const webhookType = "bitbucket_webhook"
 
-// longestHookSecret is the most characters Bitbucket takes in a webhook's secret.
-const longestHookSecret = 128
+// longestWebhookSecret is the most characters Bitbucket takes in a webhook's secret.
+const longestWebhookSecret = 128
 
-// unknownHookEvent is Bitbucket's refusal of an event it does not know, which names neither the event
+// unknownWebhookEvent is Bitbucket's refusal of an event it does not know, which names neither the event
 // nor a field.
-const unknownHookEvent = "Not a valid hook"
+const unknownWebhookEvent = "Not a valid hook"
 
-// hookModel is bitbucket_hook's arguments and attributes.
-type hookModel struct {
+// webhookModel is bitbucket_webhook's arguments and attributes.
+type webhookModel struct {
 	// Workspace is the workspace the repository is in.
 	Workspace types.String `tfsdk:"workspace"`
 	// Repository is the slug of the repository the webhook belongs to.
@@ -76,24 +76,23 @@ var _ interface {
 	resource.ResourceWithImportState
 	resource.ResourceWithModifyPlan
 	resource.ResourceWithMoveState
-	resource.ResourceWithUpgradeState
-} = (*hookResource)(nil)
+} = (*webhookResource)(nil)
 
-// hookResource is bitbucket_hook.
-type hookResource struct {
+// webhookResource is bitbucket_webhook.
+type webhookResource struct {
 	// data is the provider's data: the client and the verify defaults.
 	data *providerData
 }
 
-// newHookResource is bitbucket_hook.
-func newHookResource() resource.Resource {
-	return &hookResource{}
+// newWebhookResource is bitbucket_webhook.
+func newWebhookResource() resource.Resource {
+	return &webhookResource{}
 }
 
-// hookImportID is the webhook's import id, DrFaust92's form too.
-func hookImportID() importID {
+// webhookImportID is the webhook's import id, DrFaust92's form too.
+func webhookImportID() importID {
 	return importID{
-		resourceType: hookType,
+		resourceType: webhookType,
 		parts: []importPart{
 			{attribute: "workspace", slug: true},
 			{attribute: "repository"},
@@ -107,13 +106,13 @@ func secretWO() writeOnly {
 	return writeOnly{name: "secret_wo"}
 }
 
-func (r *hookResource) Metadata(_ context.Context, _ resource.MetadataRequest, resp *resource.MetadataResponse) {
-	resp.TypeName = hookType
+func (r *webhookResource) Metadata(_ context.Context, _ resource.MetadataRequest, resp *resource.MetadataResponse) {
+	resp.TypeName = webhookType
 }
 
-func (r *hookResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
-	attributes := hookSettingAttributes()
-	maps.Copy(attributes, hookSecretAttributes())
+func (r *webhookResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
+	attributes := webhookSettingAttributes()
+	maps.Copy(attributes, webhookSecretAttributes())
 	attributes["workspace"] = workspaceAttribute()
 	attributes["repository"] = repositoryAttribute()
 	attributes["uuid"] = schema.StringAttribute{
@@ -131,26 +130,26 @@ func (r *hookResource) Schema(ctx context.Context, _ resource.SchemaRequest, res
 	}
 }
 
-func (r *hookResource) ConfigValidators(context.Context) []resource.ConfigValidator {
+func (r *webhookResource) ConfigValidators(context.Context) []resource.ConfigValidator {
 	return []resource.ConfigValidator{
 		resourcevalidator.Conflicting(path.MatchRoot("secret"), path.MatchRoot("secret_wo")),
 	}
 }
 
-func (r *hookResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
+func (r *webhookResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
 	r.data = withCredential(req.ProviderData, &resp.Diagnostics)
 }
 
 // ModifyPlan plans secret_set: true when the write sends a secret, false when it removes one, and
 // otherwise what Bitbucket answered, which a new webhook starts at false.
-func (r *hookResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+func (r *webhookResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
 	if req.Plan.Raw.IsNull() {
 		return
 	}
 
-	var plan hookModel
+	var plan webhookModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
-	state, diags := stateOf[hookModel](ctx, req.State)
+	state, diags := stateOf[webhookModel](ctx, req.State)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -176,8 +175,8 @@ func (r *hookResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRe
 	resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("secret_set"), planned)...)
 }
 
-func (r *hookResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
-	var plan hookModel
+func (r *webhookResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
+	var plan webhookModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -198,10 +197,10 @@ func (r *hookResource) Create(ctx context.Context, req resource.CreateRequest, r
 	// The create goes out again while it answers 404, as a repository can straight after its create.
 	var lost bool
 	created, err := callAgain(ctx, settings, plan.name(), func() (*models.WebhookSubscription, error) {
-		hook, err := r.data.client.Webhooks.CreateRepositoryHook(ctx, workspace, repository, request)
+		webhook, err := r.data.client.Webhooks.CreateRepositoryHook(ctx, workspace, repository, request)
 		lost = answerLost(err)
 
-		return hook, err
+		return webhook, err
 	})
 	if err != nil {
 		resp.Diagnostics.Append(r.createError(plan, err, lost, settings))
@@ -213,15 +212,15 @@ func (r *hookResource) Create(ctx context.Context, req resource.CreateRequest, r
 	resp.Diagnostics.Append(r.readBack(ctx, plan, created)...)
 }
 
-func (r *hookResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
-	var state hookModel
+func (r *webhookResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
+	var state webhookModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
 	workspace, repository, uuid := state.Workspace.ValueString(), state.Repository.ValueString(), state.UUID.ValueString()
-	hook, err := r.data.client.Webhooks.GetRepositoryHook(ctx, workspace, repository, uuid)
+	webhook, err := r.data.client.Webhooks.GetRepositoryHook(ctx, workspace, repository, uuid)
 	if errors.Is(err, client.ErrNotFound) {
 		removeMissing(ctx, resp, "webhook", map[string]any{
 			"workspace":  workspace,
@@ -236,23 +235,23 @@ func (r *hookResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 		return
 	}
 
-	events, diags := types.SetValueFrom(ctx, types.StringType, nonNil(hook.Events))
+	events, diags := types.SetValueFrom(ctx, types.StringType, nonNil(webhook.Events))
 	resp.Diagnostics.Append(diags...)
-	state.URL = types.StringValue(hook.URL)
-	state.Description = types.StringValue(hook.Description)
+	state.URL = types.StringValue(webhook.URL)
+	state.Description = types.StringValue(webhook.Description)
 	state.Events = events
-	state.Active = types.BoolValue(hook.Active)
-	state.SkipCertVerification = types.BoolValue(hook.SkipCertVerification)
-	state.HistoryEnabled = types.BoolValue(hook.HistoryEnabled)
-	state.SecretSet = types.BoolValue(hook.SecretSet)
-	state.UUID = types.StringValue(hook.UUID)
+	state.Active = types.BoolValue(webhook.Active)
+	state.SkipCertVerification = types.BoolValue(webhook.SkipCertVerification)
+	state.HistoryEnabled = types.BoolValue(webhook.HistoryEnabled)
+	state.SecretSet = types.BoolValue(webhook.SecretSet)
+	state.UUID = types.StringValue(webhook.UUID)
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
 }
 
 // Update sends the whole webhook, as Bitbucket's update is not partial, with the secret as
 // secretWriteOf says.
-func (r *hookResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	var plan, state hookModel
+func (r *webhookResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+	var plan, state webhookModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	only, diags := settingsOnly(ctx, req)
@@ -290,8 +289,8 @@ func (r *hookResource) Update(ctx context.Context, req resource.UpdateRequest, r
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
 }
 
-func (r *hookResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
-	var state hookModel
+func (r *webhookResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
+	var state webhookModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -303,28 +302,24 @@ func (r *hookResource) Delete(ctx context.Context, req resource.DeleteRequest, r
 	})...)
 }
 
-func (r *hookResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	hookImportID().importState(ctx, req, resp)
+func (r *webhookResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	webhookImportID().importState(ctx, req, resp)
 }
 
-// MoveState moves DrFaust92's bitbucket_hook through a moved block.
-func (r *hookResource) MoveState(context.Context) []resource.StateMover {
-	return hookConversion().movers()
-}
-
-// UpgradeState converts DrFaust92's bitbucket_hook after a provider switch.
-func (r *hookResource) UpgradeState(context.Context) map[int64]resource.StateUpgrader {
-	return hookConversion().upgraders()
+// MoveState moves DrFaust92's bitbucket_hook; there is no UpgradeState, as DrFaust92 has no type of this
+// name.
+func (r *webhookResource) MoveState(context.Context) []resource.StateMover {
+	return webhookConversion().movers()
 }
 
 // importForm returns the resource's import id form, for the documentation's test.
-func (r *hookResource) importForm() importID {
-	return hookImportID()
+func (r *webhookResource) importForm() importID {
+	return webhookImportID()
 }
 
 // sentSecret returns the secret a write of plan sends after state, nil for none: secret, or else
 // secret_wo from the configuration, as the plan leaves it out, or an empty one to remove it.
-func (r *hookResource) sentSecret(ctx context.Context, config tfsdk.Config, plan hookModel, state *hookModel, diags *diag.Diagnostics) *string {
+func (r *webhookResource) sentSecret(ctx context.Context, config tfsdk.Config, plan webhookModel, state *webhookModel, diags *diag.Diagnostics) *string {
 	switch secretWriteOf(plan, state) {
 	case sendSecret:
 		secret := plan.Secret
@@ -343,7 +338,7 @@ func (r *hookResource) sentSecret(ctx context.Context, config tfsdk.Config, plan
 
 // createError is the error of a failed create. Its answer lost, Bitbucket may have made the webhook,
 // and the next apply would make another.
-func (r *hookResource) createError(plan hookModel, err error, lost bool, settings verifySettings) diag.Diagnostic {
+func (r *webhookResource) createError(plan webhookModel, err error, lost bool, settings verifySettings) diag.Diagnostic {
 	summary := fmt.Sprintf("Cannot create the %s", plan.name())
 	if lost {
 		return diag.NewErrorDiagnostic(summary, fmt.Sprintf(
@@ -359,7 +354,7 @@ func (r *hookResource) createError(plan hookModel, err error, lost bool, setting
 }
 
 // readBack reads the webhook back after a write until it holds what was sent.
-func (r *hookResource) readBack(ctx context.Context, plan hookModel, written *models.WebhookSubscription) diag.Diagnostics {
+func (r *webhookResource) readBack(ctx context.Context, plan webhookModel, written *models.WebhookSubscription) diag.Diagnostics {
 	workspace, repository, uuid := plan.Workspace.ValueString(), plan.Repository.ValueString(), plan.UUID.ValueString()
 
 	_, diags := verifyWriteOr(
@@ -371,15 +366,15 @@ func (r *hookResource) readBack(ctx context.Context, plan hookModel, written *mo
 		func(ctx context.Context) (*models.WebhookSubscription, error) {
 			return r.data.client.Webhooks.GetRepositoryHook(ctx, workspace, repository, uuid)
 		},
-		func(hook *models.WebhookSubscription) checks {
+		func(webhook *models.WebhookSubscription) checks {
 			var c checks
-			c.addString("url", plan.URL, hook.URL)
-			c.addString("description", plan.Description, hook.Description)
-			c.addString("events", types.StringValue(strings.Join(sorted(setStrings(plan.Events)), ", ")), strings.Join(sorted(hook.Events), ", "))
-			c.addBool("active", plan.Active, hook.Active)
-			c.addBool("skip_cert_verification", plan.SkipCertVerification, hook.SkipCertVerification)
-			c.addBool("history_enabled", plan.HistoryEnabled, hook.HistoryEnabled)
-			c.addBool("secret_set", plan.SecretSet, hook.SecretSet)
+			c.addString("url", plan.URL, webhook.URL)
+			c.addString("description", plan.Description, webhook.Description)
+			c.addString("events", types.StringValue(strings.Join(sorted(setStrings(plan.Events)), ", ")), strings.Join(sorted(webhook.Events), ", "))
+			c.addBool("active", plan.Active, webhook.Active)
+			c.addBool("skip_cert_verification", plan.SkipCertVerification, webhook.SkipCertVerification)
+			c.addBool("history_enabled", plan.HistoryEnabled, webhook.HistoryEnabled)
+			c.addBool("secret_set", plan.SecretSet, webhook.SecretSet)
 
 			return c
 		},
@@ -389,7 +384,7 @@ func (r *hookResource) readBack(ctx context.Context, plan hookModel, written *mo
 }
 
 // request is what a write of the webhook sends, with secret, nil for none.
-func (m hookModel) request(secret *string) models.WebhookSubscriptionRequest {
+func (m webhookModel) request(secret *string) models.WebhookSubscriptionRequest {
 	return models.WebhookSubscriptionRequest{
 		Active:               m.Active.ValueBool(),
 		Description:          m.Description.ValueString(),
@@ -402,7 +397,7 @@ func (m hookModel) request(secret *string) models.WebhookSubscriptionRequest {
 }
 
 // name names the webhook in messages by its title, or by its UUID while it has none: "webhook Deploys".
-func (m hookModel) name() string {
+func (m webhookModel) name() string {
 	switch {
 	case m.Description.ValueString() != "":
 		return fmt.Sprintf("webhook %s", m.Description.ValueString())
@@ -413,8 +408,8 @@ func (m hookModel) name() string {
 	}
 }
 
-// hookSettingAttributes are where a webhook sends its requests, for which events, and how.
-func hookSettingAttributes() map[string]schema.Attribute {
+// webhookSettingAttributes are where a webhook sends its requests, for which events, and how.
+func webhookSettingAttributes() map[string]schema.Attribute {
 	return map[string]schema.Attribute{
 		"url": schema.StringAttribute{
 			MarkdownDescription: "Where Bitbucket sends the requests, over `https` or `http`. Bitbucket refuses an address " +
@@ -460,17 +455,17 @@ func hookSettingAttributes() map[string]schema.Attribute {
 	}
 }
 
-// hookSecretAttributes are the secret a webhook signs its requests with, in either form, and
+// webhookSecretAttributes are the secret a webhook signs its requests with, in either form, and
 // whether it has one.
-func hookSecretAttributes() map[string]schema.Attribute {
+func webhookSecretAttributes() map[string]schema.Attribute {
 	attributes := map[string]schema.Attribute{
 		"secret": schema.StringAttribute{
 			MarkdownDescription: fmt.Sprintf("The secret the webhook signs its requests with, which the state keeps; at most "+
 				"%d characters. Set this, `secret_wo` or neither. The provider sends it with every write, so a secret "+
-				"removed outside Terraform shows as a change of `secret_set`, and the next apply sends it again.", longestHookSecret),
+				"removed outside Terraform shows as a change of `secret_set`, and the next apply sends it again.", longestWebhookSecret),
 			Optional:   true,
 			Sensitive:  true,
-			Validators: []validator.String{stringvalidator.UTF8LengthBetween(1, longestHookSecret)},
+			Validators: []validator.String{stringvalidator.UTF8LengthBetween(1, longestWebhookSecret)},
 		},
 		"secret_set": schema.BoolAttribute{
 			MarkdownDescription: "Whether the webhook has a secret, as Bitbucket answers it. With neither `secret` nor " +
@@ -484,8 +479,8 @@ func hookSecretAttributes() map[string]schema.Attribute {
 			"takes an ephemeral value such as one from Vault; it needs Terraform 1.11 or later, and `terraform test` cannot "+
 			"read it. At most %d characters. Set this, `secret` or neither. The provider sends it with the create and "+
 			"whenever `secret_wo_version` changes, and leaves it out of other updates, which keep the webhook's secret: a "+
-			"secret changed outside Terraform shows only in `secret_set`, and raising the version overwrites it.", longestHookSecret),
-		stringvalidator.UTF8LengthBetween(1, longestHookSecret),
+			"secret changed outside Terraform shows only in `secret_set`, and raising the version overwrites it.", longestWebhookSecret),
+		stringvalidator.UTF8LengthBetween(1, longestWebhookSecret),
 	))
 
 	return attributes
@@ -507,7 +502,7 @@ const (
 // secretWriteOf says what a write of plan does to the secret after state, nil for a create: secret
 // goes with every write, and secret_wo with the create and a change of its version. A configuration
 // that drops either removes the secret once.
-func secretWriteOf(plan hookModel, state *hookModel) secretWrite {
+func secretWriteOf(plan webhookModel, state *webhookModel) secretWrite {
 	switch {
 	case !plan.Secret.IsNull():
 		return sendSecret
@@ -536,9 +531,9 @@ func answerLost(err error) bool {
 
 // withUnknownEvent adds to a refusal that names neither the event nor a field what Bitbucket refused:
 // one of the events is not one it knows.
-func withUnknownEvent(refusal diag.Diagnostic, err error, plan hookModel) diag.Diagnostic {
+func withUnknownEvent(refusal diag.Diagnostic, err error, plan webhookModel) diag.Diagnostic {
 	var apiErr *client.APIError
-	if !errors.As(err, &apiErr) || apiErr.StatusCode != http.StatusBadRequest || apiErr.Message != unknownHookEvent {
+	if !errors.As(err, &apiErr) || apiErr.StatusCode != http.StatusBadRequest || apiErr.Message != unknownWebhookEvent {
 		return refusal
 	}
 
@@ -548,16 +543,16 @@ func withUnknownEvent(refusal diag.Diagnostic, err error, plan hookModel) diag.D
 	))
 }
 
-// hookConversion converts DrFaust92's bitbucket_hook: owner becomes workspace, and its id, which the
+// webhookConversion converts DrFaust92's bitbucket_hook: owner becomes workspace, and its id, which the
 // UUID holds, is dropped.
-func hookConversion() drfaust92Conversion[hookModel] {
-	return drfaust92Conversion[hookModel]{
-		typeName:     hookType,
+func webhookConversion() drfaust92Conversion[webhookModel] {
+	return drfaust92Conversion[webhookModel]{
+		typeName:     "bitbucket_hook",
 		identifiedBy: []string{"workspace", "repository", "uuid"},
-		convert: func(ctx context.Context, old drfaust92State) (hookModel, diag.Diagnostics) {
+		convert: func(ctx context.Context, old drfaust92State) (webhookModel, diag.Diagnostics) {
 			events, diags := old.StringSetAt("events")
 
-			return hookModel{
+			return webhookModel{
 				Workspace:            old.WorkspaceAt("owner"),
 				Repository:           old.StringAt("repository"),
 				URL:                  old.StringAt("url"),
