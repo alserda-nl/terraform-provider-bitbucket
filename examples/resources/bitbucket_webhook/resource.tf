@@ -1,4 +1,4 @@
-resource "bitbucket_hook" "deploys" {
+resource "bitbucket_webhook" "deploys" {
   workspace   = "acme"
   repository  = "website"
   description = "Deploys"
@@ -12,7 +12,7 @@ ephemeral "vault_kv_secret_v2" "hooks" {
   name  = "ci/website"
 }
 
-resource "bitbucket_hook" "signed" {
+resource "bitbucket_webhook" "signed" {
   workspace         = "acme"
   repository        = "website"
   description       = "Signed deploys"

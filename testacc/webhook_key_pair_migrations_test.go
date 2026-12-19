@@ -17,15 +17,15 @@ import (
 	"github.com/alserda-nl/go-bitbucket-cloud/models"
 )
 
-func TestHookKeyPair_MoveFromDrFaust92WithNothingPlanned(t *testing.T) {
+func TestWebhookKeyPair_MoveFromDrFaust92WithNothingPlanned(t *testing.T) {
 	t.Parallel()
 
 	for _, release := range drfaust92Releases() {
 		t.Run(release.version, func(t *testing.T) {
 			t.Parallel()
 			b := newBackend(t)
-			moved := movedHooksOf(release)
-			state := b.drfaust92HooksState(t, release, moved)
+			moved := movedWebhooksOf(release)
+			state := b.drfaust92WebhooksState(t, release, moved)
 			pairs := movedPairsOf(t, state)
 
 			var last *terraformRun
@@ -34,13 +34,13 @@ func TestHookKeyPair_MoveFromDrFaust92WithNothingPlanned(t *testing.T) {
 				last, lastRoute = newTerraformRun(t), route
 				last.installDrFaust92(release.version)
 				last.write("terraform.tfstate", state)
-				last.migrate(route, release.version, b.providerBlock(), hooksOurs(b.workspace, moved, pairs, true))
+				last.migrate(route, release.version, b.providerBlock(), webhooksOurs(b.workspace, moved, pairs, true))
 			}
 
-			// DrFaust92 made the unchecked hook with certificate checks off, which our default turns on.
-			last.write("main.tf", ourConfiguration(lastRoute, release.version, hooksOurs(b.workspace, moved, pairs, false))+b.providerBlock())
+			// DrFaust92 made the unchecked webhook with certificate checks off, which our default turns on.
+			last.write("main.tf", ourConfiguration(lastRoute, release.version, webhooksOurs(b.workspace, moved, pairs, false))+b.providerBlock())
 			changes := last.plannedChanges()
-			require.Len(t, changes, 1, "leaving skip_cert_verification out should change the unchecked hook")
+			require.Len(t, changes, 1, "leaving skip_cert_verification out should change the unchecked webhook")
 			require.Contains(t, changes[0].address, "unchecked")
 
 			last.terraform("apply", "-auto-approve", "-input=false")
@@ -50,27 +50,27 @@ func TestHookKeyPair_MoveFromDrFaust92WithNothingPlanned(t *testing.T) {
 	}
 }
 
-// The moved hooks' secret and the URL they send to.
+// The moved webhooks' secret and the URL they send to.
 const (
-	movedSecret  = "moved-secret"
-	movedHookURL = "https://example.com/moved"
+	movedSecret     = "moved-secret"
+	movedWebhookURL = "https://example.com/moved"
 )
 
-// movedHooks names the repositories of a release's migration test: the hooks and the plain pair in
+// movedWebhooks names the repositories of a release's migration test: the webhooks and the plain pair in
 // one, the write-only pair in another, as a repository holds one pair.
-type movedHooks struct {
+type movedWebhooks struct {
 	// release is DrFaust92's release.
 	release drfaust92Release
-	// slug is the repository of the hooks and the plain pair.
+	// slug is the repository of the webhooks and the plain pair.
 	slug string
 	// writeOnlySlug is the write-only pair's repository, empty for a release without write-only arguments.
 	writeOnlySlug string
 }
 
-// movedHooksOf names release's repositories.
-func movedHooksOf(release drfaust92Release) movedHooks {
+// movedWebhooksOf names release's repositories.
+func movedWebhooksOf(release drfaust92Release) movedWebhooks {
 	slug := fmt.Sprintf("tfacc-hooks-%s", strings.ReplaceAll(release.version, ".", "-"))
-	moved := movedHooks{
+	moved := movedWebhooks{
 		release: release,
 		slug:    slug,
 	}
@@ -106,9 +106,9 @@ func movedPairsOf(t *testing.T, state string) map[string]movedPair {
 	return pairs
 }
 
-// drfaust92HooksConfiguration is DrFaust92's configuration of the moved hooks and pairs in workspace,
+// drfaust92WebhooksConfiguration is DrFaust92's configuration of the moved webhooks and pairs in workspace,
 // with the pairs' keys.
-func drfaust92HooksConfiguration(workspace string, moved movedHooks, plain, writeOnly models.PipelineSSHKeyPairRequest) string {
+func drfaust92WebhooksConfiguration(workspace string, moved movedWebhooks, plain, writeOnly models.PipelineSSHKeyPairRequest) string {
 	drfaust92 := requiredProvider{
 		name:    "bitbucket",
 		source:  drfaust92Source,
@@ -142,7 +142,7 @@ resource "bitbucket_pipeline_ssh_key" "pair" {
   private_key = %[5]q
   public_key  = %[6]q
 }
-`, workspace, moved.slug, movedHookURL, movedSecret, plain.PrivateKey, plain.PublicKey)
+`, workspace, moved.slug, movedWebhookURL, movedSecret, plain.PrivateKey, plain.PublicKey)
 	if moved.writeOnlySlug == "" {
 		return configuration
 	}
@@ -166,16 +166,16 @@ resource "bitbucket_pipeline_ssh_key" "write_only" {
   private_key_wo_version = "1"
   public_key             = %[7]q
 }
-`, workspace, moved.slug, movedHookURL, movedSecret, moved.writeOnlySlug, writeOnly.PrivateKey, writeOnly.PublicKey)
+`, workspace, moved.slug, movedWebhookURL, movedSecret, moved.writeOnlySlug, writeOnly.PrivateKey, writeOnly.PublicKey)
 }
 
-// hooksOurs are the moved hooks and pairs in our arguments; unchecked says whether the unchecked hook
+// webhooksOurs are the moved webhooks and pairs in our arguments; unchecked says whether the unchecked webhook
 // keeps its certificate checks off, as DrFaust92 made it.
-func hooksOurs(workspace string, moved movedHooks, pairs map[string]movedPair, unchecked bool) []migrated {
+func webhooksOurs(workspace string, moved movedWebhooks, pairs map[string]movedPair, unchecked bool) []migrated {
 	uncheckedArguments := []string{
 		fmt.Sprintf("workspace   = %q", workspace),
 		fmt.Sprintf("repository  = %q", moved.slug),
-		fmt.Sprintf("url         = \"%s/unchecked\"", movedHookURL),
+		fmt.Sprintf("url         = \"%s/unchecked\"", movedWebhookURL),
 		`description = "Unchecked"`,
 		`events      = ["repo:push"]`,
 	}
@@ -185,21 +185,23 @@ func hooksOurs(workspace string, moved movedHooks, pairs map[string]movedPair, u
 
 	ours := []migrated{
 		{
-			resourceType: "bitbucket_hook",
-			name:         "hook",
+			resourceType:  "bitbucket_webhook",
+			drfaust92Type: "bitbucket_hook",
+			name:          "hook",
 			arguments: []string{
 				fmt.Sprintf("workspace   = %q", workspace),
 				fmt.Sprintf("repository  = %q", moved.slug),
-				fmt.Sprintf("url         = %q", movedHookURL),
+				fmt.Sprintf("url         = %q", movedWebhookURL),
 				`description = "Moved"`,
 				`events      = ["repo:push", "pullrequest:fulfilled"]`,
 				fmt.Sprintf("secret      = %q", movedSecret),
 			},
 		},
 		{
-			resourceType: "bitbucket_hook",
-			name:         "unchecked",
-			arguments:    uncheckedArguments,
+			resourceType:  "bitbucket_webhook",
+			drfaust92Type: "bitbucket_hook",
+			name:          "unchecked",
+			arguments:     uncheckedArguments,
 		},
 		{
 			resourceType:  "bitbucket_pipeline_ssh_key_pair",
@@ -220,12 +222,13 @@ func hooksOurs(workspace string, moved movedHooks, pairs map[string]movedPair, u
 
 	return slices.Concat(ours, []migrated{
 		{
-			resourceType: "bitbucket_hook",
-			name:         "write_only",
+			resourceType:  "bitbucket_webhook",
+			drfaust92Type: "bitbucket_hook",
+			name:          "write_only",
 			arguments: []string{
 				fmt.Sprintf("workspace         = %q", workspace),
 				fmt.Sprintf("repository        = %q", moved.slug),
-				fmt.Sprintf("url               = \"%s/write-only\"", movedHookURL),
+				fmt.Sprintf("url               = \"%s/write-only\"", movedWebhookURL),
 				`description       = "Write-only"`,
 				`events            = ["repo:push"]`,
 				fmt.Sprintf("secret_wo         = %q", movedSecret),
@@ -247,14 +250,14 @@ func hooksOurs(workspace string, moved movedHooks, pairs map[string]movedPair, u
 	})
 }
 
-// drfaust92HooksState returns DrFaust92's state of the moved hooks and pairs: against the test
+// drfaust92WebhooksState returns DrFaust92's state of the moved webhooks and pairs: against the test
 // workspace DrFaust92's release from the Registry makes them, envDrFaust92State keeping a copy;
 // against the fake the one testdata keeps, with the fake seeded with what it names.
-func (b *backend) drfaust92HooksState(t *testing.T, release drfaust92Release, moved movedHooks) string {
+func (b *backend) drfaust92WebhooksState(t *testing.T, release drfaust92Release, moved movedWebhooks) string {
 	t.Helper()
 
 	if !b.againstTestWorkspace() {
-		return b.seededDrFaust92Hooks(t, moved)
+		return b.seededDrFaust92Webhooks(t, moved)
 	}
 
 	for _, slug := range moved.slugs() {
@@ -275,7 +278,7 @@ func (b *backend) drfaust92HooksState(t *testing.T, release drfaust92Release, mo
 
 	run := newTerraformRun(t)
 	run.installDrFaust92(release.version)
-	run.write("main.tf", drfaust92HooksConfiguration(b.workspace, moved, fakebitbucket.NewSSHKeyPair(), fakebitbucket.NewSSHKeyPair()))
+	run.write("main.tf", drfaust92WebhooksConfiguration(b.workspace, moved, fakebitbucket.NewSSHKeyPair(), fakebitbucket.NewSSHKeyPair()))
 
 	// DrFaust92's provider logs in with the same API token, as its username and password.
 	run.environment = append(run.environment, "BITBUCKET_USERNAME="+os.Getenv("BITBUCKET_EMAIL"), "BITBUCKET_PASSWORD="+os.Getenv("BITBUCKET_API_TOKEN"))
@@ -292,8 +295,8 @@ func (b *backend) drfaust92HooksState(t *testing.T, release drfaust92Release, mo
 	return string(state)
 }
 
-// slugs are the repositories the moved hooks and pairs are in.
-func (m movedHooks) slugs() []string {
+// slugs are the repositories the moved webhooks and pairs are in.
+func (m movedWebhooks) slugs() []string {
 	if m.writeOnlySlug == "" {
 		return []string{m.slug}
 	}
@@ -301,9 +304,9 @@ func (m movedHooks) slugs() []string {
 	return []string{m.slug, m.writeOnlySlug}
 }
 
-// seededDrFaust92Hooks returns the state testdata keeps of the moved hooks and pairs, which DrFaust92
+// seededDrFaust92Webhooks returns the state testdata keeps of the moved webhooks and pairs, which DrFaust92
 // made in the test workspace, and seeds the fake with what it names.
-func (b *backend) seededDrFaust92Hooks(t *testing.T, moved movedHooks) string {
+func (b *backend) seededDrFaust92Webhooks(t *testing.T, moved movedWebhooks) string {
 	t.Helper()
 
 	data, err := os.ReadFile(filepath.Join("testdata", fmt.Sprintf("drfaust92-hooks-%s.json", moved.release.version)))
@@ -322,7 +325,7 @@ func (b *backend) seededDrFaust92Hooks(t *testing.T, moved movedHooks) string {
 
 	for _, attributes := range stateInstances(t, state, "bitbucket_hook") {
 		repository, _ := attributes["repository"].(string)
-		b.seedMovedHook(t, repositories[repository], attributes)
+		b.seedMovedWebhook(t, repositories[repository], attributes)
 	}
 
 	for _, attributes := range stateInstances(t, state, "bitbucket_pipeline_ssh_key") {
@@ -340,27 +343,27 @@ func (b *backend) seededDrFaust92Hooks(t *testing.T, moved movedHooks) string {
 	return state
 }
 
-// seedMovedHook seeds the fake's repository with a hook of DrFaust92's state, its secret set when the
+// seedMovedWebhook seeds the fake's repository with a webhook of DrFaust92's state, its secret set when the
 // state says so.
-func (b *backend) seedMovedHook(t *testing.T, repository models.Repository, attributes map[string]any) {
+func (b *backend) seedMovedWebhook(t *testing.T, repository models.Repository, attributes map[string]any) {
 	t.Helper()
 
-	var hook models.WebhookSubscription
+	var webhook models.WebhookSubscription
 	data, err := json.Marshal(attributes)
 	require.NoError(t, err)
-	require.NoError(t, json.Unmarshal(data, &hook))
-	b.fake.SeedRepositoryHook(repository, hook)
+	require.NoError(t, json.Unmarshal(data, &webhook))
+	b.fake.SeedRepositoryHook(repository, webhook)
 
 	if set, _ := attributes["secret_set"].(bool); set {
 		secret := movedSecret
-		_, err := b.client.Webhooks.UpdateRepositoryHook(t.Context(), b.workspace, repository.Slug, hook.UUID, models.WebhookSubscriptionRequest{
-			Active:               hook.Active,
-			Description:          hook.Description,
-			Events:               hook.Events,
-			HistoryEnabled:       hook.HistoryEnabled,
+		_, err := b.client.Webhooks.UpdateRepositoryHook(t.Context(), b.workspace, repository.Slug, webhook.UUID, models.WebhookSubscriptionRequest{
+			Active:               webhook.Active,
+			Description:          webhook.Description,
+			Events:               webhook.Events,
+			HistoryEnabled:       webhook.HistoryEnabled,
 			Secret:               &secret,
-			SkipCertVerification: hook.SkipCertVerification,
-			URL:                  hook.URL,
+			SkipCertVerification: webhook.SkipCertVerification,
+			URL:                  webhook.URL,
 		})
 		require.NoError(t, err)
 	}
