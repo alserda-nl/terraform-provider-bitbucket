@@ -17,16 +17,16 @@ import (
 )
 
 func TestSecretWriteOf_SendsKeepsOrRemovesTheSecret(t *testing.T) {
-	plain := webhookModel{Secret: types.StringValue("first"), SecretWOVersion: types.Int64Null()}
-	writeOnly := func(version int64) webhookModel {
-		return webhookModel{Secret: types.StringNull(), SecretWOVersion: types.Int64Value(version)}
+	plain := webhookFields{Secret: types.StringValue("first"), SecretWOVersion: types.Int64Null()}
+	writeOnly := func(version int64) webhookFields {
+		return webhookFields{Secret: types.StringNull(), SecretWOVersion: types.Int64Value(version)}
 	}
-	without := webhookModel{Secret: types.StringNull(), SecretWOVersion: types.Int64Null()}
+	without := webhookFields{Secret: types.StringNull(), SecretWOVersion: types.Int64Null()}
 
 	cases := []struct {
 		name     string
-		plan     webhookModel
-		state    *webhookModel
+		plan     webhookFields
+		state    *webhookFields
 		expected secretWrite
 	}{
 		{
@@ -94,29 +94,29 @@ func TestSecretWriteOf_SendsKeepsOrRemovesTheSecret(t *testing.T) {
 func TestWebhookName_NamesAWebhookByItsTitleOrItsUUID(t *testing.T) {
 	cases := []struct {
 		name     string
-		webhook  webhookModel
+		webhook  webhookFields
 		expected string
 	}{
 		{
 			name:     "a webhook with a title",
-			webhook:  webhookModel{Description: types.StringValue("Deploys"), UUID: types.StringValue(webhookUUID)},
+			webhook:  webhookFields{Description: types.StringValue("Deploys"), UUID: types.StringValue(webhookUUID)},
 			expected: "webhook Deploys",
 		},
 		{
 			name:     "a webhook without a title",
-			webhook:  webhookModel{Description: types.StringValue(""), UUID: types.StringValue(webhookUUID)},
+			webhook:  webhookFields{Description: types.StringValue(""), UUID: types.StringValue(webhookUUID)},
 			expected: fmt.Sprintf("webhook %s", webhookUUID),
 		},
 		{
 			name:     "a webhook Bitbucket has not made yet",
-			webhook:  webhookModel{Description: types.StringValue(""), UUID: types.StringUnknown()},
+			webhook:  webhookFields{Description: types.StringValue(""), UUID: types.StringUnknown()},
 			expected: "webhook",
 		},
 	}
 
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
-			actual := testCase.webhook.name()
+			actual := testCase.webhook.name("webhook")
 
 			assert.Equal(t, testCase.expected, actual)
 		})
@@ -171,7 +171,7 @@ func TestAnswerLost_TellsALostAnswerFromARefusal(t *testing.T) {
 }
 
 func TestWithUnknownEvent_NamesTheEventsBitbucketRefusedWithoutSaying(t *testing.T) {
-	webhook := webhookModel{Events: stringSet(t, "repo:pushed", "repo:push")}
+	webhook := webhookFields{Events: stringSet(t, "repo:pushed", "repo:push")}
 	refusal := diag.NewErrorDiagnostic("Cannot create the webhook", "Bitbucket answered 400.")
 
 	cases := []struct {

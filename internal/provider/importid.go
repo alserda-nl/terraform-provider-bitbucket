@@ -72,6 +72,16 @@ func (id importID) String() string {
 	return strings.Join(parts, "/")
 }
 
+// named names values, the first parts' values, with their attributes: workspace acme, repository website.
+func (id importID) named(values []string) string {
+	names := make([]string, len(values))
+	for i, value := range values {
+		names[i] = fmt.Sprintf("%s %s", id.parts[i].attribute, value)
+	}
+
+	return strings.Join(names, ", ")
+}
+
 // forms returns String, and the form with the attribute a uuid part sets otherwise when there is one:
 // "workspace/{uuid} or workspace/key".
 func (id importID) forms() string {

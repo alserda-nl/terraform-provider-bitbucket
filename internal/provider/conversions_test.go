@@ -511,28 +511,30 @@ func TestWebhookConversion_ConvertsDrFaust92sWebhook(t *testing.T) {
 	cases := []struct {
 		name     string
 		entry    string
-		expected webhookModel
+		expected repositoryWebhookModel
 	}{
 		{
 			name: "a webhook with its secret in state",
 			entry: fmt.Sprintf(`{"active": true, "description": "Deploys", "events": ["repo:updated", "repo:push"],
 				"history_enabled": false, "id": %[1]q, "owner": "Acme", "repository": "website", "secret": "first",
 				"secret_set": true, "skip_cert_verification": true, "url": "https://example.com/hook", "uuid": %[1]q}`, webhookUUID),
-			expected: webhookModel{
-				Workspace:            types.StringValue("acme"),
-				Repository:           types.StringValue("website"),
-				URL:                  types.StringValue("https://example.com/hook"),
-				Description:          types.StringValue("Deploys"),
-				Events:               stringSet(t, "repo:updated", "repo:push"),
-				Active:               types.BoolValue(true),
-				SkipCertVerification: types.BoolValue(true),
-				HistoryEnabled:       types.BoolValue(false),
-				Secret:               types.StringValue("first"),
-				SecretWO:             types.StringNull(),
-				SecretWOVersion:      types.Int64Null(),
-				SecretSet:            types.BoolValue(true),
-				UUID:                 types.StringValue(webhookUUID),
-				resourceSettings:     noSettings(t.Context()),
+			expected: repositoryWebhookModel{
+				Workspace:  types.StringValue("acme"),
+				Repository: types.StringValue("website"),
+				webhookFields: webhookFields{
+					URL:                  types.StringValue("https://example.com/hook"),
+					Description:          types.StringValue("Deploys"),
+					Events:               stringSet(t, "repo:updated", "repo:push"),
+					Active:               types.BoolValue(true),
+					SkipCertVerification: types.BoolValue(true),
+					HistoryEnabled:       types.BoolValue(false),
+					Secret:               types.StringValue("first"),
+					SecretWO:             types.StringNull(),
+					SecretWOVersion:      types.Int64Null(),
+					SecretSet:            types.BoolValue(true),
+					UUID:                 types.StringValue(webhookUUID),
+					resourceSettings:     noSettings(t.Context()),
+				},
 			},
 		},
 		{
@@ -540,21 +542,23 @@ func TestWebhookConversion_ConvertsDrFaust92sWebhook(t *testing.T) {
 			entry: fmt.Sprintf(`{"active": false, "description": "", "events": ["repo:push"], "history_enabled": false,
 				"id": %[1]q, "owner": "acme", "repository": "website", "secret": "", "secret_set": true,
 				"secret_wo_version": "2", "skip_cert_verification": false, "url": "https://example.com/hook", "uuid": %[1]q}`, webhookUUID),
-			expected: webhookModel{
-				Workspace:            types.StringValue("acme"),
-				Repository:           types.StringValue("website"),
-				URL:                  types.StringValue("https://example.com/hook"),
-				Description:          types.StringValue(""),
-				Events:               stringSet(t, "repo:push"),
-				Active:               types.BoolValue(false),
-				SkipCertVerification: types.BoolValue(false),
-				HistoryEnabled:       types.BoolValue(false),
-				Secret:               types.StringNull(),
-				SecretWO:             types.StringNull(),
-				SecretWOVersion:      types.Int64Value(2),
-				SecretSet:            types.BoolValue(true),
-				UUID:                 types.StringValue(webhookUUID),
-				resourceSettings:     noSettings(t.Context()),
+			expected: repositoryWebhookModel{
+				Workspace:  types.StringValue("acme"),
+				Repository: types.StringValue("website"),
+				webhookFields: webhookFields{
+					URL:                  types.StringValue("https://example.com/hook"),
+					Description:          types.StringValue(""),
+					Events:               stringSet(t, "repo:push"),
+					Active:               types.BoolValue(false),
+					SkipCertVerification: types.BoolValue(false),
+					HistoryEnabled:       types.BoolValue(false),
+					Secret:               types.StringNull(),
+					SecretWO:             types.StringNull(),
+					SecretWOVersion:      types.Int64Value(2),
+					SecretSet:            types.BoolValue(true),
+					UUID:                 types.StringValue(webhookUUID),
+					resourceSettings:     noSettings(t.Context()),
+				},
 			},
 		},
 	}
