@@ -200,33 +200,9 @@ func TestRepositoryBranchingModelConversion_ConvertsDrFaust92sBranchingModel(t *
 				"development": [{"branch_does_not_exist": false, "is_valid": true, "name": "develop", "use_mainbranch": false}],
 				"production": [{"branch_does_not_exist": true, "enabled": true, "is_valid": true, "name": "", "use_mainbranch": true}]}`,
 			expected: repositoryBranchingModelModel{
-				Workspace:  types.StringValue("acme"),
-				Repository: types.StringValue("website"),
-				Development: types.ObjectValueMust(developmentTypes, map[string]attr.Value{
-					"name":                  types.StringValue("develop"),
-					"use_mainbranch":        types.BoolValue(false),
-					"branch_does_not_exist": types.BoolNull(),
-				}),
-				Production: types.ObjectValueMust(productionTypes, map[string]attr.Value{
-					"enabled":               types.BoolValue(true),
-					"name":                  types.StringNull(),
-					"use_mainbranch":        types.BoolValue(true),
-					"branch_does_not_exist": types.BoolValue(true),
-				}),
-				BranchType: types.SetValueMust(types.ObjectType{AttrTypes: branchTypeTypes}, []attr.Value{
-					types.ObjectValueMust(branchTypeTypes, map[string]attr.Value{
-						"kind":    types.StringValue("feature"),
-						"enabled": types.BoolValue(true),
-						"prefix":  types.StringValue("feat/"),
-					}),
-					types.ObjectValueMust(branchTypeTypes, map[string]attr.Value{
-						"kind":    types.StringValue("release"),
-						"enabled": types.BoolValue(false),
-						"prefix":  types.StringNull(),
-					}),
-				}),
-				DefaultBranchDeletion: types.BoolValue(false),
-				resourceSettings:      noSettings(t.Context()),
+				Workspace:            types.StringValue("acme"),
+				Repository:           types.StringValue("website"),
+				branchingModelFields: gitflowFields(t, types.BoolValue(false)),
 			},
 		},
 		{
@@ -234,17 +210,9 @@ func TestRepositoryBranchingModelConversion_ConvertsDrFaust92sBranchingModel(t *
 			entry: `{"branch_type": [], "id": "acme/website", "owner": "acme", "repository": "website", "production": [],
 				"development": [{"branch_does_not_exist": false, "is_valid": true, "name": "", "use_mainbranch": true}]}`,
 			expected: repositoryBranchingModelModel{
-				Workspace:  types.StringValue("acme"),
-				Repository: types.StringValue("website"),
-				Development: types.ObjectValueMust(developmentTypes, map[string]attr.Value{
-					"name":                  types.StringNull(),
-					"use_mainbranch":        types.BoolValue(true),
-					"branch_does_not_exist": types.BoolNull(),
-				}),
-				Production:            types.ObjectNull(productionTypes),
-				BranchType:            types.SetNull(types.ObjectType{AttrTypes: branchTypeTypes}),
-				DefaultBranchDeletion: types.BoolNull(),
-				resourceSettings:      noSettings(t.Context()),
+				Workspace:            types.StringValue("acme"),
+				Repository:           types.StringValue("website"),
+				branchingModelFields: mainBranchFields(t),
 			},
 		},
 	}
@@ -256,6 +224,57 @@ func TestRepositoryBranchingModelConversion_ConvertsDrFaust92sBranchingModel(t *
 			require.Empty(t, diags)
 			assert.Equal(t, testCase.expected, actual)
 		})
+	}
+}
+
+// gitflowFields are a converted model with development on develop, production on the main branch, feature
+// branches on feat/, release branches off, and deletion as given.
+func gitflowFields(t *testing.T, deletion types.Bool) branchingModelFields {
+	t.Helper()
+
+	return branchingModelFields{
+		Development: types.ObjectValueMust(developmentTypes, map[string]attr.Value{
+			"name":                  types.StringValue("develop"),
+			"use_mainbranch":        types.BoolValue(false),
+			"branch_does_not_exist": types.BoolNull(),
+		}),
+		Production: types.ObjectValueMust(productionTypes, map[string]attr.Value{
+			"enabled":               types.BoolValue(true),
+			"name":                  types.StringNull(),
+			"use_mainbranch":        types.BoolValue(true),
+			"branch_does_not_exist": types.BoolValue(true),
+		}),
+		BranchType: types.SetValueMust(types.ObjectType{AttrTypes: branchTypeTypes}, []attr.Value{
+			types.ObjectValueMust(branchTypeTypes, map[string]attr.Value{
+				"kind":    types.StringValue("feature"),
+				"enabled": types.BoolValue(true),
+				"prefix":  types.StringValue("feat/"),
+			}),
+			types.ObjectValueMust(branchTypeTypes, map[string]attr.Value{
+				"kind":    types.StringValue("release"),
+				"enabled": types.BoolValue(false),
+				"prefix":  types.StringNull(),
+			}),
+		}),
+		DefaultBranchDeletion: deletion,
+		resourceSettings:      noSettings(t.Context()),
+	}
+}
+
+// mainBranchFields are a converted model with development on the main branch and nothing else.
+func mainBranchFields(t *testing.T) branchingModelFields {
+	t.Helper()
+
+	return branchingModelFields{
+		Development: types.ObjectValueMust(developmentTypes, map[string]attr.Value{
+			"name":                  types.StringNull(),
+			"use_mainbranch":        types.BoolValue(true),
+			"branch_does_not_exist": types.BoolNull(),
+		}),
+		Production:            types.ObjectNull(productionTypes),
+		BranchType:            types.SetNull(types.ObjectType{AttrTypes: branchTypeTypes}),
+		DefaultBranchDeletion: types.BoolNull(),
+		resourceSettings:      noSettings(t.Context()),
 	}
 }
 
