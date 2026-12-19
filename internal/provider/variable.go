@@ -395,9 +395,8 @@ func callAgain[T any](ctx context.Context, settings verifySettings, what string,
 		func(context.Context) (bool, error) {
 			calls++
 			answer, lastErr = call()
-			if errors.Is(lastErr, client.ErrNotFound) || notAvailableYet(lastErr) {
-				// Verify reads no 403 again, so a call to repeat reports no match rather than its error.
-				return false, nil
+			if errors.Is(lastErr, client.ErrNotFound) || errors.Is(lastErr, client.ErrNotAvailableYet) {
+				return false, lastErr
 			}
 
 			return true, nil
@@ -422,13 +421,6 @@ func callAgain[T any](ctx context.Context, settings verifySettings, what string,
 	}
 
 	return answer, lastErr
-}
-
-// notAvailableYet reports whether err is the 403 a new fork answers for a few seconds after its create.
-func notAvailableYet(err error) bool {
-	var apiErr *client.APIError
-
-	return errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusForbidden && apiErr.Message == forkNotAvailable
 }
 
 // repositoryCallError returns the error of a call into a repository that callAgain repeated: a 404 at

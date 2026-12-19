@@ -18,11 +18,8 @@ import (
 	"github.com/alserda-nl/go-bitbucket-cloud/models"
 )
 
-// Fork tests: the fork's address in the configuration, and the 403 a new fork answers for a few seconds.
-const (
-	forkAddress      = "bitbucket_forked_repository.test"
-	forkNotAvailable = "Repository currently not available."
-)
+// forkAddress is the test fork's address in the configuration.
+const forkAddress = "bitbucket_forked_repository.test"
 
 func TestForkedRepository_IsForkedImportedRenamedAndKeptForItsParentByUUID(t *testing.T) {
 	t.Parallel()

@@ -33,9 +33,6 @@ const forkedRepositoryType = "bitbucket_forked_repository"
 // has.
 const forkNameHeld = "already has a repository with this name."
 
-// forkNotAvailable is Bitbucket's message in the 403 a new fork answers for a few seconds.
-const forkNotAvailable = "Repository currently not available."
-
 // forkParentTypes are the attribute types of a fork's parent.
 //
 //nolint:gochecknoglobals // a fixed table of the schema's
