@@ -573,6 +573,9 @@ func (h hooks) holds(check func(*models.WebhookSubscription) error) resource.Tes
 				return err
 			}
 
+			// Bitbucket answers the events in an order of its own.
+			slices.Sort(held.Events)
+
 			return check(held)
 		})(state)
 	}
