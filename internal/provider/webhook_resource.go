@@ -30,7 +30,7 @@ import (
 // webhookType is the resource's type.
 const webhookType = "bitbucket_webhook"
 
-// longestWebhookSecret is the most characters Bitbucket takes in a webhook's secret.
+// longestWebhookSecret is the most bytes in UTF-8 Bitbucket takes in a webhook's secret.
 const longestWebhookSecret = 128
 
 // unknownWebhookEvent is Bitbucket's refusal of an event it does not know, which names neither the event
@@ -461,11 +461,11 @@ func webhookSecretAttributes() map[string]schema.Attribute {
 	attributes := map[string]schema.Attribute{
 		"secret": schema.StringAttribute{
 			MarkdownDescription: fmt.Sprintf("The secret the webhook signs its requests with, which the state keeps; at most "+
-				"%d characters. Set this, `secret_wo` or neither. The provider sends it with every write, so a secret "+
+				"%d bytes in UTF-8. Set this, `secret_wo` or neither. The provider sends it with every write, so a secret "+
 				"removed outside Terraform shows as a change of `secret_set`, and the next apply sends it again.", longestWebhookSecret),
 			Optional:   true,
 			Sensitive:  true,
-			Validators: []validator.String{stringvalidator.UTF8LengthBetween(1, longestWebhookSecret)},
+			Validators: []validator.String{stringvalidator.LengthBetween(1, longestWebhookSecret)},
 		},
 		"secret_set": schema.BoolAttribute{
 			MarkdownDescription: "Whether the webhook has a secret, as Bitbucket answers it. With neither `secret` nor " +
@@ -477,10 +477,10 @@ func webhookSecretAttributes() map[string]schema.Attribute {
 	maps.Copy(attributes, secretWO().attributes(
 		fmt.Sprintf("The secret as a write-only argument, which Terraform keeps out of the plan and the state, so it "+
 			"takes an ephemeral value such as one from Vault; it needs Terraform 1.11 or later, and `terraform test` cannot "+
-			"read it. At most %d characters. Set this, `secret` or neither. The provider sends it with the create and "+
+			"read it. At most %d bytes in UTF-8. Set this, `secret` or neither. The provider sends it with the create and "+
 			"whenever `secret_wo_version` changes, and leaves it out of other updates, which keep the webhook's secret: a "+
 			"secret changed outside Terraform shows only in `secret_set`, and raising the version overwrites it.", longestWebhookSecret),
-		stringvalidator.UTF8LengthBetween(1, longestWebhookSecret),
+		stringvalidator.LengthBetween(1, longestWebhookSecret),
 	))
 
 	return attributes

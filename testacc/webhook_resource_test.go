@@ -434,7 +434,8 @@ func TestWebhook_RefusesAtPlanTimeWhatBitbucketWouldRefuse(t *testing.T) {
   sensitive = true
 }
 `
-	secret := strings.Repeat("§", 129)
+	// 65 characters of two bytes each: Bitbucket counts the secret's bytes.
+	secret := strings.Repeat("§", 65)
 
 	cases := []struct {
 		name          string
@@ -447,14 +448,14 @@ func TestWebhook_RefusesAtPlanTimeWhatBitbucketWouldRefuse(t *testing.T) {
 			expectedError: `Attribute events set must contain at least 1 elements`,
 		},
 		{
-			name:          "a secret over 128 characters",
+			name:          "a secret over 128 bytes",
 			arguments:     []string{`events = ["repo:push"]`, "secret = var.secret"},
-			expectedError: `Attribute secret UTF-8 character count must be between 1 and 128, got: 129`,
+			expectedError: `Attribute secret string length must be between 1 and 128, got: 130`,
 		},
 		{
-			name:          "a write-only secret over 128 characters",
+			name:          "a write-only secret over 128 bytes",
 			arguments:     []string{`events = ["repo:push"]`, "secret_wo = var.secret", "secret_wo_version = 1"},
-			expectedError: `Attribute secret_wo UTF-8 character count must be between 1 and 128, got: 129`,
+			expectedError: `Attribute secret_wo string length must be between 1 and 128, got: 130`,
 		},
 		{
 			name:          "both kinds of secret",
