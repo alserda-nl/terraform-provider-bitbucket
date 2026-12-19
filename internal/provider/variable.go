@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"regexp"
 	"slices"
-	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/resourcevalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
@@ -178,7 +177,7 @@ func (r *variableResource[M, P]) Read(ctx context.Context, req resource.ReadRequ
 	variable, err := r.find(ctx, model, settings)
 	if errors.Is(err, client.ErrNotFound) {
 		removeMissing(ctx, resp, r.kind.what, map[string]any{
-			"parents": r.parentNames(model),
+			"parents": r.kind.importID.named(model.parents()),
 			"key":     fields.Key.ValueString(),
 			"uuid":    fields.UUID.ValueString(),
 			"error":   err.Error(),
@@ -290,7 +289,7 @@ func (r *variableResource[M, P]) sendCreate(ctx context.Context, model P, value 
 		diags.Append(r.kind.importID.alreadyThere(r.name(fields), append(model.parents(), fields.Key.ValueString())...))
 		return nil, false
 	case errors.Is(err, client.ErrNotFound):
-		detail := fmt.Sprintf("Bitbucket does not find the %s, which does not exist or does not show yet: %v.", r.parentNames(model), err)
+		detail := fmt.Sprintf("Bitbucket does not find the %s, which does not exist or does not show yet: %v.", r.kind.importID.named(model.parents()), err)
 		if r.kind.waitsForParent {
 			detail += fmt.Sprintf(" The create went out up to %d times, every %s; `verify` sets how long it waits for a parent "+
 				"made moments before.", settings.maxAttempts, settings.interval)
@@ -490,17 +489,6 @@ func variableIDPart() importPart {
 
 // keyRule is the rule of a variable's key, as the errors that refuse one say it.
 const keyRule = "must hold only ASCII letters, digits and underscores, and not start with a digit"
-
-// parentNames names the variable's parents with their attributes: workspace acme, repository website.
-func (r *variableResource[M, P]) parentNames(model P) string {
-	values := model.parents()
-	names := make([]string, len(values))
-	for i, value := range values {
-		names[i] = r.kind.importID.parts[i].attribute + " " + value
-	}
-
-	return strings.Join(names, ", ")
-}
 
 // valueWO is a variable's value as a write-only argument.
 func valueWO() writeOnly {

@@ -200,33 +200,9 @@ func TestRepositoryBranchingModelConversion_ConvertsDrFaust92sBranchingModel(t *
 				"development": [{"branch_does_not_exist": false, "is_valid": true, "name": "develop", "use_mainbranch": false}],
 				"production": [{"branch_does_not_exist": true, "enabled": true, "is_valid": true, "name": "", "use_mainbranch": true}]}`,
 			expected: repositoryBranchingModelModel{
-				Workspace:  types.StringValue("acme"),
-				Repository: types.StringValue("website"),
-				Development: types.ObjectValueMust(developmentTypes, map[string]attr.Value{
-					"name":                  types.StringValue("develop"),
-					"use_mainbranch":        types.BoolValue(false),
-					"branch_does_not_exist": types.BoolNull(),
-				}),
-				Production: types.ObjectValueMust(productionTypes, map[string]attr.Value{
-					"enabled":               types.BoolValue(true),
-					"name":                  types.StringNull(),
-					"use_mainbranch":        types.BoolValue(true),
-					"branch_does_not_exist": types.BoolValue(true),
-				}),
-				BranchType: types.SetValueMust(types.ObjectType{AttrTypes: branchTypeTypes}, []attr.Value{
-					types.ObjectValueMust(branchTypeTypes, map[string]attr.Value{
-						"kind":    types.StringValue("feature"),
-						"enabled": types.BoolValue(true),
-						"prefix":  types.StringValue("feat/"),
-					}),
-					types.ObjectValueMust(branchTypeTypes, map[string]attr.Value{
-						"kind":    types.StringValue("release"),
-						"enabled": types.BoolValue(false),
-						"prefix":  types.StringNull(),
-					}),
-				}),
-				DefaultBranchDeletion: types.BoolValue(false),
-				resourceSettings:      noSettings(t.Context()),
+				Workspace:            types.StringValue("acme"),
+				Repository:           types.StringValue("website"),
+				branchingModelFields: gitflowFields(t, types.BoolValue(false)),
 			},
 		},
 		{
@@ -234,17 +210,9 @@ func TestRepositoryBranchingModelConversion_ConvertsDrFaust92sBranchingModel(t *
 			entry: `{"branch_type": [], "id": "acme/website", "owner": "acme", "repository": "website", "production": [],
 				"development": [{"branch_does_not_exist": false, "is_valid": true, "name": "", "use_mainbranch": true}]}`,
 			expected: repositoryBranchingModelModel{
-				Workspace:  types.StringValue("acme"),
-				Repository: types.StringValue("website"),
-				Development: types.ObjectValueMust(developmentTypes, map[string]attr.Value{
-					"name":                  types.StringNull(),
-					"use_mainbranch":        types.BoolValue(true),
-					"branch_does_not_exist": types.BoolNull(),
-				}),
-				Production:            types.ObjectNull(productionTypes),
-				BranchType:            types.SetNull(types.ObjectType{AttrTypes: branchTypeTypes}),
-				DefaultBranchDeletion: types.BoolNull(),
-				resourceSettings:      noSettings(t.Context()),
+				Workspace:            types.StringValue("acme"),
+				Repository:           types.StringValue("website"),
+				branchingModelFields: mainBranchFields(t),
 			},
 		},
 	}
@@ -256,6 +224,97 @@ func TestRepositoryBranchingModelConversion_ConvertsDrFaust92sBranchingModel(t *
 			require.Empty(t, diags)
 			assert.Equal(t, testCase.expected, actual)
 		})
+	}
+}
+
+func TestProjectBranchingModelConversion_ConvertsDrFaust92sProjectBranchingModel(t *testing.T) {
+	cases := []struct {
+		name     string
+		entry    string
+		expected projectBranchingModelModel
+	}{
+		{
+			name: "gitflow, with every block",
+			entry: `{"branch_type": [{"enabled": true, "kind": "feature", "prefix": "feat/"}, {"enabled": false, "kind": "release", "prefix": ""}],
+				"id": "acme/WEB", "project": "WEB", "workspace": "Acme",
+				"development": [{"branch_does_not_exist": false, "is_valid": false, "name": "develop", "use_mainbranch": false}],
+				"production": [{"branch_does_not_exist": true, "enabled": true, "is_valid": false, "name": "", "use_mainbranch": true}]}`,
+			expected: projectBranchingModelModel{
+				Workspace:            types.StringValue("acme"),
+				ProjectKey:           types.StringValue("WEB"),
+				branchingModelFields: gitflowFields(t, types.BoolNull()),
+			},
+		},
+		{
+			name: "without production or branch types",
+			entry: `{"branch_type": [], "id": "acme/WEB", "project": "WEB", "workspace": "acme", "production": [],
+				"development": [{"branch_does_not_exist": false, "is_valid": false, "name": "", "use_mainbranch": true}]}`,
+			expected: projectBranchingModelModel{
+				Workspace:            types.StringValue("acme"),
+				ProjectKey:           types.StringValue("WEB"),
+				branchingModelFields: mainBranchFields(t),
+			},
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			actual, diags := projectBranchingModelConversion().convert(t.Context(), drfaust92StateOf(t, testCase.entry))
+
+			require.Empty(t, diags)
+			assert.Equal(t, testCase.expected, actual)
+		})
+	}
+}
+
+// gitflowFields are a converted model with development on develop, production on the main branch,
+// feature branches on feat/, release branches off, and deletion as given.
+func gitflowFields(t *testing.T, deletion types.Bool) branchingModelFields {
+	t.Helper()
+
+	return branchingModelFields{
+		Development: types.ObjectValueMust(developmentTypes, map[string]attr.Value{
+			"name":                  types.StringValue("develop"),
+			"use_mainbranch":        types.BoolValue(false),
+			"branch_does_not_exist": types.BoolNull(),
+		}),
+		Production: types.ObjectValueMust(productionTypes, map[string]attr.Value{
+			"enabled":               types.BoolValue(true),
+			"name":                  types.StringNull(),
+			"use_mainbranch":        types.BoolValue(true),
+			"branch_does_not_exist": types.BoolValue(true),
+		}),
+		BranchType: types.SetValueMust(types.ObjectType{AttrTypes: branchTypeTypes}, []attr.Value{
+			types.ObjectValueMust(branchTypeTypes, map[string]attr.Value{
+				"kind":    types.StringValue("feature"),
+				"enabled": types.BoolValue(true),
+				"prefix":  types.StringValue("feat/"),
+			}),
+			types.ObjectValueMust(branchTypeTypes, map[string]attr.Value{
+				"kind":    types.StringValue("release"),
+				"enabled": types.BoolValue(false),
+				"prefix":  types.StringNull(),
+			}),
+		}),
+		DefaultBranchDeletion: deletion,
+		resourceSettings:      noSettings(t.Context()),
+	}
+}
+
+// mainBranchFields are a converted model with development on the main branch and nothing else.
+func mainBranchFields(t *testing.T) branchingModelFields {
+	t.Helper()
+
+	return branchingModelFields{
+		Development: types.ObjectValueMust(developmentTypes, map[string]attr.Value{
+			"name":                  types.StringNull(),
+			"use_mainbranch":        types.BoolValue(true),
+			"branch_does_not_exist": types.BoolNull(),
+		}),
+		Production:            types.ObjectNull(productionTypes),
+		BranchType:            types.SetNull(types.ObjectType{AttrTypes: branchTypeTypes}),
+		DefaultBranchDeletion: types.BoolNull(),
+		resourceSettings:      noSettings(t.Context()),
 	}
 }
 
@@ -452,28 +511,30 @@ func TestWebhookConversion_ConvertsDrFaust92sWebhook(t *testing.T) {
 	cases := []struct {
 		name     string
 		entry    string
-		expected webhookModel
+		expected repositoryWebhookModel
 	}{
 		{
 			name: "a webhook with its secret in state",
 			entry: fmt.Sprintf(`{"active": true, "description": "Deploys", "events": ["repo:updated", "repo:push"],
 				"history_enabled": false, "id": %[1]q, "owner": "Acme", "repository": "website", "secret": "first",
 				"secret_set": true, "skip_cert_verification": true, "url": "https://example.com/hook", "uuid": %[1]q}`, webhookUUID),
-			expected: webhookModel{
-				Workspace:            types.StringValue("acme"),
-				Repository:           types.StringValue("website"),
-				URL:                  types.StringValue("https://example.com/hook"),
-				Description:          types.StringValue("Deploys"),
-				Events:               stringSet(t, "repo:updated", "repo:push"),
-				Active:               types.BoolValue(true),
-				SkipCertVerification: types.BoolValue(true),
-				HistoryEnabled:       types.BoolValue(false),
-				Secret:               types.StringValue("first"),
-				SecretWO:             types.StringNull(),
-				SecretWOVersion:      types.Int64Null(),
-				SecretSet:            types.BoolValue(true),
-				UUID:                 types.StringValue(webhookUUID),
-				resourceSettings:     noSettings(t.Context()),
+			expected: repositoryWebhookModel{
+				Workspace:  types.StringValue("acme"),
+				Repository: types.StringValue("website"),
+				webhookFields: webhookFields{
+					URL:                  types.StringValue("https://example.com/hook"),
+					Description:          types.StringValue("Deploys"),
+					Events:               stringSet(t, "repo:updated", "repo:push"),
+					Active:               types.BoolValue(true),
+					SkipCertVerification: types.BoolValue(true),
+					HistoryEnabled:       types.BoolValue(false),
+					Secret:               types.StringValue("first"),
+					SecretWO:             types.StringNull(),
+					SecretWOVersion:      types.Int64Null(),
+					SecretSet:            types.BoolValue(true),
+					UUID:                 types.StringValue(webhookUUID),
+					resourceSettings:     noSettings(t.Context()),
+				},
 			},
 		},
 		{
@@ -481,21 +542,23 @@ func TestWebhookConversion_ConvertsDrFaust92sWebhook(t *testing.T) {
 			entry: fmt.Sprintf(`{"active": false, "description": "", "events": ["repo:push"], "history_enabled": false,
 				"id": %[1]q, "owner": "acme", "repository": "website", "secret": "", "secret_set": true,
 				"secret_wo_version": "2", "skip_cert_verification": false, "url": "https://example.com/hook", "uuid": %[1]q}`, webhookUUID),
-			expected: webhookModel{
-				Workspace:            types.StringValue("acme"),
-				Repository:           types.StringValue("website"),
-				URL:                  types.StringValue("https://example.com/hook"),
-				Description:          types.StringValue(""),
-				Events:               stringSet(t, "repo:push"),
-				Active:               types.BoolValue(false),
-				SkipCertVerification: types.BoolValue(false),
-				HistoryEnabled:       types.BoolValue(false),
-				Secret:               types.StringNull(),
-				SecretWO:             types.StringNull(),
-				SecretWOVersion:      types.Int64Value(2),
-				SecretSet:            types.BoolValue(true),
-				UUID:                 types.StringValue(webhookUUID),
-				resourceSettings:     noSettings(t.Context()),
+			expected: repositoryWebhookModel{
+				Workspace:  types.StringValue("acme"),
+				Repository: types.StringValue("website"),
+				webhookFields: webhookFields{
+					URL:                  types.StringValue("https://example.com/hook"),
+					Description:          types.StringValue(""),
+					Events:               stringSet(t, "repo:push"),
+					Active:               types.BoolValue(false),
+					SkipCertVerification: types.BoolValue(false),
+					HistoryEnabled:       types.BoolValue(false),
+					Secret:               types.StringNull(),
+					SecretWO:             types.StringNull(),
+					SecretWOVersion:      types.Int64Value(2),
+					SecretSet:            types.BoolValue(true),
+					UUID:                 types.StringValue(webhookUUID),
+					resourceSettings:     noSettings(t.Context()),
+				},
 			},
 		},
 	}
@@ -503,6 +566,70 @@ func TestWebhookConversion_ConvertsDrFaust92sWebhook(t *testing.T) {
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
 			actual, diags := webhookConversion().convert(t.Context(), drfaust92StateOf(t, testCase.entry))
+
+			require.Empty(t, diags)
+			assert.Equal(t, testCase.expected, actual)
+		})
+	}
+}
+
+func TestWorkspaceWebhookConversion_ConvertsDrFaust92sWorkspaceHook(t *testing.T) {
+	cases := []struct {
+		name     string
+		entry    string
+		expected workspaceWebhookModel
+	}{
+		{
+			name: "a hook with its secret in state",
+			entry: fmt.Sprintf(`{"active": true, "description": "Repositories", "events": ["repo:created"],
+				"history_enabled": false, "id": %[1]q, "secret": "first", "secret_set": true,
+				"skip_cert_verification": true, "url": "https://example.com/hook", "uuid": %[1]q, "workspace": "Acme"}`, webhookUUID),
+			expected: workspaceWebhookModel{
+				Workspace: types.StringValue("acme"),
+				webhookFields: webhookFields{
+					URL:                  types.StringValue("https://example.com/hook"),
+					Description:          types.StringValue("Repositories"),
+					Events:               stringSet(t, "repo:created"),
+					Active:               types.BoolValue(true),
+					SkipCertVerification: types.BoolValue(true),
+					HistoryEnabled:       types.BoolValue(false),
+					Secret:               types.StringValue("first"),
+					SecretWO:             types.StringNull(),
+					SecretWOVersion:      types.Int64Null(),
+					SecretSet:            types.BoolValue(true),
+					UUID:                 types.StringValue(webhookUUID),
+					resourceSettings:     noSettings(t.Context()),
+				},
+			},
+		},
+		{
+			name: "a hook with a write-only secret, whose version DrFaust92 keeps as a string",
+			entry: fmt.Sprintf(`{"active": true, "description": "", "events": ["project:updated", "repo:created"],
+				"history_enabled": false, "id": %[1]q, "secret": "", "secret_set": true, "secret_wo_version": "3",
+				"skip_cert_verification": false, "url": "https://example.com/hook", "uuid": %[1]q, "workspace": "acme"}`, webhookUUID),
+			expected: workspaceWebhookModel{
+				Workspace: types.StringValue("acme"),
+				webhookFields: webhookFields{
+					URL:                  types.StringValue("https://example.com/hook"),
+					Description:          types.StringValue(""),
+					Events:               stringSet(t, "project:updated", "repo:created"),
+					Active:               types.BoolValue(true),
+					SkipCertVerification: types.BoolValue(false),
+					HistoryEnabled:       types.BoolValue(false),
+					Secret:               types.StringNull(),
+					SecretWO:             types.StringNull(),
+					SecretWOVersion:      types.Int64Value(3),
+					SecretSet:            types.BoolValue(true),
+					UUID:                 types.StringValue(webhookUUID),
+					resourceSettings:     noSettings(t.Context()),
+				},
+			},
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			actual, diags := workspaceWebhookConversion().convert(t.Context(), drfaust92StateOf(t, testCase.entry))
 
 			require.Empty(t, diags)
 			assert.Equal(t, testCase.expected, actual)

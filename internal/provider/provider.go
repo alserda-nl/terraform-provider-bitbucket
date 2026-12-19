@@ -203,6 +203,7 @@ func (p *bitbucketProvider) Resources(context.Context) []func() resource.Resourc
 		newDeploymentVariableResource,
 		newPipelineScheduleResource,
 		newPipelineSSHKeyPairResource,
+		newProjectBranchingModelResource,
 		newProjectResource,
 		newRepositoryBranchingModelResource,
 		newRepositoryResource,
@@ -210,11 +211,13 @@ func (p *bitbucketProvider) Resources(context.Context) []func() resource.Resourc
 		newWebhookResource,
 		newWorkspaceRunnerResource,
 		newWorkspaceVariableResource,
+		newWorkspaceWebhookResource,
 	}
 }
 
 func (p *bitbucketProvider) DataSources(context.Context) []func() datasource.DataSource {
 	return []func() datasource.DataSource{
+		newWebhookEventsDataSource,
 		newWorkspaceDataSource,
 		newWorkspaceMembersDataSource,
 	}
@@ -321,9 +324,20 @@ func callError(summary string, err error, credential string) diag.Diagnostic {
 }
 
 // withCredential returns the provider's data for a resource or data source that needs a credential,
-// and an error that says how to set one when the configuration has none. ProviderData is nil before
-// the provider is configured, as when Terraform validates a configuration.
+// and an error that says how to set one when the configuration has none.
 func withCredential(handedOver any, diags *diag.Diagnostics) *providerData {
+	data := providerDataOf(handedOver, diags)
+	if data != nil && !data.hasCredential {
+		diags.AddError("No credential", noCredential)
+		return nil
+	}
+
+	return data
+}
+
+// providerDataOf returns the provider's data, with or without a credential. ProviderData is nil before
+// the provider is configured, as when Terraform validates a configuration.
+func providerDataOf(handedOver any, diags *diag.Diagnostics) *providerData {
 	if handedOver == nil {
 		return nil
 	}
@@ -331,10 +345,6 @@ func withCredential(handedOver any, diags *diag.Diagnostics) *providerData {
 	data, ok := handedOver.(*providerData)
 	if !ok {
 		diags.AddError("Unexpected provider data", fmt.Sprintf("Expected *providerData, got %T.", handedOver))
-		return nil
-	}
-	if !data.hasCredential {
-		diags.AddError("No credential", noCredential)
 		return nil
 	}
 

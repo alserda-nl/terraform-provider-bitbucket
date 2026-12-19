@@ -29,11 +29,12 @@ func TestWebhook_IsCreatedImportedUpdatedAndDeleted(t *testing.T) {
 	t.Parallel()
 	b := newBackend(t)
 	p := b.parents(t)
+	hooks := b.repositoryHooks(p)
 	url := webhookURL(t)
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: factories(t),
-		CheckDestroy:             b.webhooksGone(p, url),
+		CheckDestroy:             hooks.gone(url),
 		Steps: []resource.TestStep{
 			{
 				Config: b.webhookConfig(p, url, `["repo:updated", "repo:push"]`, `description = "Deploys"`),
@@ -44,7 +45,7 @@ func TestWebhook_IsCreatedImportedUpdatedAndDeleted(t *testing.T) {
 					resource.TestCheckResourceAttr(webhookAddress, "history_enabled", "false"),
 					resource.TestCheckResourceAttr(webhookAddress, "secret_set", "false"),
 					resource.TestCheckResourceAttrSet(webhookAddress, "uuid"),
-					b.webhookHolds(t, p, func(held *models.WebhookSubscription) error {
+					hooks.holds(func(held *models.WebhookSubscription) error {
 						return errors.Join(
 							expect(held.URL == url, fmt.Sprintf("the URL %s, not %s", url, held.URL)),
 							expect(slices.Equal(held.Events, []string{"repo:push", "repo:updated"}), fmt.Sprintf("the events, not %v", held.Events)),
@@ -68,7 +69,7 @@ func TestWebhook_IsCreatedImportedUpdatedAndDeleted(t *testing.T) {
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(webhookAddress, plancheck.ResourceActionUpdate)},
 				},
-				Check: b.webhookHolds(t, p, func(held *models.WebhookSubscription) error {
+				Check: hooks.holds(func(held *models.WebhookSubscription) error {
 					return errors.Join(
 						expect(held.Description == "Merges", "the new description"),
 						expect(slices.Equal(held.Events, []string{"pullrequest:fulfilled"}), fmt.Sprintf("the new events, not %v", held.Events)),
@@ -79,7 +80,7 @@ func TestWebhook_IsCreatedImportedUpdatedAndDeleted(t *testing.T) {
 			{
 				// Left out, the defaults go back to Bitbucket.
 				Config: b.webhookConfig(p, url, `["pullrequest:fulfilled"]`),
-				Check: b.webhookHolds(t, p, func(held *models.WebhookSubscription) error {
+				Check: hooks.holds(func(held *models.WebhookSubscription) error {
 					return expect(held.Description == "" && held.Active && !held.SkipCertVerification, "the defaults")
 				}),
 			},
@@ -91,33 +92,34 @@ func TestWebhook_SendsAPlainSecretWithEveryWrite(t *testing.T) {
 	t.Parallel()
 	b := newBackend(t)
 	p := b.parents(t)
+	hooks := b.repositoryHooks(p)
 	url := webhookURL(t)
 	events := `["repo:push"]`
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: factories(t),
-		CheckDestroy:             b.webhooksGone(p, url),
+		CheckDestroy:             hooks.gone(url),
 		Steps: []resource.TestStep{
 			{
 				Config: b.webhookConfig(p, url, events, `secret = "first"`),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr(webhookAddress, "secret_set", "true"),
 					b.webhookSentSecret(http.MethodPost, ptr("first")),
-					b.webhookHolds(t, p, func(held *models.WebhookSubscription) error {
+					hooks.holds(func(held *models.WebhookSubscription) error {
 						return expect(held.SecretSet, "a secret")
 					}),
 				),
 			},
 			{
 				// Bitbucket answers that the secret is gone, so the apply sends it again.
-				PreConfig: func() { b.setWebhookSecret(t, p, url, "") },
+				PreConfig: func() { hooks.setSecret(t, url, "") },
 				Config:    b.webhookConfig(p, url, events, `secret = "first"`),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(webhookAddress, plancheck.ResourceActionUpdate)},
 				},
 				Check: resource.ComposeAggregateTestCheckFunc(
 					b.webhookSentSecret(http.MethodPut, ptr("first")),
-					b.webhookHolds(t, p, func(held *models.WebhookSubscription) error {
+					hooks.holds(func(held *models.WebhookSubscription) error {
 						return expect(held.SecretSet, "the secret sent again")
 					}),
 				),
@@ -129,7 +131,7 @@ func TestWebhook_SendsAPlainSecretWithEveryWrite(t *testing.T) {
 					resource.TestCheckNoResourceAttr(webhookAddress, "secret"),
 					resource.TestCheckResourceAttr(webhookAddress, "secret_set", "false"),
 					b.webhookSentSecret(http.MethodPut, ptr("")),
-					b.webhookHolds(t, p, func(held *models.WebhookSubscription) error {
+					hooks.holds(func(held *models.WebhookSubscription) error {
 						return expect(!held.SecretSet, "no secret")
 					}),
 				),
@@ -146,13 +148,14 @@ func TestWebhook_SendsAWriteOnlySecretWithTheCreateAndAVersionChange(t *testing.
 	t.Parallel()
 	b := newBackend(t)
 	p := b.parents(t)
+	hooks := b.repositoryHooks(p)
 	url := webhookURL(t)
 	events := `["repo:push"]`
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: factories(t),
 		TerraformVersionChecks:   []tfversion.TerraformVersionCheck{tfversion.SkipBelow(tfversion.Version1_11_0)},
-		CheckDestroy:             b.webhooksGone(p, url),
+		CheckDestroy:             hooks.gone(url),
 		Steps: []resource.TestStep{
 			{
 				Config: b.webhookConfig(p, url, events, `secret_wo = "first"`, "secret_wo_version = 1"),
@@ -170,14 +173,14 @@ func TestWebhook_SendsAWriteOnlySecretWithTheCreateAndAVersionChange(t *testing.
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr(webhookAddress, "secret_set", "true"),
 					b.webhookSentSecret(http.MethodPut, nil),
-					b.webhookHolds(t, p, func(held *models.WebhookSubscription) error {
+					hooks.holds(func(held *models.WebhookSubscription) error {
 						return expect(held.SecretSet, "the secret kept")
 					}),
 				),
 			},
 			{
 				// A secret removed outside Terraform shows only in secret_set.
-				PreConfig: func() { b.setWebhookSecret(t, p, url, "") },
+				PreConfig: func() { hooks.setSecret(t, url, "") },
 				Config:    b.webhookConfig(p, url, events, `description = "Deploys"`, `secret_wo = "second"`, "secret_wo_version = 1"),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
@@ -189,7 +192,7 @@ func TestWebhook_SendsAWriteOnlySecretWithTheCreateAndAVersionChange(t *testing.
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr(webhookAddress, "secret_set", "true"),
 					b.webhookSentSecret(http.MethodPut, ptr("second")),
-					b.webhookHolds(t, p, func(held *models.WebhookSubscription) error {
+					hooks.holds(func(held *models.WebhookSubscription) error {
 						return expect(held.SecretSet, "the secret sent again")
 					}),
 				),
@@ -211,19 +214,20 @@ func TestWebhook_KeepsASecretSetOutsideTerraform(t *testing.T) {
 	t.Parallel()
 	b := newBackend(t)
 	p := b.parents(t)
+	hooks := b.repositoryHooks(p)
 	url := webhookURL(t)
 	events := `["repo:push"]`
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: factories(t),
-		CheckDestroy:             b.webhooksGone(p, url),
+		CheckDestroy:             hooks.gone(url),
 		Steps: []resource.TestStep{
 			{
 				Config: b.webhookConfig(p, url, events),
 				Check:  resource.TestCheckResourceAttr(webhookAddress, "secret_set", "false"),
 			},
 			{
-				PreConfig: func() { b.setWebhookSecret(t, p, url, "outside") },
+				PreConfig: func() { hooks.setSecret(t, url, "outside") },
 				Config:    b.webhookConfig(p, url, events),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
@@ -235,7 +239,7 @@ func TestWebhook_KeepsASecretSetOutsideTerraform(t *testing.T) {
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr(webhookAddress, "secret_set", "true"),
 					b.webhookSentSecret(http.MethodPut, nil),
-					b.webhookHolds(t, p, func(held *models.WebhookSubscription) error {
+					hooks.holds(func(held *models.WebhookSubscription) error {
 						return expect(held.SecretSet, "the secret set outside Terraform")
 					}),
 				),
@@ -248,6 +252,7 @@ func TestWebhook_WarnsWhileBitbucketKeepsNoHistory(t *testing.T) {
 	t.Parallel()
 	b := newBackend(t)
 	p := b.parents(t)
+	hooks := b.repositoryHooks(p)
 	url := webhookURL(t)
 	warning := "Bitbucket answers the webhook History with other values"
 	providers, warned := recordWarnings(t, warning)
@@ -255,7 +260,7 @@ func TestWebhook_WarnsWhileBitbucketKeepsNoHistory(t *testing.T) {
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: providers,
-		CheckDestroy:             b.webhooksGone(p, url),
+		CheckDestroy:             hooks.gone(url),
 		Steps: []resource.TestStep{
 			{
 				Config:             config,
@@ -302,19 +307,20 @@ func TestWebhook_ShowsAWebhookDeletedOutsideTerraform(t *testing.T) {
 	t.Parallel()
 	b := newBackend(t)
 	p := b.parents(t)
+	hooks := b.repositoryHooks(p)
 	url := webhookURL(t)
 	config := b.webhookConfig(p, url, `["repo:push"]`)
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: factories(t),
-		CheckDestroy:             b.webhooksGone(p, url),
+		CheckDestroy:             hooks.gone(url),
 		Steps: []resource.TestStep{
 			{
 				Config: config,
 			},
 			{
 				PreConfig: func() {
-					require.NoError(t, b.client.Webhooks.DeleteRepositoryWebhook(t.Context(), b.workspace, p.repository, b.webhookWithURL(t, p, url).UUID))
+					require.NoError(t, hooks.remove(t.Context(), hooks.withURL(t, url).UUID))
 				},
 				Config: config,
 				ConfigPlanChecks: resource.ConfigPlanChecks{
@@ -329,11 +335,12 @@ func TestWebhook_SaysWhichEventsBitbucketDoesNotKnow(t *testing.T) {
 	t.Parallel()
 	b := newBackend(t)
 	p := b.parents(t)
+	hooks := b.repositoryHooks(p)
 	url := webhookURL(t)
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: factories(t),
-		CheckDestroy:             b.webhooksGone(p, url),
+		CheckDestroy:             hooks.gone(url),
 		Steps: []resource.TestStep{
 			{
 				Config:      b.webhookConfig(p, url, `["repo:push", "repo:pushed"]`),
@@ -355,11 +362,12 @@ func TestWebhook_TakesASecretKnownOnlyAtApply(t *testing.T) {
 	t.Parallel()
 	b := newBackend(t)
 	p := b.parents(t)
+	hooks := b.repositoryHooks(p)
 	url := webhookURL(t)
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: factories(t),
-		CheckDestroy:             b.webhooksGone(p, url),
+		CheckDestroy:             hooks.gone(url),
 		Steps: []resource.TestStep{
 			{
 				// terraform_data's output is unknown until its create, so secret_set waits for the apply.
@@ -434,7 +442,8 @@ func TestWebhook_RefusesAtPlanTimeWhatBitbucketWouldRefuse(t *testing.T) {
   sensitive = true
 }
 `
-	secret := strings.Repeat("§", 129)
+	// 65 characters of two bytes each: Bitbucket counts the secret's bytes.
+	secret := strings.Repeat("§", 65)
 
 	cases := []struct {
 		name          string
@@ -447,14 +456,14 @@ func TestWebhook_RefusesAtPlanTimeWhatBitbucketWouldRefuse(t *testing.T) {
 			expectedError: `Attribute events set must contain at least 1 elements`,
 		},
 		{
-			name:          "a secret over 128 characters",
+			name:          "a secret over 128 bytes",
 			arguments:     []string{`events = ["repo:push"]`, "secret = var.secret"},
-			expectedError: `Attribute secret UTF-8 character count must be between 1 and 128, got: 129`,
+			expectedError: `Attribute secret string length must be between 1 and 128, got: 130`,
 		},
 		{
-			name:          "a write-only secret over 128 characters",
+			name:          "a write-only secret over 128 bytes",
 			arguments:     []string{`events = ["repo:push"]`, "secret_wo = var.secret", "secret_wo_version = 1"},
-			expectedError: `Attribute secret_wo UTF-8 character count must be between 1 and 128, got: 129`,
+			expectedError: `Attribute secret_wo string length must be between 1 and 128, got: 130`,
 		},
 		{
 			name:          "both kinds of secret",
@@ -523,28 +532,59 @@ func (b *backend) webhookConfig(p parents, url, events string, arguments ...stri
 	return b.repositoryResource(p, "bitbucket_webhook", slices.Concat([]string{fmt.Sprintf("url = %q", url), fmt.Sprintf("events = %s", events)}, arguments)...)
 }
 
-// webhookHolds checks the webhook Bitbucket holds at the state's UUID.
-func (b *backend) webhookHolds(t *testing.T, p parents, check func(*models.WebhookSubscription) error) resource.TestCheckFunc {
-	t.Helper()
+// hooks are the client's calls for the webhooks of one repository or workspace.
+type hooks struct {
+	// address is the test webhook's address in the configuration.
+	address string
+	// list, get, update and remove are the client's calls, their parents filled in.
+	list   func(context.Context) ([]models.WebhookSubscription, error)
+	get    func(context.Context, string) (*models.WebhookSubscription, error)
+	update func(context.Context, string, models.WebhookSubscriptionRequest) (*models.WebhookSubscription, error)
+	remove func(context.Context, string) error
+}
 
+// repositoryHooks are the calls for the webhooks of the parents' repository.
+func (b *backend) repositoryHooks(p parents) hooks {
+	return hooks{
+		address: webhookAddress,
+		list: func(ctx context.Context) ([]models.WebhookSubscription, error) {
+			return b.client.Webhooks.ListRepositoryWebhooks(ctx, b.workspace, p.repository)
+		},
+		get: func(ctx context.Context, uuid string) (*models.WebhookSubscription, error) {
+			return b.client.Webhooks.GetRepositoryWebhook(ctx, b.workspace, p.repository, uuid)
+		},
+		update: func(ctx context.Context, uuid string, webhook models.WebhookSubscriptionRequest) (*models.WebhookSubscription, error) {
+			return b.client.Webhooks.UpdateRepositoryWebhook(ctx, b.workspace, p.repository, uuid, webhook)
+		},
+		remove: func(ctx context.Context, uuid string) error {
+			return b.client.Webhooks.DeleteRepositoryWebhook(ctx, b.workspace, p.repository, uuid)
+		},
+	}
+}
+
+// holds checks the webhook Bitbucket holds at the state's UUID.
+func (h hooks) holds(check func(*models.WebhookSubscription) error) resource.TestCheckFunc {
 	return func(state *terraform.State) error {
-		uuid := state.RootModule().Resources[webhookAddress].Primary.Attributes["uuid"]
+		uuid := state.RootModule().Resources[h.address].Primary.Attributes["uuid"]
 
 		return eventually(func(ctx context.Context) error {
-			held, err := b.client.Webhooks.GetRepositoryWebhook(ctx, b.workspace, p.repository, uuid)
+			held, err := h.get(ctx, uuid)
 			if err != nil {
 				return err
 			}
+
+			// Bitbucket answers the events in an order of its own.
+			slices.Sort(held.Events)
 
 			return check(held)
 		})(state)
 	}
 }
 
-// webhooksGone checks that the repository holds no webhook to url.
-func (b *backend) webhooksGone(p parents, url string) resource.TestCheckFunc {
+// gone checks that no webhook to url is left.
+func (h hooks) gone(url string) resource.TestCheckFunc {
 	return eventually(func(ctx context.Context) error {
-		webhooks, err := b.client.Webhooks.ListRepositoryWebhooks(ctx, b.workspace, p.repository)
+		webhooks, err := h.list(ctx)
 		if errors.Is(err, client.ErrNotFound) {
 			return nil
 		}
@@ -560,13 +600,13 @@ func (b *backend) webhooksGone(p parents, url string) resource.TestCheckFunc {
 	})
 }
 
-// webhookWithURL returns the repository's webhook to url, waiting while its list leaves it out.
-func (b *backend) webhookWithURL(t *testing.T, p parents, url string) models.WebhookSubscription {
+// withURL returns the webhook to url, waiting while the list leaves it out.
+func (h hooks) withURL(t *testing.T, url string) models.WebhookSubscription {
 	t.Helper()
 
 	var found models.WebhookSubscription
 	untilShown(t, func(ctx context.Context) error {
-		webhooks, err := b.client.Webhooks.ListRepositoryWebhooks(ctx, b.workspace, p.repository)
+		webhooks, err := h.list(ctx)
 		if err != nil {
 			return err
 		}
@@ -583,13 +623,13 @@ func (b *backend) webhookWithURL(t *testing.T, p parents, url string) models.Web
 	return found
 }
 
-// setWebhookSecret gives the webhook to url the secret outside Terraform, or removes it when secret is
-// empty, and waits until Bitbucket answers so.
-func (b *backend) setWebhookSecret(t *testing.T, p parents, url, secret string) {
+// setSecret gives the webhook to url the secret outside Terraform, or removes it when secret is empty,
+// and waits until Bitbucket answers so.
+func (h hooks) setSecret(t *testing.T, url, secret string) {
 	t.Helper()
 
-	webhook := b.webhookWithURL(t, p, url)
-	_, err := b.client.Webhooks.UpdateRepositoryWebhook(t.Context(), b.workspace, p.repository, webhook.UUID, models.WebhookSubscriptionRequest{
+	webhook := h.withURL(t, url)
+	_, err := h.update(t.Context(), webhook.UUID, models.WebhookSubscriptionRequest{
 		Active:               webhook.Active,
 		Description:          webhook.Description,
 		Events:               webhook.Events,
@@ -601,7 +641,7 @@ func (b *backend) setWebhookSecret(t *testing.T, p parents, url, secret string) 
 	require.NoError(t, err)
 
 	untilShown(t, func(ctx context.Context) error {
-		held, err := b.client.Webhooks.GetRepositoryWebhook(ctx, b.workspace, p.repository, webhook.UUID)
+		held, err := h.get(ctx, webhook.UUID)
 		if err != nil {
 			return err
 		}

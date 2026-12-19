@@ -18,12 +18,12 @@ import (
 )
 
 func TestWithDefaults_KeepsABranchUnknownUntilTheApplyKnowsIt(t *testing.T) {
-	config := repositoryBranchingModelModel{
+	config := branchingModelFields{
 		Development: types.ObjectUnknown(developmentTypes),
 		Production:  types.ObjectUnknown(productionTypes),
 		BranchType:  types.SetNull(branchTypeElement),
 	}
-	var plan repositoryBranchingModelModel
+	var plan branchingModelFields
 
 	diags := plan.withDefaults(config)
 
