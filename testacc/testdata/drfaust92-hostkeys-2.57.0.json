@@ -1,0 +1,62 @@
+{
+  "version": 4,
+  "terraform_version": "1.16.1",
+  "serial": 3,
+  "lineage": "00000000-0000-4000-8000-000000000001",
+  "outputs": {},
+  "resources": [
+    {
+      "mode": "managed",
+      "type": "bitbucket_pipeline_ssh_known_host",
+      "name": "host",
+      "provider": "provider[\"registry.terraform.io/drfaust92/bitbucket\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "hostname": "git.example.com",
+            "id": "acme/tfacc-hostkeys-2-57-0/{00000000-0000-4000-8000-000000000002}",
+            "public_key": [
+              {
+                "key": "AAAAC3NzaC1lZDI1NTE5AAAAINNyxof7v0LetQw62TSaxaJHW/8ySyRwO1Kile6XAptF",
+                "key_type": "ssh-ed25519",
+                "md5_fingerprint": "md5:1d:12:f9:21:8c:76:8c:e2:30:a5:45:4f:94:a8:65:4c",
+                "sha256_fingerprint": "SHA256:VEdkokZNHOIqwdoH7U50WWjKFQYGTomo74BbAXjJM60"
+              }
+            ],
+            "repository": "tfacc-hostkeys-2-57-0",
+            "uuid": "{00000000-0000-4000-8000-000000000002}",
+            "workspace": "acme"
+          },
+          "sensitive_attributes": [],
+          "identity_schema_version": 0
+        }
+      ]
+    },
+    {
+      "mode": "managed",
+      "type": "bitbucket_ssh_key",
+      "name": "key",
+      "provider": "provider[\"registry.terraform.io/drfaust92/bitbucket\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "comment": "moved@example.com",
+            "expires_on": "",
+            "fingerprint": "A0HsGfmTRbe3KLVyFXA6ms/42QBSJr7iv3QHjW2+XH8",
+            "id": "{00000000-0000-4000-8000-000000000003}/{00000000-0000-4000-8000-000000000004}",
+            "key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHsjLiJ25sA4IoLw7OaeBBdXt8dsEgbuqZH3+gJWEyWP moved@example.com",
+            "label": "tfacc-moved",
+            "last_used": "",
+            "user": "{00000000-0000-4000-8000-000000000003}",
+            "uuid": "{00000000-0000-4000-8000-000000000004}"
+          },
+          "sensitive_attributes": [],
+          "identity_schema_version": 0
+        }
+      ]
+    }
+  ],
+  "check_results": null
+}

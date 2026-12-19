@@ -29,16 +29,28 @@ type drfaust92Release struct {
 	plain bool
 	// writeOnly says the release takes value_wo, whose value it keeps out of its state.
 	writeOnly bool
+	// sshKey says the release can make an account's SSH key.
+	sshKey bool
+	// fork says the release can make a fork.
+	fork bool
 }
 
 // drfaust92Releases are the releases a migration starts from: 2.51.0, the last before DrFaust92
 // regenerated its client, 2.52.0, the first after it, and 2.57.0, with write-only values.
 func drfaust92Releases() []drfaust92Release {
 	return []drfaust92Release{
-		{version: "2.51.0", plain: true},
-		// 2.52.0 leaves secured out of a create when it is false, which Bitbucket refuses.
+		// 2.51.0 creates a fork, then crashes in the repository's read, which sets an attribute a fork lacks.
+		{version: "2.51.0", plain: true, sshKey: true},
+		// 2.52.0 leaves secured out of a create when it is false, which Bitbucket refuses, sends an SSH key
+		// with the zero time as its expiry, which Bitbucket refuses as past, and crashes as 2.51.0 does.
 		{version: "2.52.0", plain: false},
-		{version: "2.57.0", plain: true, writeOnly: true},
+		{
+			version:   "2.57.0",
+			plain:     true,
+			writeOnly: true,
+			sshKey:    true,
+			fork:      true,
+		},
 	}
 }
 
