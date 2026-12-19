@@ -10,7 +10,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/resourcevalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -460,10 +459,7 @@ func sentValue(ctx context.Context, config tfsdk.Config, fields *variableFields,
 		return fields.Value.ValueString()
 	}
 
-	var valueWO types.String
-	diags.Append(config.GetAttribute(ctx, path.Root("value_wo"), &valueWO)...)
-
-	return valueWO.ValueString()
+	return valueWO().value(ctx, config, diags).ValueString()
 }
 
 // withUUID returns the variable with uuid from a list, as the read of a deployment variable, which
@@ -506,9 +502,14 @@ func (r *variableResource[M, P]) parentNames(model P) string {
 	return strings.Join(names, ", ")
 }
 
+// valueWO is a variable's value as a write-only argument.
+func valueWO() writeOnly {
+	return writeOnly{name: "value_wo"}
+}
+
 // variableAttributes are the attributes every variable resource has, its parents' left out.
 func variableAttributes() map[string]schema.Attribute {
-	return map[string]schema.Attribute{
+	attributes := map[string]schema.Attribute{
 		"key": schema.StringAttribute{
 			MarkdownDescription: "The variable's name in a build, which the provider takes in ASCII letters, digits and " +
 				"underscores, not starting with a digit. Keys are case-sensitive, so `TOKEN` and `token` are two variables. " +
@@ -525,22 +526,6 @@ func variableAttributes() map[string]schema.Attribute {
 			Sensitive:  true,
 			Validators: []validator.String{stringvalidator.LengthAtLeast(1)},
 		},
-		"value_wo": schema.StringAttribute{
-			MarkdownDescription: "The variable's value as a write-only argument, which Terraform keeps out of the plan and the " +
-				"state, so it takes an ephemeral value such as one from Vault; it needs Terraform 1.11 or later. Set this or " +
-				"`value`. The provider sends it with the create and with every update, which a change of `value_wo_version` " +
-				"makes, and compares it with Bitbucket's only in the reads right after a write that sends it: a change made " +
-				"outside Terraform does not show in a plan, and the next update overwrites it.",
-			Optional:   true,
-			Sensitive:  true,
-			WriteOnly:  true,
-			Validators: []validator.String{stringvalidator.LengthAtLeast(1), stringvalidator.AlsoRequires(path.MatchRoot("value_wo_version"))},
-		},
-		"value_wo_version": schema.Int64Attribute{
-			MarkdownDescription: "A number to change, such as raise by one, whenever `value_wo` should be sent again. Required with `value_wo`.",
-			Optional:            true,
-			Validators:          []validator.Int64{int64validator.AlsoRequires(path.MatchRoot("value_wo"))},
-		},
 		"secured": schema.BoolAttribute{
 			MarkdownDescription: "Whether Bitbucket hides the value: it never answers it, and masks it in build logs. False by " +
 				"default. Making a secured variable plain sends the configured value along with it.",
@@ -554,6 +539,16 @@ func variableAttributes() map[string]schema.Attribute {
 			PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 		},
 	}
+	maps.Copy(attributes, valueWO().attributes(
+		"The variable's value as a write-only argument, which Terraform keeps out of the plan and the state, so it takes "+
+			"an ephemeral value such as one from Vault; it needs Terraform 1.11 or later. Set this or `value`. The provider "+
+			"sends it with the create and with every update, which a change of `value_wo_version` makes, and compares it "+
+			"with Bitbucket's only in the reads right after a write that sends it: a change made outside Terraform does not "+
+			"show in a plan, and the next update overwrites it.",
+		stringvalidator.LengthAtLeast(1),
+	))
+
+	return attributes
 }
 
 // drfaust92Variable returns the attributes every variable resource has from a DrFaust92 entry. The

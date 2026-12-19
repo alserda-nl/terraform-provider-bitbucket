@@ -12,7 +12,6 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
-	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -366,18 +365,10 @@ func (r *branchRestrictionResource) Delete(ctx context.Context, req resource.Del
 		return
 	}
 
-	ctx, cancel, diags := withTimeout(ctx, "delete", state.Timeouts.Delete)
-	defer cancel()
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-
-	id := int(state.ID.ValueInt64())
-	err := r.data.client.BranchRestrictions.Delete(ctx, state.Workspace.ValueString(), state.Repository.ValueString(), id)
-	if err != nil && !errors.Is(err, client.ErrNotFound) {
-		resp.Diagnostics.Append(callError(fmt.Sprintf("Cannot delete %s", state.name()), err, r.data.credential))
-	}
+	summary := fmt.Sprintf("Cannot delete %s", state.name())
+	resp.Diagnostics.Append(r.data.deleteObject(ctx, state.Timeouts.Delete, summary, func(ctx context.Context) error {
+		return r.data.client.BranchRestrictions.Delete(ctx, state.Workspace.ValueString(), state.Repository.ValueString(), int(state.ID.ValueInt64()))
+	})...)
 }
 
 func (r *branchRestrictionResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
@@ -715,21 +706,7 @@ func branchRestrictionConversion() drfaust92Conversion[branchRestrictionModel] {
 		typeName:     branchRestrictionType,
 		identifiedBy: []string{"workspace", "repository", "id"},
 		convert: func(ctx context.Context, old drfaust92State) (branchRestrictionModel, diag.Diagnostics) {
-			var diags diag.Diagnostics
-			var users []attr.Value
-			listed, _ := old["users"].([]any)
-			for _, user := range listed {
-				if name, ok := user.(string); ok {
-					users = append(users, types.StringValue(name))
-				}
-			}
-
-			usersSet := types.SetNull(types.StringType)
-			if len(users) > 0 {
-				var setDiags diag.Diagnostics
-				usersSet, setDiags = types.SetValue(types.StringType, users)
-				diags.Append(setDiags...)
-			}
+			users, diags := old.StringSetAt("users")
 
 			// DrFaust92 writes 0 for a kind that takes no value.
 			value := old.Int64At("value")
@@ -745,7 +722,7 @@ func branchRestrictionConversion() drfaust92Conversion[branchRestrictionModel] {
 				Pattern:                 old.StringAt("pattern"),
 				BranchType:              old.StringAt("branch_type"),
 				Value:                   value,
-				Users:                   usersSet,
+				Users:                   users,
 				PipelinesSourceBranches: types.SetNull(types.StringType),
 				ID:                      old.NumberAt("id"),
 				resourceSettings:        noSettings(ctx),

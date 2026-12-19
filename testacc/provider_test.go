@@ -294,7 +294,7 @@ func TestBackend_RefusesAWorkspaceThatIsNotEmpty(t *testing.T) {
 		{
 			name: "a webhook and two runners",
 			seed: func(b *backend) {
-				b.fake.SeedWorkspaceHook(b.seeded, fakebitbucket.NewWebhook())
+				b.fake.SeedWorkspaceWebhook(b.seeded, fakebitbucket.NewWebhook())
 				b.fake.SeedWorkspaceRunner(b.seeded, fakebitbucket.NewRunner())
 				b.fake.SeedWorkspaceRunner(b.seeded, fakebitbucket.NewRunner())
 			},

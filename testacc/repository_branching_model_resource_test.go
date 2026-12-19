@@ -363,12 +363,7 @@ func TestRepositoryBranchingModel_LeavesWhatIsOffOutOfItsPlanTimeRules(t *testin
 // modelConfig is a repository called slug in the parents' project, with its first commit, a develop
 // branch, and the test model holding the model's arguments; an empty model leaves the model out.
 func (b *backend) modelConfig(p parents, slug, model string) string {
-	config := b.providerBlock(noWaitsAgainstTheFake(b)...) +
-		resourceBlock("bitbucket_repository",
-			fmt.Sprintf("workspace = %q", b.workspace),
-			fmt.Sprintf("project_key = %q", p.projectKey),
-			fmt.Sprintf("name = %q", slug),
-		) +
+	config := b.ownRepositoryConfig(p, slug) +
 		resourceBlock("bitbucket_commit_file",
 			fmt.Sprintf("workspace = %q", b.workspace),
 			"repository = bitbucket_repository.test.slug",

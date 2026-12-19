@@ -202,10 +202,13 @@ func (p *bitbucketProvider) Resources(context.Context) []func() resource.Resourc
 		newDeploymentEnvironmentResource,
 		newDeploymentVariableResource,
 		newPipelineScheduleResource,
+		newPipelineSSHKeyPairResource,
 		newProjectResource,
 		newRepositoryBranchingModelResource,
 		newRepositoryResource,
 		newRepositoryVariableResource,
+		newWebhookResource,
+		newWorkspaceRunnerResource,
 		newWorkspaceVariableResource,
 	}
 }

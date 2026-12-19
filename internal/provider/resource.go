@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -16,9 +17,11 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 
+	"github.com/alserda-nl/go-bitbucket-cloud/client"
 	"github.com/alserda-nl/go-bitbucket-cloud/models"
 )
 
@@ -50,7 +53,7 @@ type resourceSettings struct {
 func withSettings(ctx context.Context, attributes map[string]schema.Attribute) map[string]schema.Attribute {
 	all := map[string]schema.Attribute{
 		"verify":   resourceVerifyAttribute(),
-		"timeouts": timeoutsAttribute(ctx),
+		"timeouts": timeoutsAttribute(ctx, true),
 	}
 	maps.Copy(all, attributes)
 
@@ -62,7 +65,7 @@ func withSettings(ctx context.Context, attributes map[string]schema.Attribute) m
 func noSettings(ctx context.Context) resourceSettings {
 	return resourceSettings{
 		Verify:   types.ObjectNull(resourceVerifyAttribute().GetType().(types.ObjectType).AttrTypes),
-		Timeouts: timeouts.Value{Object: types.ObjectNull(timeoutsAttribute(ctx).GetType().(timeouts.Type).AttrTypes)},
+		Timeouts: timeouts.Value{Object: types.ObjectNull(timeoutsAttribute(ctx, true).GetType().(timeouts.Type).AttrTypes)},
 	}
 }
 
@@ -103,11 +106,12 @@ func resourceVerifyAttribute() schema.Attribute {
 	}
 }
 
-// timeoutsAttribute is a resource's `timeouts = { create, update, delete }`, each more than 0.
-func timeoutsAttribute(ctx context.Context) schema.Attribute {
+// timeoutsAttribute is a resource's `timeouts = { create, update, delete }`, each more than 0, without
+// create for a resource that creates nothing.
+func timeoutsAttribute(ctx context.Context, create bool) schema.Attribute {
 	byDefault := fmt.Sprintf("%g minutes by default. %s", defaultTimeout.Minutes(), timeoutFormat)
 	attribute := timeouts.Attributes(ctx, timeouts.Opts{
-		Create:            true,
+		Create:            create,
 		Update:            true,
 		Delete:            true,
 		CreateDescription: fmt.Sprintf("How long the create may take, its reads after the write included, %s", byDefault),
@@ -162,6 +166,34 @@ func avatarLinks(avatar types.String) *models.AvatarLinks {
 	}
 
 	return &models.AvatarLinks{Avatar: models.Link{Href: avatar.ValueString()}}
+}
+
+// stateOf returns the state as a model, nil before a create, when there is none.
+func stateOf[T any](ctx context.Context, state tfsdk.State) (*T, diag.Diagnostics) {
+	if state.Raw.IsNull() {
+		return nil, nil
+	}
+
+	var model T
+	diags := state.Get(ctx, &model)
+
+	return &model, diags
+}
+
+// deleteObject runs remove within the delete's timeout and reports its error under summary, but a
+// 404: the object is gone either way.
+func (d *providerData) deleteObject(ctx context.Context, timeout timeoutOf, summary string, remove func(context.Context) error) diag.Diagnostics {
+	ctx, cancel, diags := withTimeout(ctx, "delete", timeout)
+	defer cancel()
+	if diags.HasError() {
+		return diags
+	}
+
+	if err := remove(ctx); err != nil && !errors.Is(err, client.ErrNotFound) {
+		diags.Append(callError(summary, err, d.credential))
+	}
+
+	return diags
 }
 
 // removeMissing removes an object Bitbucket no longer has from the state, so the next plan creates it.
@@ -237,9 +269,15 @@ func codeList(values []string) string {
 	for i, value := range values {
 		quoted[i] = fmt.Sprintf("`%s`", value)
 	}
-	if len(quoted) < 2 {
-		return strings.Join(quoted, "")
+
+	return orList(quoted)
+}
+
+// orList lists values for a message: "a, b or c".
+func orList(values []string) string {
+	if len(values) < 2 {
+		return strings.Join(values, "")
 	}
 
-	return fmt.Sprintf("%s or %s", strings.Join(quoted[:len(quoted)-1], ", "), quoted[len(quoted)-1])
+	return fmt.Sprintf("%s or %s", strings.Join(values[:len(values)-1], ", "), values[len(values)-1])
 }
