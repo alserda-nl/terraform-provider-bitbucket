@@ -198,6 +198,7 @@ func (r *permissionResource[M, P]) Read(ctx context.Context, req resource.ReadRe
 	model := P(&state)
 	fields := model.permission()
 	ids := model.ids()
+
 	answer, err := r.kind.read(ctx, r.data.client, ids)
 	if err != nil && !errors.Is(err, client.ErrNotFound) {
 		resp.Diagnostics.Append(callError(fmt.Sprintf("Cannot read the %s", r.name(ids)), err, r.data.credential))
@@ -271,6 +272,7 @@ func (r *permissionResource[M, P]) Delete(ctx context.Context, req resource.Dele
 	model := P(&state)
 	ids := model.ids()
 	summary := fmt.Sprintf("Cannot delete the %s", r.name(ids))
+
 	resp.Diagnostics.Append(r.data.deleteObject(ctx, model.permission().Timeouts.Delete, summary, func(ctx context.Context) error {
 		return r.kind.remove(ctx, r.data.client, ids)
 	})...)
@@ -298,6 +300,7 @@ func (r *permissionResource[M, P]) importForm() importID {
 func (r *permissionResource[M, P]) readBack(ctx context.Context, model P, written permissionAnswer) diag.Diagnostics {
 	fields := model.permission()
 	ids := model.ids()
+
 	answer, diags := verifyWriteOr(
 		ctx,
 		r.data.verify,
