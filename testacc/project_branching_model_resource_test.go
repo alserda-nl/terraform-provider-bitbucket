@@ -66,7 +66,7 @@ func TestProjectBranchingModel_IsMadeInTheApplyThatMakesItsProjectImportedAndRem
 				ImportState:                          true,
 				ImportStateVerify:                    true,
 				ImportStateVerifyIdentifierAttribute: "project_key",
-				ImportStateId:                        b.workspace + "/" + key,
+				ImportStateId:                        fmt.Sprintf("%s/%s", b.workspace, key),
 			},
 			{
 				Config: b.projectModelConfig(key, projectGitflow),
