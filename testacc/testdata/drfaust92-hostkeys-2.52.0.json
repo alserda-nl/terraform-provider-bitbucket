@@ -1,0 +1,38 @@
+{
+  "version": 4,
+  "terraform_version": "1.16.1",
+  "serial": 1,
+  "lineage": "00000000-0000-4000-8000-000000000001",
+  "outputs": {},
+  "resources": [
+    {
+      "mode": "managed",
+      "type": "bitbucket_pipeline_ssh_known_host",
+      "name": "host",
+      "provider": "provider[\"registry.terraform.io/drfaust92/bitbucket\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "hostname": "git.example.com",
+            "id": "acme/tfacc-hostkeys-2-52-0/{00000000-0000-4000-8000-000000000002}",
+            "public_key": [
+              {
+                "key": "AAAAC3NzaC1lZDI1NTE5AAAAINk0pFaUANq5MtAA2PdNzVj3Q0TCYwAWbYLm4Jg8YOWm",
+                "key_type": "ssh-ed25519",
+                "md5_fingerprint": "md5:f1:de:2b:7f:d5:35:0c:89:49:47:f9:49:00:ca:a2:de",
+                "sha256_fingerprint": "SHA256:WpcnvKW0yoIXF6onTvp2fVlag9BVZYh//pAIrQu4yBM"
+              }
+            ],
+            "repository": "tfacc-hostkeys-2-52-0",
+            "uuid": "{00000000-0000-4000-8000-000000000002}",
+            "workspace": "acme"
+          },
+          "sensitive_attributes": [],
+          "identity_schema_version": 0
+        }
+      ]
+    }
+  ],
+  "check_results": null
+}

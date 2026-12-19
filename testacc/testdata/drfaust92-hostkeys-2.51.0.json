@@ -1,0 +1,59 @@
+{
+  "version": 4,
+  "terraform_version": "1.16.1",
+  "serial": 3,
+  "lineage": "00000000-0000-4000-8000-000000000001",
+  "outputs": {},
+  "resources": [
+    {
+      "mode": "managed",
+      "type": "bitbucket_pipeline_ssh_known_host",
+      "name": "host",
+      "provider": "provider[\"registry.terraform.io/drfaust92/bitbucket\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "hostname": "git.example.com",
+            "id": "acme/tfacc-hostkeys-2-51-0/{00000000-0000-4000-8000-000000000002}",
+            "public_key": [
+              {
+                "key": "AAAAC3NzaC1lZDI1NTE5AAAAIAmnEbaY8uzp4uZgLTvCiH2TBH7w+DfiXmragv2tl59X",
+                "key_type": "ssh-ed25519",
+                "md5_fingerprint": "md5:d5:35:c8:a0:dd:20:49:f4:29:0d:ed:e3:19:d1:ba:90",
+                "sha256_fingerprint": "SHA256:vN6EYtzOys1LbOm3ub7PdXzdBu8lCsAzMXfhtrAOZCo"
+              }
+            ],
+            "repository": "tfacc-hostkeys-2-51-0",
+            "uuid": "{00000000-0000-4000-8000-000000000002}",
+            "workspace": "acme"
+          },
+          "sensitive_attributes": [],
+          "identity_schema_version": 0
+        }
+      ]
+    },
+    {
+      "mode": "managed",
+      "type": "bitbucket_ssh_key",
+      "name": "key",
+      "provider": "provider[\"registry.terraform.io/drfaust92/bitbucket\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "comment": "moved@example.com",
+            "id": "{00000000-0000-4000-8000-000000000003}/{00000000-0000-4000-8000-000000000004}",
+            "key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA7B0WT72acUO9wnM9n1jIIF2zEQm2Eqp6weUOyRXMK4 moved@example.com",
+            "label": "tfacc-moved",
+            "user": "{00000000-0000-4000-8000-000000000003}",
+            "uuid": "{00000000-0000-4000-8000-000000000004}"
+          },
+          "sensitive_attributes": [],
+          "identity_schema_version": 0
+        }
+      ]
+    }
+  ],
+  "check_results": null
+}

@@ -1,0 +1,55 @@
+{
+  "version": 4,
+  "terraform_version": "1.16.1",
+  "serial": 1,
+  "lineage": "00000000-0000-4000-8000-000000000001",
+  "outputs": {},
+  "resources": [
+    {
+      "mode": "managed",
+      "type": "bitbucket_forked_repository",
+      "name": "fork",
+      "provider": "provider[\"registry.terraform.io/drfaust92/bitbucket\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "clone_https": "https://bitbucket.org/acme/tfacc-forked-2-57-0.git",
+            "clone_ssh": "git@ssh.bitbucket.org:acme/tfacc-forked-2-57-0.git",
+            "description": "",
+            "fork_policy": "allow_forks",
+            "has_issues": false,
+            "has_wiki": false,
+            "id": "acme/tfacc-forked-2-57-0",
+            "is_private": true,
+            "language": "",
+            "link": [
+              {
+                "avatar": [
+                  {
+                    "href": "https://bytebucket.org/ravatar/%7B00000000-0000-4000-8000-000000000002%7D?ts=default"
+                  }
+                ]
+              }
+            ],
+            "name": "tfacc-forked-2-57-0",
+            "owner": "acme",
+            "parent": {
+              "owner": "acme",
+              "slug": "tfacc-forkparent-2-57-0"
+            },
+            "pipelines_enabled": false,
+            "project_key": "TFACC",
+            "scm": "git",
+            "slug": "tfacc-forked-2-57-0",
+            "uuid": "{00000000-0000-4000-8000-000000000002}",
+            "website": null
+          },
+          "sensitive_attributes": [],
+          "identity_schema_version": 0
+        }
+      ]
+    }
+  ],
+  "check_results": null
+}

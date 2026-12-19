@@ -29,6 +29,9 @@ import (
 // deployKeyType is the resource's type, the same as DrFaust92's.
 const deployKeyType = "bitbucket_deploy_key"
 
+// deployKeyNoun names a deploy key in messages.
+const deployKeyNoun = "deploy key"
+
 // smallestRSAKey is the fewest bits Bitbucket takes in an RSA key.
 const smallestRSAKey = 2048
 
@@ -102,7 +105,7 @@ func (r *deployKeyResource) Schema(ctx context.Context, _ resource.SchemaRequest
 					"any, which Bitbucket keeps apart, in `comment`. An RSA key needs at least 2048 bits. A new key makes a new " +
 					"deploy key; a new comment alone changes nothing in Bitbucket. After an import it is the key without its comment.",
 				Required:      true,
-				Validators:    []validator.String{rsaKeyLength{}},
+				Validators:    []validator.String{rsaKeyLength{what: deployKeyNoun}},
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplaceIf(newKeyReplaces, newKeyReplacesDescription, newKeyReplacesDescription)},
 			},
 			"label": schema.StringAttribute{
@@ -128,7 +131,7 @@ func (r *deployKeyResource) Schema(ctx context.Context, _ resource.SchemaRequest
 // newKeyReplacesDescription says when a change of key replaces the deploy key.
 const newKeyReplacesDescription = "A new key makes a new deploy key; a new comment alone does not."
 
-// newKeyReplaces replaces the deploy key when the key's type or base64 changes, or is not known yet.
+// newKeyReplaces replaces a key when its type or base64 changes, or is not known yet.
 func newKeyReplaces(_ context.Context, req planmodifier.StringRequest, resp *stringplanmodifier.RequiresReplaceIfFuncResponse) {
 	resp.RequiresReplace = req.PlanValue.IsUnknown() || withoutComment(req.PlanValue.ValueString()) != withoutComment(req.StateValue.ValueString())
 }
@@ -185,7 +188,7 @@ func (r *deployKeyResource) Read(ctx context.Context, req resource.ReadRequest, 
 	workspace, repository, id := state.Workspace.ValueString(), state.Repository.ValueString(), int(state.KeyID.ValueInt64())
 	key, err := r.data.client.Deployments.GetDeployKey(ctx, workspace, repository, id)
 	if errors.Is(err, client.ErrNotFound) {
-		removeMissing(ctx, resp, "deploy key", map[string]any{
+		removeMissing(ctx, resp, deployKeyNoun, map[string]any{
 			"workspace":  workspace,
 			"repository": repository,
 			"key_id":     id,
@@ -311,7 +314,7 @@ func (m deployKeyModel) name() string {
 	case !m.KeyID.IsNull() && !m.KeyID.IsUnknown():
 		return fmt.Sprintf("deploy key %d", m.KeyID.ValueInt64())
 	default:
-		return "deploy key"
+		return deployKeyNoun
 	}
 }
 
@@ -335,7 +338,10 @@ func isKeyTaken(err error) bool {
 
 // rsaKeyLength refuses an RSA key Bitbucket refuses as too short. A key it cannot read goes to
 // Bitbucket as it is, which refuses it with its own words.
-type rsaKeyLength struct{}
+type rsaKeyLength struct {
+	// what names the key in the error, such as "deploy key".
+	what string
+}
 
 func (rsaKeyLength) Description(context.Context) string {
 	return fmt.Sprintf("an RSA key has at least %d bits", smallestRSAKey)
@@ -345,14 +351,14 @@ func (v rsaKeyLength) MarkdownDescription(ctx context.Context) string {
 	return v.Description(ctx)
 }
 
-func (rsaKeyLength) ValidateString(_ context.Context, req validator.StringRequest, resp *validator.StringResponse) {
+func (v rsaKeyLength) ValidateString(_ context.Context, req validator.StringRequest, resp *validator.StringResponse) {
 	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
 		return
 	}
 
 	bits, isRSA := rsaBits(req.ConfigValue.ValueString())
 	if isRSA && bits < smallestRSAKey {
-		resp.Diagnostics.AddAttributeError(req.Path, "Invalid deploy key", fmt.Sprintf(
+		resp.Diagnostics.AddAttributeError(req.Path, fmt.Sprintf("Invalid %s", v.what), fmt.Sprintf(
 			"%s is an RSA key of %d bits; Bitbucket takes an RSA key of at least %d bits.", req.Path, bits, smallestRSAKey,
 		))
 	}
