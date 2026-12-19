@@ -1,7 +1,7 @@
 // Package testacc runs Terraform against the provider: against a fake Bitbucket of each test's own,
 // or against the test workspace when BITBUCKET_TEST_WORKSPACE and a credential are in the environment.
 // That workspace must hold no project, and so no repository, no pipeline variable, webhook or runner,
-// before the tests and after them, or the run fails.
+// and the account the tests log in with no SSH key, before the tests and after them, or the run fails.
 package testacc
 
 import (
@@ -339,7 +339,7 @@ func (b *backend) expectedWorkspace(t *testing.T) models.Workspace {
 }
 
 // checkEmpty returns an error naming what the workspace holds: its projects, which every repository
-// sits in, its pipeline variables, its webhooks and its runners.
+// sits in, its pipeline variables, its webhooks and its runners, and the login account's SSH keys.
 func (b *backend) checkEmpty(ctx context.Context) error {
 	held, err := b.held(ctx)
 	if err != nil {
@@ -351,14 +351,15 @@ func (b *backend) checkEmpty(ctx context.Context) error {
 
 	return fmt.Errorf(
 		"the test workspace is not empty: %s holds %s. A run stopped before its cleanup leaves the project %s with "+
-			"the repository %s and repositories whose slugs start with tfacc-, projects whose keys start with TFACC_, and "+
-			"workspace variables whose keys start with TFACC_; delete the repositories before their projects",
+			"the repository %s and repositories whose slugs start with tfacc-, projects whose keys start with TFACC_, "+
+			"workspace variables whose keys start with TFACC_, and SSH keys of the login account whose labels start with "+
+			"tfacc- or are empty; delete the repositories before their projects",
 		b.workspace, strings.Join(held, ", and "), testProjectKey, testRepository,
 	)
 }
 
 // held names what the workspace holds of what a run could leave: projects, which every repository
-// sits in, workspace variables, webhooks and runners.
+// sits in, workspace variables, webhooks and runners, and what the login account holds: SSH keys.
 func (b *backend) held(ctx context.Context) ([]string, error) {
 	projects, err := b.client.Workspaces.ListProjects(ctx, b.workspace)
 	if err != nil {
@@ -376,14 +377,38 @@ func (b *backend) held(ctx context.Context) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	keys, err := b.loginSSHKeys(ctx)
+	if err != nil {
+		return nil, err
+	}
 
 	var held []string
 	held = appendHeld(held, "the project", "projects", namesOf(projects, func(p models.Project) string { return p.Key }))
 	held = appendHeld(held, "the workspace variable", "workspace variables", namesOf(variables, func(v models.PipelineVariable) string { return v.Key }))
 	held = appendHeld(held, "the webhook", "webhooks", namesOf(webhooks, func(w models.WebhookSubscription) string { return cmp.Or(w.Description, w.UUID) }))
 	held = appendHeld(held, "the runner", "runners", namesOf(runners, func(r models.PipelineRunner) string { return r.Name }))
+	held = appendHeld(held, "the login account's SSH key", "SSH keys of the login account", namesOf(keys, func(k models.SSHKey) string { return cmp.Or(k.Label, k.UUID) }))
 
 	return held, nil
+}
+
+// loginSSHKeys returns the SSH keys of the account BITBUCKET_EMAIL names, the one the tests log in with,
+// which the workspace's members show; none without the address, as with another kind of credential.
+func (b *backend) loginSSHKeys(ctx context.Context) ([]models.SSHKey, error) {
+	address := os.Getenv("BITBUCKET_EMAIL")
+	if address == "" {
+		return nil, nil
+	}
+
+	members, err := b.client.Workspaces.ListMembersByEmail(ctx, b.workspace, []string{address})
+	if err != nil {
+		return nil, err
+	}
+	if len(members) != 1 {
+		return nil, errors.New("the account the tests log in with is not a member of the test workspace")
+	}
+
+	return b.client.SSH.ListKeys(ctx, members[0].User.UUID)
 }
 
 // appendHeld adds to held what a workspace holds of one kind, named one for one object and many for
