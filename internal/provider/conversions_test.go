@@ -673,6 +673,82 @@ func TestProjectDefaultReviewersConversion_ConvertsDrFaust92sProjectDefaultRevie
 	assert.Equal(t, expected, actual)
 }
 
+func TestRepositoryUserPermissionConversion_ConvertsDrFaust92sRepositoryUserPermission(t *testing.T) {
+	entry := `{"id": "Acme:website:{11111111-2222-4333-8444-555555555555}", "permission": "write", "repo_slug": "website",
+		"user_id": "{11111111-2222-4333-8444-555555555555}", "workspace": "Acme"}`
+	expected := repositoryUserPermissionModel{
+		Workspace:   types.StringValue("acme"),
+		Repository:  types.StringValue("website"),
+		userSubject: userSubject{UserID: types.StringValue("{11111111-2222-4333-8444-555555555555}")},
+		permissionFields: permissionFields{
+			Permission:       types.StringValue("write"),
+			resourceSettings: noSettings(t.Context()),
+		},
+	}
+
+	actual, diags := repositoryUserPermissionConversion().convert(t.Context(), drfaust92StateOf(t, entry))
+
+	require.Empty(t, diags)
+	assert.Equal(t, expected, actual)
+}
+
+func TestRepositoryGroupPermissionConversion_ConvertsDrFaust92sRepositoryGroupPermission(t *testing.T) {
+	entry := `{"group_slug": "developers", "id": "Acme:website:developers", "permission": "read", "repo_slug": "website",
+		"workspace": "Acme"}`
+	expected := repositoryGroupPermissionModel{
+		Workspace:    types.StringValue("acme"),
+		Repository:   types.StringValue("website"),
+		groupSubject: groupSubject{GroupSlug: types.StringValue("developers")},
+		permissionFields: permissionFields{
+			Permission:       types.StringValue("read"),
+			resourceSettings: noSettings(t.Context()),
+		},
+	}
+
+	actual, diags := repositoryGroupPermissionConversion().convert(t.Context(), drfaust92StateOf(t, entry))
+
+	require.Empty(t, diags)
+	assert.Equal(t, expected, actual)
+}
+
+func TestProjectUserPermissionConversion_ConvertsDrFaust92sProjectUserPermission(t *testing.T) {
+	entry := `{"id": "Acme:WEB:{11111111-2222-4333-8444-555555555555}", "permission": "create-repo", "project_key": "WEB",
+		"user_id": "{11111111-2222-4333-8444-555555555555}", "workspace": "Acme"}`
+	expected := projectUserPermissionModel{
+		Workspace:   types.StringValue("acme"),
+		ProjectKey:  types.StringValue("WEB"),
+		userSubject: userSubject{UserID: types.StringValue("{11111111-2222-4333-8444-555555555555}")},
+		permissionFields: permissionFields{
+			Permission:       types.StringValue("create-repo"),
+			resourceSettings: noSettings(t.Context()),
+		},
+	}
+
+	actual, diags := projectUserPermissionConversion().convert(t.Context(), drfaust92StateOf(t, entry))
+
+	require.Empty(t, diags)
+	assert.Equal(t, expected, actual)
+}
+
+func TestProjectGroupPermissionConversion_ConvertsDrFaust92sProjectGroupPermission(t *testing.T) {
+	entry := `{"group_slug": "0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f", "id": "Acme:WEB:0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f",
+		"permission": "admin", "project_key": "WEB", "workspace": "Acme"}`
+	expected := projectGroupPermissionModel{
+		Workspace:    types.StringValue("acme"),
+		ProjectKey:   types.StringValue("WEB"),
+		groupSubject: groupSubject{GroupSlug: types.StringValue("0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f")},
+		permissionFields: permissionFields{
+			Permission:       types.StringValue("admin"),
+			resourceSettings: noSettings(t.Context()),
+		},
+	}
+
+	actual, diags := projectGroupPermissionConversion().convert(t.Context(), drfaust92StateOf(t, entry))
+
+	require.Empty(t, diags)
+	assert.Equal(t, expected, actual)
+}
+
 func TestPipelineSSHKeyPairConversion_ConvertsDrFaust92sPipelineSSHKey(t *testing.T) {
 	cases := []struct {
 		name     string
