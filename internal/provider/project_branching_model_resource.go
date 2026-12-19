@@ -82,11 +82,10 @@ func (r *projectBranchingModelResource) Schema(ctx context.Context, _ resource.S
 
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "A project's branching model: its development and production branches, and the prefixes of its " +
-			"four branch types. A repository that follows its project's branching model, as `bitbucket_repository`'s " +
-			"`inherit_branching_model` true makes it, reads these settings as its own. Every write sends the whole model, with Bitbucket's default for an argument left out, so a change made outside " +
-			"Terraform shows in the next plan. Removing the resource puts back Bitbucket's default model: development on " +
-			"the main branch, production off, and each branch type on with its kind as its prefix; `default_branch_deletion` " +
-			"stays as it is. A model that changed since the last read stays, as when another " +
+			"four branch types. Every write sends the whole model, with Bitbucket's default for an argument left out, so a " +
+			"change made outside Terraform shows in the next plan. Removing the resource puts back Bitbucket's default " +
+			"model: development on the main branch, production off, and each branch type on with its kind as its prefix; " +
+			"`default_branch_deletion` stays as it is. A model that changed since the last read stays, as when another " +
 			"`bitbucket_project_branching_model` for the project wrote it earlier in the same apply. An API token needs the " +
 			"scope `admin:project:bitbucket`, also to read the model.",
 		Version:    schemaVersion,
