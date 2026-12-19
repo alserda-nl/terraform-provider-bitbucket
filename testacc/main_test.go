@@ -114,14 +114,23 @@ func untilNoError(ctx context.Context, call func(context.Context) error) error {
 }
 
 // untilShown waits until get reads an object the test made outside Terraform: Bitbucket can answer 404
-// for one for a moment after its create, to a clean-up's delete too.
+// for one for a moment after its create, to a clean-up's delete too, and a new fork 403.
 func untilShown(t *testing.T, get func(context.Context) error) {
 	t.Helper()
 
 	ctx, cancel := context.WithTimeout(t.Context(), checkTimeout)
 	defer cancel()
 
-	require.NoError(t, untilNoError(ctx, get))
+	require.NoError(t, untilNoError(ctx, func(ctx context.Context) error {
+		err := get(ctx)
+		var apiErr *client.APIError
+		if errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusForbidden && apiErr.Message == forkNotAvailable {
+			// Verify reads no 403 again, but reads again after an error of the check's own.
+			return fmt.Errorf("the new fork is not available yet: %s", apiErr.Message)
+		}
+
+		return err
+	}))
 }
 
 // checkedTestWorkspace returns the backend of the workspace BITBUCKET_TEST_WORKSPACE names, once it

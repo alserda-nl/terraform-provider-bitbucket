@@ -184,6 +184,14 @@ func (s drfaust92State) BlockAt(name string) drfaust92State {
 	return entry
 }
 
+// MapAt returns a map attribute, such as a fork's parent, nil when it is missing or not a map:
+// old.MapAt("parent").StringAt("slug").
+func (s drfaust92State) MapAt(name string) drfaust92State {
+	entries, _ := s[name].(map[string]any)
+
+	return entries
+}
+
 // StringSetAt returns the strings of a set DrFaust92 keeps as a list, such as a webhook's events, null
 // when the list is missing or holds no string.
 func (s drfaust92State) StringSetAt(name string) (types.Set, diag.Diagnostics) {

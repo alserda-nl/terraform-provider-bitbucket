@@ -383,9 +383,9 @@ func (r *variableResource[M, P]) readByUUID(ctx context.Context, model P) (*mode
 	return withUUID(variables, uuid)
 }
 
-// callAgain calls call again at settings' interval, as often as they allow, while it answers 404,
-// and returns the last call's answer. call keeps its own context, so the client's own retries of a
-// 429 or a 5xx stay on; an object every call missed is an error matching client.ErrNotFound.
+// callAgain calls call again at settings' interval, as often as they allow, while it answers 404 or
+// a new fork's 403, and returns the last answer. call keeps its own context, so the client's retries
+// of a 429 or a 5xx stay on; an object every call missed is an error matching client.ErrNotFound.
 func callAgain[T any](ctx context.Context, settings verifySettings, what string, call func() (T, error)) (T, error) {
 	var answer, none T
 	var lastErr error
@@ -395,8 +395,9 @@ func callAgain[T any](ctx context.Context, settings verifySettings, what string,
 		func(context.Context) (bool, error) {
 			calls++
 			answer, lastErr = call()
-			if errors.Is(lastErr, client.ErrNotFound) {
-				return false, lastErr
+			if errors.Is(lastErr, client.ErrNotFound) || notAvailableYet(lastErr) {
+				// Verify reads no 403 again, so a call to repeat reports no match rather than its error.
+				return false, nil
 			}
 
 			return true, nil
@@ -406,7 +407,7 @@ func callAgain[T any](ctx context.Context, settings verifySettings, what string,
 	)
 
 	if calls > 1 {
-		tflog.Debug(ctx, "bitbucket calls again after a 404", map[string]any{
+		tflog.Debug(ctx, "bitbucket calls again after a 404 or a new fork's 403", map[string]any{
 			"object": what,
 			"calls":  calls,
 			"found":  lastErr == nil,
@@ -421,6 +422,13 @@ func callAgain[T any](ctx context.Context, settings verifySettings, what string,
 	}
 
 	return answer, lastErr
+}
+
+// notAvailableYet reports whether err is the 403 a new fork answers for a few seconds after its create.
+func notAvailableYet(err error) bool {
+	var apiErr *client.APIError
+
+	return errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusForbidden && apiErr.Message == forkNotAvailable
 }
 
 // repositoryCallError returns the error of a call into a repository that callAgain repeated: a 404 at
