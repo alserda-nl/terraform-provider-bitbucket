@@ -132,7 +132,7 @@ func TestBranchRestriction_MatchesABranchTypeAndWarnsOfOneTheModelSwitchedOff(t 
 	// Not parallel: the cases share the repository's branching model.
 	b := newBackend(t)
 	p := b.parents(t)
-	switchedOff := resourceBlock("bitbucket_branching_model",
+	switchedOff := resourceBlock("bitbucket_repository_branching_model",
 		fmt.Sprintf("workspace = %q", b.workspace),
 		fmt.Sprintf("repository = %q", p.repository),
 		`branch_type = [{ kind = "feature", enabled = false }]`,
@@ -166,7 +166,7 @@ func TestBranchRestriction_MatchesABranchTypeAndWarnsOfOneTheModelSwitchedOff(t 
 			providers, warnings := recordWarnings(t, "Branch type switched off")
 			arguments := []string{`kind = "force"`, `branch_match_kind = "branching_model"`, fmt.Sprintf("branch_type = %q", testCase.branchType)}
 			if testCase.model != "" {
-				arguments = append(arguments, "depends_on = [bitbucket_branching_model.test]")
+				arguments = append(arguments, "depends_on = [bitbucket_repository_branching_model.test]")
 			}
 
 			resource.Test(t, resource.TestCase{

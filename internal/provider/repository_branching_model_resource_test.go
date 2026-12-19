@@ -18,12 +18,12 @@ import (
 )
 
 func TestWithDefaults_KeepsABranchUnknownUntilTheApplyKnowsIt(t *testing.T) {
-	config := branchingModelModel{
+	config := repositoryBranchingModelModel{
 		Development: types.ObjectUnknown(developmentTypes),
 		Production:  types.ObjectUnknown(productionTypes),
 		BranchType:  types.SetNull(branchTypeElement),
 	}
-	var plan branchingModelModel
+	var plan repositoryBranchingModelModel
 
 	diags := plan.withDefaults(config)
 
@@ -42,7 +42,7 @@ func TestReadModel_WarnsOfARepositoryThatFollowsItsProjectsModel(t *testing.T) {
 		fakebitbucket.Repository.WithProject(project),
 		fakebitbucket.Repository.WithSlug("website"),
 	))
-	models := &branchingModelResource{data: &providerData{client: fakeClient(t, fake), credential: "the fake's API token"}}
+	models := &repositoryBranchingModelResource{data: &providerData{client: fakeClient(t, fake), credential: "the fake's API token"}}
 
 	resp := readModel(t, models, "acme", "website")
 
@@ -97,7 +97,7 @@ func TestDeleteModel_PutsBackTheDefaultOnlyWhileBitbucketHasTheModelInState(t *t
 			})
 			require.NoError(t, err)
 
-			modelResource := &branchingModelResource{data: &providerData{client: bitbucket, credential: "the fake's API token"}}
+			modelResource := &repositoryBranchingModelResource{data: &providerData{client: bitbucket, credential: "the fake's API token"}}
 			state := readModel(t, modelResource, "acme", "website").State
 			if testCase.writtenSince != nil {
 				_, err := bitbucket.BranchingModel.UpdateSettings(t.Context(), "acme", "website", *testCase.writtenSince)
@@ -130,8 +130,8 @@ func modelSummary(model *models.BranchingModelSettings) string {
 	return fmt.Sprintf("development on %s, feature branches %s", development, feature.Prefix)
 }
 
-// readModel runs bitbucket_branching_model's Read as Terraform would, on a state naming the repository.
-func readModel(t *testing.T, models *branchingModelResource, workspace, repository string) *resource.ReadResponse {
+// readModel runs bitbucket_repository_branching_model's Read as Terraform would, on a state naming the repository.
+func readModel(t *testing.T, models *repositoryBranchingModelResource, workspace, repository string) *resource.ReadResponse {
 	t.Helper()
 
 	schemaResp := &resource.SchemaResponse{}

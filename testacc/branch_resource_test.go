@@ -330,7 +330,7 @@ func TestRepositoryObjects_SayWhenTheirRepositoryNeverShows(t *testing.T) {
 		{
 			name: "a branching model",
 			config: func(b *backend) string {
-				return b.repositoryResource(missing, "bitbucket_branching_model")
+				return b.repositoryResource(missing, "bitbucket_repository_branching_model")
 			},
 			method: http.MethodPut,
 			path:   "/2.0/repositories/acme/nosuchrepository/override-settings",
