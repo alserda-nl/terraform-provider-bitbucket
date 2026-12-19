@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"testing"
 
+	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/provider"
@@ -380,6 +381,36 @@ func configure(ctx context.Context, t *testing.T, arguments map[string]tftypes.V
 	p.Configure(ctx, provider.ConfigureRequest{Config: block}, resp)
 
 	return resp
+}
+
+// readDataSource runs source's Read as Terraform would, with values as its configuration's arguments.
+func readDataSource(t *testing.T, source datasource.DataSource, values map[string]tftypes.Value) *datasource.ReadResponse {
+	t.Helper()
+
+	config := dataSourceConfig(t, source, values)
+	resp := &datasource.ReadResponse{
+		State: tfsdk.State{
+			Schema: config.Schema,
+			Raw:    tftypes.NewValue(config.Raw.Type(), nil),
+		},
+	}
+	source.Read(t.Context(), datasource.ReadRequest{Config: config}, resp)
+
+	return resp
+}
+
+// dataSourceConfig returns source's configuration with values as its arguments and the rest null.
+func dataSourceConfig(t *testing.T, source datasource.DataSource, values map[string]tftypes.Value) tfsdk.Config {
+	t.Helper()
+
+	schemaResp := &datasource.SchemaResponse{}
+	source.Schema(t.Context(), datasource.SchemaRequest{}, schemaResp)
+	objectType := schemaResp.Schema.Type().TerraformType(t.Context()).(tftypes.Object)
+
+	return tfsdk.Config{
+		Schema: schemaResp.Schema,
+		Raw:    nullsBut(objectType, values),
+	}
 }
 
 // nullsBut returns an object of objectType with every attribute null except those in values.

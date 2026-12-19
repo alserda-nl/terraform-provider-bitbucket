@@ -4,41 +4,54 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
-	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/alserda-nl/go-bitbucket-cloud/fakebitbucket"
+	"github.com/alserda-nl/go-bitbucket-cloud/models"
 )
 
 func TestWorkspaceDataSource_ReadFillsTheAttributes(t *testing.T) {
 	cases := []struct {
-		name      string
-		isPrivate bool
-		expected  workspaceModel
+		name     string
+		seeded   models.Workspace
+		expected workspaceModel
 	}{
 		{
-			name:      "a private workspace",
-			isPrivate: true,
+			name: "a private workspace that enforces privacy",
+			seeded: models.Workspace{
+				ForkingMode:       models.ForkingModeInternalOnly,
+				IsPrivacyEnforced: true,
+				IsPrivate:         true,
+			},
 			expected: workspaceModel{
-				Workspace: types.StringValue("ACME"),
-				ID:        types.StringValue("{0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}"),
-				Slug:      types.StringValue("acme"),
-				Name:      types.StringValue("Acme Inc."),
-				IsPrivate: types.BoolValue(true),
+				Workspace:         types.StringValue("ACME"),
+				ID:                types.StringValue("{0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}"),
+				Slug:              types.StringValue("acme"),
+				Name:              types.StringValue("Acme Inc."),
+				IsPrivate:         types.BoolValue(true),
+				ForkingMode:       types.StringValue("internal_only"),
+				IsPrivacyEnforced: types.BoolValue(true),
+				IsPersonal:        types.BoolValue(false),
 			},
 		},
 		{
-			name:      "a public workspace",
-			isPrivate: false,
+			name: "a public personal workspace",
+			seeded: models.Workspace{
+				ForkingMode: models.ForkingModeAllowForks,
+				IsPersonal:  true,
+			},
 			expected: workspaceModel{
-				Workspace: types.StringValue("ACME"),
-				ID:        types.StringValue("{0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}"),
-				Slug:      types.StringValue("acme"),
-				Name:      types.StringValue("Acme Inc."),
-				IsPrivate: types.BoolValue(false),
+				Workspace:         types.StringValue("ACME"),
+				ID:                types.StringValue("{0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}"),
+				Slug:              types.StringValue("acme"),
+				Name:              types.StringValue("Acme Inc."),
+				IsPrivate:         types.BoolValue(false),
+				ForkingMode:       types.StringValue("allow_forks"),
+				IsPrivacyEnforced: types.BoolValue(false),
+				IsPersonal:        types.BoolValue(true),
 			},
 		},
 	}
@@ -49,7 +62,10 @@ func TestWorkspaceDataSource_ReadFillsTheAttributes(t *testing.T) {
 			workspace := fakebitbucket.NewWorkspace(fakebitbucket.Workspace.WithSlug("acme"))
 			workspace.UUID = "{0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}"
 			workspace.Name = "Acme Inc."
-			workspace.IsPrivate = testCase.isPrivate
+			workspace.ForkingMode = testCase.seeded.ForkingMode
+			workspace.IsPrivacyEnforced = testCase.seeded.IsPrivacyEnforced
+			workspace.IsPrivate = testCase.seeded.IsPrivate
+			workspace.IsPersonal = testCase.seeded.IsPersonal
 			fake.SeedWorkspace(workspace)
 
 			resp := readWorkspace(t, fake, "ACME")
@@ -107,21 +123,6 @@ func readWorkspace(t *testing.T, fake *fakebitbucket.Server, workspace string) *
 	t.Helper()
 
 	source := &workspaceDataSource{workspaces: fakeClient(t, fake).Workspaces}
-	schemaResp := &datasource.SchemaResponse{}
-	source.Schema(t.Context(), datasource.SchemaRequest{}, schemaResp)
-	objectType := schemaResp.Schema.Type().TerraformType(t.Context()).(tftypes.Object)
 
-	config := tfsdk.Config{
-		Schema: schemaResp.Schema,
-		Raw:    nullsBut(objectType, map[string]tftypes.Value{"workspace": tftypes.NewValue(tftypes.String, workspace)}),
-	}
-	resp := &datasource.ReadResponse{
-		State: tfsdk.State{
-			Schema: schemaResp.Schema,
-			Raw:    tftypes.NewValue(objectType, nil),
-		},
-	}
-	source.Read(t.Context(), datasource.ReadRequest{Config: config}, resp)
-
-	return resp
+	return readDataSource(t, source, map[string]tftypes.Value{"workspace": tftypes.NewValue(tftypes.String, workspace)})
 }

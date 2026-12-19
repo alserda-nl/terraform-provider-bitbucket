@@ -31,7 +31,10 @@ output "acme_uuid" {
 
 ### Read-Only
 
+- `forking_mode` (String) Where the workspace's repositories may be forked to, as Bitbucket documents the values: `allow_forks`, anywhere, or `internal_only`, forks of private repositories kept in the workspace and private.
 - `id` (String) The workspace's UUID, in braces.
+- `is_personal` (Boolean) Whether the workspace belongs to one user.
+- `is_privacy_enforced` (Boolean) Whether the workspace allows no public content, such as a public repository.
 - `is_private` (Boolean) Whether the workspace is private.
 - `name` (String) The workspace's name as Bitbucket shows it, which need not be its slug.
 - `slug` (String) The workspace's slug, in lowercase, also when `workspace` names it in capitals.
