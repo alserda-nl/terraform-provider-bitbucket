@@ -215,6 +215,7 @@ func (p *bitbucketProvider) Resources(context.Context) []func() resource.Resourc
 		newRepositoryUserPermissionResource,
 		newRepositoryVariableResource,
 		newUserSSHKeyResource,
+		newPipelineSSHKnownHostResource,
 		newWebhookResource,
 		newWorkspaceRunnerResource,
 		newWorkspaceVariableResource,
