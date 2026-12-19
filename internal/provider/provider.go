@@ -217,6 +217,7 @@ func (p *bitbucketProvider) Resources(context.Context) []func() resource.Resourc
 
 func (p *bitbucketProvider) DataSources(context.Context) []func() datasource.DataSource {
 	return []func() datasource.DataSource{
+		newWebhookEventsDataSource,
 		newWorkspaceDataSource,
 		newWorkspaceMembersDataSource,
 	}
