@@ -1,0 +1,90 @@
+{
+  "version": 4,
+  "terraform_version": "1.16.1",
+  "serial": 5,
+  "lineage": "00000000-0000-4000-8000-000000000001",
+  "outputs": {},
+  "resources": [
+    {
+      "mode": "managed",
+      "type": "bitbucket_project_group_permission",
+      "name": "permission",
+      "provider": "provider[\"registry.terraform.io/drfaust92/bitbucket\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "group_slug": "00000000-0000-4000-8000-000000000002",
+            "id": "acme:PERMISSIONS2520:00000000-0000-4000-8000-000000000002",
+            "permission": "write",
+            "project_key": "PERMISSIONS2520",
+            "workspace": "acme"
+          },
+          "sensitive_attributes": [],
+          "identity_schema_version": 0
+        }
+      ]
+    },
+    {
+      "mode": "managed",
+      "type": "bitbucket_project_user_permission",
+      "name": "permission",
+      "provider": "provider[\"registry.terraform.io/drfaust92/bitbucket\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "id": "acme:PERMISSIONS2520:{00000000-0000-4000-8000-000000000003}",
+            "permission": "create-repo",
+            "project_key": "PERMISSIONS2520",
+            "user_id": "{00000000-0000-4000-8000-000000000003}",
+            "workspace": "acme"
+          },
+          "sensitive_attributes": [],
+          "identity_schema_version": 0
+        }
+      ]
+    },
+    {
+      "mode": "managed",
+      "type": "bitbucket_repository_group_permission",
+      "name": "permission",
+      "provider": "provider[\"registry.terraform.io/drfaust92/bitbucket\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "group_slug": "00000000-0000-4000-8000-000000000002",
+            "id": "acme:moved-permissions-2-52-0:00000000-0000-4000-8000-000000000002",
+            "permission": "read",
+            "repo_slug": "moved-permissions-2-52-0",
+            "workspace": "acme"
+          },
+          "sensitive_attributes": [],
+          "identity_schema_version": 0
+        }
+      ]
+    },
+    {
+      "mode": "managed",
+      "type": "bitbucket_repository_user_permission",
+      "name": "permission",
+      "provider": "provider[\"registry.terraform.io/drfaust92/bitbucket\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "id": "acme:moved-permissions-2-52-0:{00000000-0000-4000-8000-000000000003}",
+            "permission": "write",
+            "repo_slug": "moved-permissions-2-52-0",
+            "user_id": "{00000000-0000-4000-8000-000000000003}",
+            "workspace": "acme"
+          },
+          "sensitive_attributes": [],
+          "identity_schema_version": 0
+        }
+      ]
+    }
+  ],
+  "check_results": null
+}
