@@ -116,21 +116,12 @@ func (d *webhookEventsDataSource) Read(ctx context.Context, req datasource.ReadR
 
 // webhookEventsOf returns the events set of the listed events.
 func webhookEventsOf(listed []models.WebhookEvent) (types.Set, diag.Diagnostics) {
-	var diags diag.Diagnostics
-	elements := make([]attr.Value, 0, len(listed))
-	for _, event := range listed {
-		element, elementDiags := types.ObjectValue(webhookEventTypes, map[string]attr.Value{
+	return objectSet(webhookEventTypes, listed, func(event models.WebhookEvent) map[string]attr.Value {
+		return map[string]attr.Value{
 			"event":       types.StringValue(event.Event),
 			"category":    types.StringValue(event.Category),
 			"label":       types.StringValue(event.Label),
 			"description": types.StringValue(event.Description),
-		})
-		diags.Append(elementDiags...)
-		elements = append(elements, element)
-	}
-
-	events, setDiags := types.SetValue(types.ObjectType{AttrTypes: webhookEventTypes}, elements)
-	diags.Append(setDiags...)
-
-	return events, diags
+		}
+	})
 }

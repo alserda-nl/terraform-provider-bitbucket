@@ -128,20 +128,11 @@ func (d *currentUserDataSource) Read(ctx context.Context, _ datasource.ReadReque
 
 // emailsOf returns the email set of the listed addresses.
 func emailsOf(listed []models.Email) (types.Set, diag.Diagnostics) {
-	var diags diag.Diagnostics
-	elements := make([]attr.Value, 0, len(listed))
-	for _, email := range listed {
-		element, elementDiags := types.ObjectValue(emailTypes, map[string]attr.Value{
+	return objectSet(emailTypes, listed, func(email models.Email) map[string]attr.Value {
+		return map[string]attr.Value{
 			"email":        types.StringValue(email.Email),
 			"is_primary":   types.BoolValue(email.IsPrimary),
 			"is_confirmed": types.BoolValue(email.IsConfirmed),
-		})
-		diags.Append(elementDiags...)
-		elements = append(elements, element)
-	}
-
-	email, setDiags := types.SetValue(types.ObjectType{AttrTypes: emailTypes}, elements)
-	diags.Append(setDiags...)
-
-	return email, diags
+		}
+	})
 }
