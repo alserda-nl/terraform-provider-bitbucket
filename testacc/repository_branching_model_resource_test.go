@@ -18,7 +18,7 @@ import (
 )
 
 // modelAddress is the test branching model's address in the configuration.
-const modelAddress = "bitbucket_branching_model.test"
+const modelAddress = "bitbucket_repository_branching_model.test"
 
 // gitflow is a model naming the develop branch, with production on the main branch and other prefixes.
 const gitflow = `development = { name = bitbucket_branch.test.name }
@@ -29,7 +29,7 @@ const gitflow = `development = { name = bitbucket_branch.test.name }
   ]
   default_branch_deletion = true`
 
-func TestBranchingModel_IsMadeInTheApplyThatMakesItsRepositoryAndBranch(t *testing.T) {
+func TestRepositoryBranchingModel_IsMadeInTheApplyThatMakesItsRepositoryAndBranch(t *testing.T) {
 	t.Parallel()
 	b := newBackend(t)
 	p := b.parents(t)
@@ -88,7 +88,7 @@ func TestBranchingModel_IsMadeInTheApplyThatMakesItsRepositoryAndBranch(t *testi
 	})
 }
 
-func TestBranchingModel_TakesABranchThatIsKnownOnlyAtTheApply(t *testing.T) {
+func TestRepositoryBranchingModel_TakesABranchThatIsKnownOnlyAtTheApply(t *testing.T) {
 	t.Parallel()
 	b := newBackend(t)
 	p := b.parents(t)
@@ -113,7 +113,7 @@ resource "terraform_data" "development" {
 	})
 }
 
-func TestBranchingModel_SaysAFailedWriteLeftTheRepositoryOffItsProjectsModel(t *testing.T) {
+func TestRepositoryBranchingModel_SaysAFailedWriteLeftTheRepositoryOffItsProjectsModel(t *testing.T) {
 	t.Parallel()
 	b := newBackend(t)
 	p := b.parents(t)
@@ -134,7 +134,7 @@ func TestBranchingModel_SaysAFailedWriteLeftTheRepositoryOffItsProjectsModel(t *
 	})
 }
 
-func TestBranchingModel_TurnsEveryTypeOffAndLeavesDefaultBranchDeletionAsBitbucketHasIt(t *testing.T) {
+func TestRepositoryBranchingModel_TurnsEveryTypeOffAndLeavesDefaultBranchDeletionAsBitbucketHasIt(t *testing.T) {
 	t.Parallel()
 	b := newBackend(t)
 	p := b.parents(t)
@@ -162,7 +162,7 @@ func TestBranchingModel_TurnsEveryTypeOffAndLeavesDefaultBranchDeletionAsBitbuck
 	})
 }
 
-func TestBranchingModel_WarnsOfADevelopmentBranchDeletedOutsideTerraform(t *testing.T) {
+func TestRepositoryBranchingModel_WarnsOfADevelopmentBranchDeletedOutsideTerraform(t *testing.T) {
 	t.Parallel()
 	b := newBackend(t)
 	p := b.parents(t)
@@ -195,7 +195,7 @@ func TestBranchingModel_WarnsOfADevelopmentBranchDeletedOutsideTerraform(t *test
 	})
 }
 
-func TestBranchingModel_ShowsARepositoryThatFollowsItsProjectAndAChangeMadeOutsideTerraform(t *testing.T) {
+func TestRepositoryBranchingModel_ShowsARepositoryThatFollowsItsProjectAndAChangeMadeOutsideTerraform(t *testing.T) {
 	t.Parallel()
 	b := newBackend(t)
 	p := b.parents(t)
@@ -246,7 +246,7 @@ func TestBranchingModel_ShowsARepositoryThatFollowsItsProjectAndAChangeMadeOutsi
 	})
 }
 
-func TestBranchingModel_RefusesAtPlanTimeWhatBitbucketWouldRefuse(t *testing.T) {
+func TestRepositoryBranchingModel_RefusesAtPlanTimeWhatBitbucketWouldRefuse(t *testing.T) {
 	t.Parallel()
 	b := newBackend(t)
 	p := b.parents(t)
@@ -301,7 +301,7 @@ func TestBranchingModel_RefusesAtPlanTimeWhatBitbucketWouldRefuse(t *testing.T) 
 				ProtoV6ProviderFactories: factories(t),
 				Steps: []resource.TestStep{
 					{
-						Config: b.providerBlock() + resourceBlock("bitbucket_branching_model",
+						Config: b.providerBlock() + resourceBlock("bitbucket_repository_branching_model",
 							fmt.Sprintf("workspace = %q", b.workspace),
 							fmt.Sprintf("repository = %q", p.repository),
 							testCase.model,
@@ -315,7 +315,7 @@ func TestBranchingModel_RefusesAtPlanTimeWhatBitbucketWouldRefuse(t *testing.T) 
 	}
 }
 
-func TestBranchingModel_LeavesWhatIsOffOutOfItsPlanTimeRules(t *testing.T) {
+func TestRepositoryBranchingModel_LeavesWhatIsOffOutOfItsPlanTimeRules(t *testing.T) {
 	t.Parallel()
 	b := newBackend(t)
 	p := b.parents(t)
@@ -346,7 +346,7 @@ func TestBranchingModel_LeavesWhatIsOffOutOfItsPlanTimeRules(t *testing.T) {
 				ProtoV6ProviderFactories: factories(t),
 				Steps: []resource.TestStep{
 					{
-						Config: b.providerBlock() + resourceBlock("bitbucket_branching_model",
+						Config: b.providerBlock() + resourceBlock("bitbucket_repository_branching_model",
 							fmt.Sprintf("workspace = %q", b.workspace),
 							fmt.Sprintf("repository = %q", p.repository),
 							testCase.model,
@@ -381,7 +381,7 @@ func (b *backend) modelConfig(p parents, slug, model string) string {
 		return config
 	}
 
-	return config + resourceBlock("bitbucket_branching_model",
+	return config + resourceBlock("bitbucket_repository_branching_model",
 		fmt.Sprintf("workspace = %q", b.workspace),
 		"repository = bitbucket_repository.test.slug",
 		model,

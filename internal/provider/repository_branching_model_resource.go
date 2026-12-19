@@ -26,8 +26,8 @@ import (
 	"github.com/alserda-nl/go-bitbucket-cloud/models"
 )
 
-// branchingModelType is the resource's type, the same as DrFaust92's.
-const branchingModelType = "bitbucket_branching_model"
+// repositoryBranchingModelType is the resource's type, the same as DrFaust92's.
+const repositoryBranchingModelType = "bitbucket_repository_branching_model"
 
 // prefixLimit is the longest prefix the provider sends for a branch type.
 const prefixLimit = 255
@@ -74,9 +74,9 @@ var branchTypeTypes = map[string]attr.Type{
 //nolint:gochecknoglobals // a fixed table of the schema's
 var branchTypeElement = types.ObjectType{AttrTypes: branchTypeTypes}
 
-// branchingModelModel is bitbucket_branching_model's arguments and attributes. An argument left out
+// repositoryBranchingModelModel is bitbucket_repository_branching_model's arguments and attributes. An argument left out
 // stands for Bitbucket's default, which the provider sends.
-type branchingModelModel struct {
+type repositoryBranchingModelModel struct {
 	// Workspace is the workspace the repository is in.
 	Workspace types.String `tfsdk:"workspace"`
 	// Repository is the slug of the repository the model is of.
@@ -100,24 +100,23 @@ var _ interface {
 	resource.ResourceWithModifyPlan
 	resource.ResourceWithImportState
 	resource.ResourceWithMoveState
-	resource.ResourceWithUpgradeState
-} = (*branchingModelResource)(nil)
+} = (*repositoryBranchingModelResource)(nil)
 
-// branchingModelResource is bitbucket_branching_model.
-type branchingModelResource struct {
+// repositoryBranchingModelResource is bitbucket_repository_branching_model.
+type repositoryBranchingModelResource struct {
 	// data is the provider's data: the client and the verify defaults.
 	data *providerData
 }
 
-// newBranchingModelResource is bitbucket_branching_model.
-func newBranchingModelResource() resource.Resource {
-	return &branchingModelResource{}
+// newRepositoryBranchingModelResource is bitbucket_repository_branching_model.
+func newRepositoryBranchingModelResource() resource.Resource {
+	return &repositoryBranchingModelResource{}
 }
 
-// branchingModelImportID is the model's import id, DrFaust92's form too.
-func branchingModelImportID() importID {
+// repositoryBranchingModelImportID is the model's import id, DrFaust92's form too.
+func repositoryBranchingModelImportID() importID {
 	return importID{
-		resourceType: branchingModelType,
+		resourceType: repositoryBranchingModelType,
 		parts: []importPart{
 			{attribute: "workspace", slug: true},
 			{attribute: "repository"},
@@ -125,11 +124,11 @@ func branchingModelImportID() importID {
 	}
 }
 
-func (r *branchingModelResource) Metadata(_ context.Context, _ resource.MetadataRequest, resp *resource.MetadataResponse) {
-	resp.TypeName = branchingModelType
+func (r *repositoryBranchingModelResource) Metadata(_ context.Context, _ resource.MetadataRequest, resp *resource.MetadataResponse) {
+	resp.TypeName = repositoryBranchingModelType
 }
 
-func (r *branchingModelResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
+func (r *repositoryBranchingModelResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "A repository's branching model: its development and production branches, and the prefixes of " +
 			"its four branch types. Every write sends the whole model, with Bitbucket's default for an argument left out, so " +
@@ -139,7 +138,7 @@ func (r *branchingModelResource) Schema(ctx context.Context, _ resource.SchemaRe
 			"Removing the resource puts back Bitbucket's default model: development on the main branch, production off, and " +
 			"each branch type on with its kind as its prefix; the repository keeps a model of its own, and " +
 			"`default_branch_deletion` stays as it is; a branch restriction on the production branch then applies to no " +
-			"branch. A model that changed since the last read stays, as when another `bitbucket_branching_model` for the " +
+			"branch. A model that changed since the last read stays, as when another `bitbucket_repository_branching_model` for the " +
 			"repository wrote it earlier in the same apply. An API token needs the scope `admin:repository:bitbucket`.",
 		Version: schemaVersion,
 		Attributes: withSettings(ctx, map[string]schema.Attribute{
@@ -229,13 +228,13 @@ func branchTypeAttribute() schema.Attribute {
 	}
 }
 
-func (r *branchingModelResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
+func (r *repositoryBranchingModelResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
 	r.data = withCredential(req.ProviderData, &resp.Diagnostics)
 }
 
 // ValidateConfig refuses at plan time what Bitbucket refuses at apply.
-func (r *branchingModelResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
-	var config branchingModelModel
+func (r *repositoryBranchingModelResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	var config repositoryBranchingModelModel
 	resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -252,12 +251,12 @@ func (r *branchingModelResource) ValidateConfig(ctx context.Context, req resourc
 // ModifyPlan plans what the configuration leaves out at Bitbucket's defaults, and warns of a configured
 // branch Bitbucket did not find at the last read: it refuses a model naming one, unless the apply makes
 // the branch first.
-func (r *branchingModelResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+func (r *repositoryBranchingModelResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
 	if req.Plan.Raw.IsNull() {
 		return
 	}
 
-	var config, plan branchingModelModel
+	var config, plan repositoryBranchingModelModel
 	resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	if resp.Diagnostics.HasError() {
@@ -266,7 +265,7 @@ func (r *branchingModelResource) ModifyPlan(ctx context.Context, req resource.Mo
 
 	resp.Diagnostics.Append(plan.withDefaults(config)...)
 	if !req.State.Raw.IsNull() {
-		var state branchingModelModel
+		var state repositoryBranchingModelModel
 		resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 		if plan.makesTheBranchTypesOf(state) {
 			plan.BranchType = state.BranchType
@@ -298,8 +297,8 @@ func (r *branchingModelResource) ModifyPlan(ctx context.Context, req resource.Mo
 	}
 }
 
-func (r *branchingModelResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
-	var plan branchingModelModel
+func (r *repositoryBranchingModelResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
+	var plan repositoryBranchingModelModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -317,8 +316,8 @@ func (r *branchingModelResource) Create(ctx context.Context, req resource.Create
 	}
 }
 
-func (r *branchingModelResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
-	var state branchingModelModel
+func (r *repositoryBranchingModelResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
+	var state repositoryBranchingModelModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -357,8 +356,8 @@ func (r *branchingModelResource) Read(ctx context.Context, req resource.ReadRequ
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
 }
 
-func (r *branchingModelResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	var plan branchingModelModel
+func (r *repositoryBranchingModelResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+	var plan repositoryBranchingModelModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	only, diags := settingsOnly(ctx, req)
 	resp.Diagnostics.Append(diags...)
@@ -380,8 +379,8 @@ func (r *branchingModelResource) Update(ctx context.Context, req resource.Update
 
 // Delete puts back Bitbucket's default model unless it changed since the last read, as when another
 // resource wrote it; default_branch_deletion stays, as Bitbucket ignores null.
-func (r *branchingModelResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
-	var state branchingModelModel
+func (r *repositoryBranchingModelResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
+	var state repositoryBranchingModelModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -414,36 +413,32 @@ func (r *branchingModelResource) Delete(ctx context.Context, req resource.Delete
 		return
 	}
 
-	defaults := branchingModelModel{Workspace: state.Workspace, Repository: state.Repository}
+	defaults := repositoryBranchingModelModel{Workspace: state.Workspace, Repository: state.Repository}
 	_, err = r.data.client.BranchingModel.UpdateSettings(ctx, workspace, repository, defaults.update())
 	if err != nil && !errors.Is(err, client.ErrNotFound) {
 		resp.Diagnostics.Append(callError(fmt.Sprintf("Cannot put back the default branching model of repository %s", repository), err, r.data.credential))
 	}
 }
 
-func (r *branchingModelResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	branchingModelImportID().importState(ctx, req, resp)
+func (r *repositoryBranchingModelResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	repositoryBranchingModelImportID().importState(ctx, req, resp)
 }
 
-// MoveState moves DrFaust92's bitbucket_branching_model through a moved block.
-func (r *branchingModelResource) MoveState(context.Context) []resource.StateMover {
-	return branchingModelConversion().movers()
-}
-
-// UpgradeState converts DrFaust92's bitbucket_branching_model after a provider switch.
-func (r *branchingModelResource) UpgradeState(context.Context) map[int64]resource.StateUpgrader {
-	return branchingModelConversion().upgraders()
+// MoveState moves DrFaust92's bitbucket_branching_model; there is no UpgradeState, as DrFaust92 has no
+// type of this name.
+func (r *repositoryBranchingModelResource) MoveState(context.Context) []resource.StateMover {
+	return repositoryBranchingModelConversion().movers()
 }
 
 // importForm returns the resource's import id form, for the documentation's test.
-func (r *branchingModelResource) importForm() importID {
-	return branchingModelImportID()
+func (r *repositoryBranchingModelResource) importForm() importID {
+	return repositoryBranchingModelImportID()
 }
 
 // write switches the repository to a model of its own, sends the whole model, reads it back, sets the
 // default_branch_deletion the plan does not know, and reports whether the write went well. The calls
 // go out again while they answer 404, as a repository can straight after its create.
-func (r *branchingModelResource) write(ctx context.Context, plan *branchingModelModel, diags *diag.Diagnostics) bool {
+func (r *repositoryBranchingModelResource) write(ctx context.Context, plan *repositoryBranchingModelModel, diags *diag.Diagnostics) bool {
 	settings, settingsDiags := r.data.verify.overriddenBy(ctx, plan.Verify)
 	diags.Append(settingsDiags...)
 	if diags.HasError() {
@@ -630,7 +625,7 @@ type modelBranch struct {
 }
 
 // branches returns the model's development and production branches.
-func (m branchingModelModel) branches() []modelBranch {
+func (m repositoryBranchingModelModel) branches() []modelBranch {
 	return []modelBranch{
 		{
 			attribute: "development",
@@ -646,7 +641,7 @@ func (m branchingModelModel) branches() []modelBranch {
 }
 
 // productionOn reports whether the configured production branch is on, which it is not by default.
-func (m branchingModelModel) productionOn() bool {
+func (m repositoryBranchingModelModel) productionOn() bool {
 	enabled := branchSettingsOf(m.Production).enabled
 
 	return !enabled.IsNull() && !enabled.IsUnknown() && enabled.ValueBool()
@@ -675,7 +670,7 @@ type configuredBranchType struct {
 }
 
 // branchTypes returns the configured branch types in the order configured, each with its defaults.
-func (m branchingModelModel) branchTypes() []configuredBranchType {
+func (m repositoryBranchingModelModel) branchTypes() []configuredBranchType {
 	var configured []configuredBranchType
 	for _, element := range m.BranchType.Elements() {
 		object, ok := element.(types.Object)
@@ -702,7 +697,7 @@ func (m branchingModelModel) branchTypes() []configuredBranchType {
 
 // makesTheBranchTypesOf reports whether the model makes the same four branch types as state, which may
 // hold a kind the model leaves out at its default, so a model Bitbucket already holds plans nothing.
-func (m branchingModelModel) makesTheBranchTypesOf(state branchingModelModel) bool {
+func (m repositoryBranchingModelModel) makesTheBranchTypesOf(state repositoryBranchingModelModel) bool {
 	if m.BranchType.IsUnknown() || state.BranchType.IsNull() {
 		return false
 	}
@@ -716,7 +711,7 @@ func (m branchingModelModel) makesTheBranchTypesOf(state branchingModelModel) bo
 }
 
 // allBranchTypes returns the four branch types as a write sends them: as configured, or at the default.
-func (m branchingModelModel) allBranchTypes() []models.BranchType {
+func (m repositoryBranchingModelModel) allBranchTypes() []models.BranchType {
 	configured := make([]models.BranchType, 0, len(branchTypeKinds))
 	for _, typed := range m.branchTypes() {
 		configured = append(configured, models.BranchType{
@@ -730,7 +725,7 @@ func (m branchingModelModel) allBranchTypes() []models.BranchType {
 }
 
 // update is the whole model as a write sends it.
-func (m branchingModelModel) update() models.BranchingModelSettingsUpdate {
+func (m repositoryBranchingModelModel) update() models.BranchingModelSettingsUpdate {
 	update := models.BranchingModelSettingsUpdate{
 		BranchTypes: m.allBranchTypes(),
 		Development: branchSettingsOf(m.Development).branchUpdate(false),
@@ -753,7 +748,7 @@ type branchProblem struct {
 
 // branchProblems returns what Bitbucket would refuse of the development branch, and of the production
 // branch when it is on: use_mainbranch true next to a name, or false without one.
-func (m branchingModelModel) branchProblems() []branchProblem {
+func (m repositoryBranchingModelModel) branchProblems() []branchProblem {
 	var problems []branchProblem
 	for _, branch := range m.branches() {
 		useMainBranch, name := branch.settings.useMainBranch, branch.settings.name
@@ -777,7 +772,7 @@ func (m branchingModelModel) branchProblems() []branchProblem {
 
 // branchTypeProblems returns what Bitbucket would refuse of the branch types: a kind twice, and of an
 // enabled type a prefix that is empty, holds a *, is too long, or starts with another enabled type's.
-func (m branchingModelModel) branchTypeProblems() []string {
+func (m repositoryBranchingModelModel) branchTypeProblems() []string {
 	configured := m.branchTypes()
 	if slices.ContainsFunc(configured, func(t configuredBranchType) bool { return !t.known }) {
 		return nil
@@ -825,7 +820,7 @@ func (m branchingModelModel) branchTypeProblems() []string {
 }
 
 // answered sets the model from Bitbucket's answer, keeping branch_does_not_exist, which it ignores.
-func (m *branchingModelModel) answered(model *models.BranchingModelSettings) diag.Diagnostics {
+func (m *repositoryBranchingModelModel) answered(model *models.BranchingModelSettings) diag.Diagnostics {
 	var diags, objectDiags diag.Diagnostics
 	m.Development, objectDiags = types.ObjectValue(developmentTypes, map[string]attr.Value{
 		"name":                  answeredName(model.Development),
@@ -853,7 +848,7 @@ func (m *branchingModelModel) answered(model *models.BranchingModelSettings) dia
 // answeredBranchTypes returns the branch types the state holds: the kinds it held, and any other that
 // Bitbucket answers otherwise than its default, so a configuration naming some kinds plans nothing for
 // the others.
-func (m branchingModelModel) answeredBranchTypes(answered []models.BranchType) (types.Set, diag.Diagnostics) {
+func (m repositoryBranchingModelModel) answeredBranchTypes(answered []models.BranchType) (types.Set, diag.Diagnostics) {
 	held := map[string]bool{}
 	for _, typed := range m.branchTypes() {
 		held[typed.kind] = true
@@ -927,7 +922,7 @@ func answeredDeletion(model *models.BranchingModelSettings) types.Bool {
 
 // withDefaults sets in the plan what config leaves out, at Bitbucket's defaults: the development branch
 // on the main branch, production off, and a branch type on with its kind and a slash as its prefix.
-func (m *branchingModelModel) withDefaults(config branchingModelModel) diag.Diagnostics {
+func (m *repositoryBranchingModelModel) withDefaults(config repositoryBranchingModelModel) diag.Diagnostics {
 	var diags, objectDiags diag.Diagnostics
 	development := branchSettingsOf(config.Development)
 	m.Development, objectDiags = types.ObjectValue(developmentTypes, map[string]attr.Value{
@@ -1016,15 +1011,15 @@ func invalidBranches(model *models.BranchingModelSettings) []string {
 	return invalid
 }
 
-// branchingModelConversion converts DrFaust92's bitbucket_branching_model: owner becomes workspace and
+// repositoryBranchingModelConversion converts DrFaust92's bitbucket_branching_model: owner becomes workspace and
 // the blocks become nested attributes; the first read replaces what Bitbucket answers otherwise.
-func branchingModelConversion() drfaust92Conversion[branchingModelModel] {
-	return drfaust92Conversion[branchingModelModel]{
-		typeName:     branchingModelType,
+func repositoryBranchingModelConversion() drfaust92Conversion[repositoryBranchingModelModel] {
+	return drfaust92Conversion[repositoryBranchingModelModel]{
+		typeName:     "bitbucket_branching_model",
 		identifiedBy: []string{"workspace", "repository"},
-		convert: func(ctx context.Context, old drfaust92State) (branchingModelModel, diag.Diagnostics) {
+		convert: func(ctx context.Context, old drfaust92State) (repositoryBranchingModelModel, diag.Diagnostics) {
 			var diags diag.Diagnostics
-			model := branchingModelModel{
+			model := repositoryBranchingModelModel{
 				Workspace:             old.WorkspaceAt("owner"),
 				Repository:            old.StringAt("repository"),
 				Development:           types.ObjectNull(developmentTypes),

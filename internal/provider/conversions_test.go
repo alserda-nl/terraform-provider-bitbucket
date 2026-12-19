@@ -187,11 +187,11 @@ func TestCommitFileConversion_ConvertsDrFaust92sCommitFile(t *testing.T) {
 	}
 }
 
-func TestBranchingModelConversion_ConvertsDrFaust92sBranchingModel(t *testing.T) {
+func TestRepositoryBranchingModelConversion_ConvertsDrFaust92sBranchingModel(t *testing.T) {
 	cases := []struct {
 		name     string
 		entry    string
-		expected branchingModelModel
+		expected repositoryBranchingModelModel
 	}{
 		{
 			name: "gitflow, with every block",
@@ -199,7 +199,7 @@ func TestBranchingModelConversion_ConvertsDrFaust92sBranchingModel(t *testing.T)
 				"default_branch_deletion": false, "id": "acme/website", "owner": "Acme", "repository": "website",
 				"development": [{"branch_does_not_exist": false, "is_valid": true, "name": "develop", "use_mainbranch": false}],
 				"production": [{"branch_does_not_exist": true, "enabled": true, "is_valid": true, "name": "", "use_mainbranch": true}]}`,
-			expected: branchingModelModel{
+			expected: repositoryBranchingModelModel{
 				Workspace:  types.StringValue("acme"),
 				Repository: types.StringValue("website"),
 				Development: types.ObjectValueMust(developmentTypes, map[string]attr.Value{
@@ -233,7 +233,7 @@ func TestBranchingModelConversion_ConvertsDrFaust92sBranchingModel(t *testing.T)
 			name: "without production or branch types",
 			entry: `{"branch_type": [], "id": "acme/website", "owner": "acme", "repository": "website", "production": [],
 				"development": [{"branch_does_not_exist": false, "is_valid": true, "name": "", "use_mainbranch": true}]}`,
-			expected: branchingModelModel{
+			expected: repositoryBranchingModelModel{
 				Workspace:  types.StringValue("acme"),
 				Repository: types.StringValue("website"),
 				Development: types.ObjectValueMust(developmentTypes, map[string]attr.Value{
@@ -251,7 +251,7 @@ func TestBranchingModelConversion_ConvertsDrFaust92sBranchingModel(t *testing.T)
 
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
-			actual, diags := branchingModelConversion().convert(t.Context(), drfaust92StateOf(t, testCase.entry))
+			actual, diags := repositoryBranchingModelConversion().convert(t.Context(), drfaust92StateOf(t, testCase.entry))
 
 			require.Empty(t, diags)
 			assert.Equal(t, testCase.expected, actual)

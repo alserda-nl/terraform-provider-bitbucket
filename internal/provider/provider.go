@@ -197,7 +197,6 @@ func (p *bitbucketProvider) Resources(context.Context) []func() resource.Resourc
 	return []func() resource.Resource{
 		newBranchResource,
 		newBranchRestrictionResource,
-		newBranchingModelResource,
 		newCommitFileResource,
 		newDeployKeyResource,
 		newDeploymentEnvironmentResource,
@@ -205,6 +204,7 @@ func (p *bitbucketProvider) Resources(context.Context) []func() resource.Resourc
 		newPipelineScheduleResource,
 		newPipelineSSHKeyPairResource,
 		newProjectResource,
+		newRepositoryBranchingModelResource,
 		newRepositoryResource,
 		newRepositoryVariableResource,
 		newWebhookResource,

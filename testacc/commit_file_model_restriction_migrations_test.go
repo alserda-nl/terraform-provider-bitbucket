@@ -167,8 +167,9 @@ func branchesOurs(workspace, slug, branch string, values movedValues) []migrated
 			},
 		},
 		{
-			resourceType: "bitbucket_branching_model",
-			name:         "model",
+			resourceType:  "bitbucket_repository_branching_model",
+			drfaust92Type: "bitbucket_branching_model",
+			name:          "model",
 			arguments: []string{
 				fmt.Sprintf("workspace   = %q", workspace),
 				fmt.Sprintf("repository  = %q", slug),

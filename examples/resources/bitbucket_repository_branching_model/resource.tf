@@ -16,7 +16,7 @@ resource "bitbucket_branch" "develop" {
 
 # Development on develop, made in the same apply; production on the main branch; release
 # branches off. The feature, bugfix and hotfix types keep Bitbucket's defaults.
-resource "bitbucket_branching_model" "website" {
+resource "bitbucket_repository_branching_model" "website" {
   workspace  = "acme"
   repository = "website"
 
