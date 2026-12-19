@@ -197,7 +197,7 @@ func (r *webhookResource) Create(ctx context.Context, req resource.CreateRequest
 	// The create goes out again while it answers 404, as a repository can straight after its create.
 	var lost bool
 	created, err := callAgain(ctx, settings, plan.name(), func() (*models.WebhookSubscription, error) {
-		webhook, err := r.data.client.Webhooks.CreateRepositoryHook(ctx, workspace, repository, request)
+		webhook, err := r.data.client.Webhooks.CreateRepositoryWebhook(ctx, workspace, repository, request)
 		lost = answerLost(err)
 
 		return webhook, err
@@ -220,7 +220,7 @@ func (r *webhookResource) Read(ctx context.Context, req resource.ReadRequest, re
 	}
 
 	workspace, repository, uuid := state.Workspace.ValueString(), state.Repository.ValueString(), state.UUID.ValueString()
-	webhook, err := r.data.client.Webhooks.GetRepositoryHook(ctx, workspace, repository, uuid)
+	webhook, err := r.data.client.Webhooks.GetRepositoryWebhook(ctx, workspace, repository, uuid)
 	if errors.Is(err, client.ErrNotFound) {
 		removeMissing(ctx, resp, "webhook", map[string]any{
 			"workspace":  workspace,
@@ -273,7 +273,7 @@ func (r *webhookResource) Update(ctx context.Context, req resource.UpdateRequest
 		return
 	}
 
-	updated, err := r.data.client.Webhooks.UpdateRepositoryHook(
+	updated, err := r.data.client.Webhooks.UpdateRepositoryWebhook(
 		ctx,
 		plan.Workspace.ValueString(),
 		plan.Repository.ValueString(),
@@ -298,7 +298,7 @@ func (r *webhookResource) Delete(ctx context.Context, req resource.DeleteRequest
 
 	summary := fmt.Sprintf("Cannot delete the %s", state.name())
 	resp.Diagnostics.Append(r.data.deleteObject(ctx, state.Timeouts.Delete, summary, func(ctx context.Context) error {
-		return r.data.client.Webhooks.DeleteRepositoryHook(ctx, state.Workspace.ValueString(), state.Repository.ValueString(), state.UUID.ValueString())
+		return r.data.client.Webhooks.DeleteRepositoryWebhook(ctx, state.Workspace.ValueString(), state.Repository.ValueString(), state.UUID.ValueString())
 	})...)
 }
 
@@ -364,7 +364,7 @@ func (r *webhookResource) readBack(ctx context.Context, plan webhookModel, writt
 		plan.name(),
 		written,
 		func(ctx context.Context) (*models.WebhookSubscription, error) {
-			return r.data.client.Webhooks.GetRepositoryHook(ctx, workspace, repository, uuid)
+			return r.data.client.Webhooks.GetRepositoryWebhook(ctx, workspace, repository, uuid)
 		},
 		func(webhook *models.WebhookSubscription) checks {
 			var c checks

@@ -271,7 +271,7 @@ func (b *backend) drfaust92WebhooksState(t *testing.T, release drfaust92Release,
 
 		// Bitbucket can answer 404 for a new repository for a while, and DrFaust92 writes to it at once.
 		untilShown(t, func(ctx context.Context) error {
-			_, err := b.client.Webhooks.ListRepositoryHooks(ctx, b.workspace, slug)
+			_, err := b.client.Webhooks.ListRepositoryWebhooks(ctx, b.workspace, slug)
 			return err
 		})
 	}
@@ -352,11 +352,11 @@ func (b *backend) seedMovedWebhook(t *testing.T, repository models.Repository, a
 	data, err := json.Marshal(attributes)
 	require.NoError(t, err)
 	require.NoError(t, json.Unmarshal(data, &webhook))
-	b.fake.SeedRepositoryHook(repository, webhook)
+	b.fake.SeedRepositoryWebhook(repository, webhook)
 
 	if set, _ := attributes["secret_set"].(bool); set {
 		secret := movedSecret
-		_, err := b.client.Webhooks.UpdateRepositoryHook(t.Context(), b.workspace, repository.Slug, webhook.UUID, models.WebhookSubscriptionRequest{
+		_, err := b.client.Webhooks.UpdateRepositoryWebhook(t.Context(), b.workspace, repository.Slug, webhook.UUID, models.WebhookSubscriptionRequest{
 			Active:               webhook.Active,
 			Description:          webhook.Description,
 			Events:               webhook.Events,
