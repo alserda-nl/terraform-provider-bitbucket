@@ -53,7 +53,8 @@ func (d *webhookEventsDataSource) Metadata(_ context.Context, req datasource.Met
 func (d *webhookEventsDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "The events a repository's or a workspace's webhooks can send a request for, as Bitbucket " +
-			"lists them. Bitbucket refuses this list to an API token, so the provider asks for it without a credential.",
+			"lists them. Bitbucket refuses this list to an API token, so the provider asks for it without a credential, " +
+			"and a provider block without one reads it too.",
 		Attributes: map[string]schema.Attribute{
 			"subject_type": schema.StringAttribute{
 				MarkdownDescription: "`repository` for the events of `bitbucket_webhook`, `workspace` for those of " +
@@ -89,8 +90,9 @@ func (d *webhookEventsDataSource) Schema(_ context.Context, _ datasource.SchemaR
 	}
 }
 
+// Configure takes the provider's data with or without a credential, as the list goes without one.
 func (d *webhookEventsDataSource) Configure(_ context.Context, req datasource.ConfigureRequest, resp *datasource.ConfigureResponse) {
-	d.data = withCredential(req.ProviderData, &resp.Diagnostics)
+	d.data = providerDataOf(req.ProviderData, &resp.Diagnostics)
 }
 
 func (d *webhookEventsDataSource) Read(ctx context.Context, req datasource.ReadRequest, resp *datasource.ReadResponse) {

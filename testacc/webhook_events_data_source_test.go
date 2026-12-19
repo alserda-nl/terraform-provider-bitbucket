@@ -82,6 +82,26 @@ func TestWebhookEventsDataSource_RefusesASubjectTypeWithoutEvents(t *testing.T) 
 	})
 }
 
+func TestWebhookEventsDataSource_ReadsWithoutACredential(t *testing.T) {
+	b := newFake(t)
+	setEnvironment(t, map[string]string{
+		"BITBUCKET_EMAIL":               "",
+		"BITBUCKET_API_TOKEN":           "",
+		"BITBUCKET_OAUTH_CLIENT_ID":     "",
+		"BITBUCKET_OAUTH_CLIENT_SECRET": "",
+	})
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(t),
+		Steps: []resource.TestStep{
+			{
+				Config: fmt.Sprintf("%sdata \"bitbucket_webhook_events\" \"test\" {\n  subject_type = \"repository\"\n}\n", b.endpointBlock()),
+				Check:  b.webhookEventsAre("repository"),
+			},
+		},
+	})
+}
+
 // webhookEventsConfig is the test data source of subjectType's events.
 func (b *backend) webhookEventsConfig(subjectType string) string {
 	return fmt.Sprintf("%sdata \"bitbucket_webhook_events\" \"test\" {\n  subject_type = %q\n}\n", b.providerBlock(), subjectType)

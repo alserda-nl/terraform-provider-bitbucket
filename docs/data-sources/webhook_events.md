@@ -3,12 +3,12 @@
 page_title: "bitbucket_webhook_events Data Source - bitbucket"
 subcategory: ""
 description: |-
-  The events a repository's or a workspace's webhooks can send a request for, as Bitbucket lists them. Bitbucket refuses this list to an API token, so the provider asks for it without a credential.
+  The events a repository's or a workspace's webhooks can send a request for, as Bitbucket lists them. Bitbucket refuses this list to an API token, so the provider asks for it without a credential, and a provider block without one reads it too.
 ---
 
 # bitbucket_webhook_events (Data Source)
 
-The events a repository's or a workspace's webhooks can send a request for, as Bitbucket lists them. Bitbucket refuses this list to an API token, so the provider asks for it without a credential.
+The events a repository's or a workspace's webhooks can send a request for, as Bitbucket lists them. Bitbucket refuses this list to an API token, so the provider asks for it without a credential, and a provider block without one reads it too.
 
 ## Example Usage
 
