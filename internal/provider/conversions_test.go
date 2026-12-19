@@ -573,6 +573,70 @@ func TestWebhookConversion_ConvertsDrFaust92sWebhook(t *testing.T) {
 	}
 }
 
+func TestWorkspaceWebhookConversion_ConvertsDrFaust92sWorkspaceHook(t *testing.T) {
+	cases := []struct {
+		name     string
+		entry    string
+		expected workspaceWebhookModel
+	}{
+		{
+			name: "a hook with its secret in state",
+			entry: fmt.Sprintf(`{"active": true, "description": "Repositories", "events": ["repo:created"],
+				"history_enabled": false, "id": %[1]q, "secret": "first", "secret_set": true,
+				"skip_cert_verification": true, "url": "https://example.com/hook", "uuid": %[1]q, "workspace": "Acme"}`, webhookUUID),
+			expected: workspaceWebhookModel{
+				Workspace: types.StringValue("acme"),
+				webhookFields: webhookFields{
+					URL:                  types.StringValue("https://example.com/hook"),
+					Description:          types.StringValue("Repositories"),
+					Events:               stringSet(t, "repo:created"),
+					Active:               types.BoolValue(true),
+					SkipCertVerification: types.BoolValue(true),
+					HistoryEnabled:       types.BoolValue(false),
+					Secret:               types.StringValue("first"),
+					SecretWO:             types.StringNull(),
+					SecretWOVersion:      types.Int64Null(),
+					SecretSet:            types.BoolValue(true),
+					UUID:                 types.StringValue(webhookUUID),
+					resourceSettings:     noSettings(t.Context()),
+				},
+			},
+		},
+		{
+			name: "a hook with a write-only secret, whose version DrFaust92 keeps as a string",
+			entry: fmt.Sprintf(`{"active": true, "description": "", "events": ["project:updated", "repo:created"],
+				"history_enabled": false, "id": %[1]q, "secret": "", "secret_set": true, "secret_wo_version": "3",
+				"skip_cert_verification": false, "url": "https://example.com/hook", "uuid": %[1]q, "workspace": "acme"}`, webhookUUID),
+			expected: workspaceWebhookModel{
+				Workspace: types.StringValue("acme"),
+				webhookFields: webhookFields{
+					URL:                  types.StringValue("https://example.com/hook"),
+					Description:          types.StringValue(""),
+					Events:               stringSet(t, "project:updated", "repo:created"),
+					Active:               types.BoolValue(true),
+					SkipCertVerification: types.BoolValue(false),
+					HistoryEnabled:       types.BoolValue(false),
+					Secret:               types.StringNull(),
+					SecretWO:             types.StringNull(),
+					SecretWOVersion:      types.Int64Value(3),
+					SecretSet:            types.BoolValue(true),
+					UUID:                 types.StringValue(webhookUUID),
+					resourceSettings:     noSettings(t.Context()),
+				},
+			},
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			actual, diags := workspaceWebhookConversion().convert(t.Context(), drfaust92StateOf(t, testCase.entry))
+
+			require.Empty(t, diags)
+			assert.Equal(t, testCase.expected, actual)
+		})
+	}
+}
+
 func TestPipelineSSHKeyPairConversion_ConvertsDrFaust92sPipelineSSHKey(t *testing.T) {
 	cases := []struct {
 		name     string

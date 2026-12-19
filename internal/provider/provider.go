@@ -211,6 +211,7 @@ func (p *bitbucketProvider) Resources(context.Context) []func() resource.Resourc
 		newWebhookResource,
 		newWorkspaceRunnerResource,
 		newWorkspaceVariableResource,
+		newWorkspaceWebhookResource,
 	}
 }
 
