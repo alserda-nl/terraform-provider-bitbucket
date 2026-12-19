@@ -154,8 +154,8 @@ func factories(t *testing.T) map[string]func() (tfprotov6.ProviderServer, error)
 	return providers
 }
 
-// recordWarnings returns factories that record the summary of every warning a plan or an apply
-// returns, and fail the test on an apply's warning whose summary is not one of allowed.
+// recordWarnings returns factories that record the summary of every warning a read, a plan or an
+// apply returns, and fail the test on an apply's warning whose summary is not one of allowed.
 func recordWarnings(t *testing.T, allowed ...string) (map[string]func() (tfprotov6.ProviderServer, error), *recordedWarnings) {
 	recorded := &recordedWarnings{}
 
@@ -173,7 +173,7 @@ func recordWarnings(t *testing.T, allowed ...string) (map[string]func() (tfproto
 	}, recorded
 }
 
-// recordedWarnings are the summaries of the warnings plans and applies returned.
+// recordedWarnings are the summaries of the warnings reads, plans and applies returned.
 type recordedWarnings struct {
 	// mutex guards summaries, as the provider's calls come in on Terraform's goroutines.
 	mutex sync.Mutex
@@ -181,7 +181,7 @@ type recordedWarnings struct {
 	summaries []string
 }
 
-// has reports whether a plan or an apply warned with summary.
+// has reports whether a read, a plan or an apply warned with summary.
 func (r *recordedWarnings) has(summary string) bool {
 	r.mutex.Lock()
 	defer r.mutex.Unlock()
@@ -217,6 +217,15 @@ type warningsRecorder struct {
 
 func (s warningsRecorder) PlanResourceChange(ctx context.Context, req *tfprotov6.PlanResourceChangeRequest) (*tfprotov6.PlanResourceChangeResponse, error) {
 	resp, err := s.ProviderServer.PlanResourceChange(ctx, req)
+	if resp != nil {
+		s.recorded.add(resp.Diagnostics)
+	}
+
+	return resp, err
+}
+
+func (s warningsRecorder) ReadResource(ctx context.Context, req *tfprotov6.ReadResourceRequest) (*tfprotov6.ReadResourceResponse, error) {
+	resp, err := s.ProviderServer.ReadResource(ctx, req)
 	if resp != nil {
 		s.recorded.add(resp.Diagnostics)
 	}
