@@ -214,9 +214,10 @@ func (r *webhookResource[M, P]) Create(ctx context.Context, req resource.CreateR
 		return
 	}
 
+	parents, request := model.parents(), fields.request(secret)
 	var lost bool
 	send := func() (*models.WebhookSubscription, error) {
-		webhook, err := r.kind.create(ctx, r.data.client, model.parents(), fields.request(secret))
+		webhook, err := r.kind.create(ctx, r.data.client, parents, request)
 		lost = answerLost(err)
 
 		return webhook, err
