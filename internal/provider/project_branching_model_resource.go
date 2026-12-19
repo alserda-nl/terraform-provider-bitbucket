@@ -267,9 +267,9 @@ func (r *projectBranchingModelResource) write(ctx context.Context, plan *project
 	return true
 }
 
-// projectBranchingModelConversion converts DrFaust92's bitbucket_project_branching_model: project becomes
-// project_key and the blocks become nested attributes; the first read fills in default_branch_deletion,
-// which DrFaust92's type lacks.
+// projectBranchingModelConversion converts DrFaust92's bitbucket_project_branching_model: project
+// becomes project_key and the blocks become nested attributes; the first read fills in
+// default_branch_deletion, which DrFaust92's type lacks.
 func projectBranchingModelConversion() drfaust92Conversion[projectBranchingModelModel] {
 	return drfaust92Conversion[projectBranchingModelModel]{
 		typeName:     projectBranchingModelType,

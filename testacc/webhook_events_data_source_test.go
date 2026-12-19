@@ -107,8 +107,8 @@ func (b *backend) webhookEventsConfig(subjectType string) string {
 	return fmt.Sprintf("%sdata \"bitbucket_webhook_events\" \"test\" {\n  subject_type = %q\n}\n", b.providerBlock(), subjectType)
 }
 
-// webhookEventsAre checks that the data source holds every event the client lists for subjectType, and no
-// other.
+// webhookEventsAre checks that the data source holds every event the client lists for subjectType, and
+// no other.
 func (b *backend) webhookEventsAre(subjectType string) resource.TestCheckFunc {
 	return func(state *terraform.State) error {
 		ctx, cancel := context.WithTimeout(context.Background(), checkTimeout)

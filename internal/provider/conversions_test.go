@@ -267,8 +267,8 @@ func TestProjectBranchingModelConversion_ConvertsDrFaust92sProjectBranchingModel
 	}
 }
 
-// gitflowFields are a converted model with development on develop, production on the main branch, feature
-// branches on feat/, release branches off, and deletion as given.
+// gitflowFields are a converted model with development on develop, production on the main branch,
+// feature branches on feat/, release branches off, and deletion as given.
 func gitflowFields(t *testing.T, deletion types.Bool) branchingModelFields {
 	t.Helper()
 

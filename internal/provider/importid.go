@@ -72,7 +72,7 @@ func (id importID) String() string {
 	return strings.Join(parts, "/")
 }
 
-// named names values, the first parts' values, with their attributes: workspace acme, repository website.
+// named names values, the first parts' values, by their attributes: workspace acme, repository website.
 func (id importID) named(values []string) string {
 	names := make([]string, len(values))
 	for i, value := range values {
