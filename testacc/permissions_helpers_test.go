@@ -46,9 +46,7 @@ func permissionKinds() []permissionKind {
 			resourceType:     repositoryUserPermission,
 			short:            "ruser",
 			subjectAttribute: "user_id",
-			subject: func(t *testing.T, b *backend) string {
-				return b.loginAccount(t)
-			},
+			subject:          anotherMember,
 			read: func(ctx context.Context, b *backend, parent, subject string) (string, error) {
 				answer, err := b.client.Repositories.GetUserPermission(ctx, b.workspace, parent, subject)
 				if err != nil {
@@ -93,14 +91,7 @@ func permissionKinds() []permissionKind {
 			short:            "puser",
 			onProject:        true,
 			subjectAttribute: "user_id",
-			subject: func(t *testing.T, b *backend) string {
-				// The test workspace's one member makes the project, so it holds admin on it already.
-				if b.againstTestWorkspace() {
-					t.Skip("needs a member of the workspace who did not make the project, which only the fake has")
-				}
-
-				return b.fake.SeedWorkspaceMember(b.seeded, fakebitbucket.NewAccount()).UUID
-			},
+			subject:          anotherMember,
 			read: func(ctx context.Context, b *backend, parent, subject string) (string, error) {
 				answer, err := b.client.Projects.GetUserPermission(ctx, b.workspace, parent, subject)
 				if err != nil {
@@ -144,18 +135,16 @@ func permissionKinds() []permissionKind {
 	}
 }
 
-// permissionKindOf returns the permission kind of resourceType.
-func permissionKindOf(t *testing.T, resourceType string) permissionKind {
+// anotherMember returns a member of the workspace other than the login account, which makes the tests'
+// repositories and projects and so holds admin on them. The tests seed one on the fake only.
+func anotherMember(t *testing.T, b *backend) string {
 	t.Helper()
 
-	for _, kind := range permissionKinds() {
-		if kind.resourceType == resourceType {
-			return kind
-		}
+	if b.againstTestWorkspace() {
+		t.Skip("needs a member of the workspace other than the login account, which the tests seed on the fake only")
 	}
 
-	t.Fatalf("no permission kind %s", resourceType)
-	return permissionKind{}
+	return b.fake.SeedWorkspaceMember(b.seeded, fakebitbucket.NewAccount()).UUID
 }
 
 // permissionKindsOf returns the permission kinds whose subject is attribute, user_id or group_slug.

@@ -153,47 +153,57 @@ func TestPermissions_RefuseToImportNoneOrToTakeOverAPermissionGrantedOutsideTerr
 	}
 }
 
-func TestProjectUserPermission_TakesOverTheCreatorsAdminByImport(t *testing.T) {
+func TestUserPermissions_TakeOverTheCreatorsAdminByImport(t *testing.T) {
 	t.Parallel()
-	b := newBackend(t)
-	p := b.parents(t)
-	kind := permissionKindOf(t, projectUserPermission)
-	key := kind.parentName("creator")
-	me := b.loginAccount(t)
-	importID := kind.importID(b, key, me)
-	importBlock := fmt.Sprintf("import {\n  to = %s\n  id = %q\n}\n", kind.address(), importID)
 
-	resource.Test(t, resource.TestCase{
-		ProtoV6ProviderFactories: factories(t),
-		Steps: []resource.TestStep{
-			{
-				Config:      kind.config(b, p, key, kind.grant(me, models.PermissionAdmin)...),
-				ExpectError: alreadyGranted(importID, models.PermissionAdmin),
-			},
-			{
-				Config: kind.config(b, p, key, kind.grant(me, models.PermissionAdmin)...) + importBlock,
-				ConfigPlanChecks: resource.ConfigPlanChecks{
-					PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(kind.address(), plancheck.ResourceActionNoop)},
+	for _, kind := range permissionKindsOf("user_id") {
+		t.Run(kind.resourceType, func(t *testing.T) {
+			t.Parallel()
+			b := newBackend(t)
+			p := b.parents(t)
+			parent := kind.parentName("creator")
+			me := b.loginAccount(t)
+			importID := kind.importID(b, parent, me)
+			importBlock := fmt.Sprintf("import {\n  to = %s\n  id = %q\n}\n", kind.address(), importID)
+
+			resource.Test(t, resource.TestCase{
+				ProtoV6ProviderFactories: factories(t),
+				Steps: []resource.TestStep{
+					{
+						// The creator holds admin, which a read right after the create can still miss.
+						Config: kind.config(b, p, parent),
+						Check:  kind.holds(b, parent, me, models.PermissionAdmin),
+					},
+					{
+						Config:      kind.config(b, p, parent, kind.grant(me, models.PermissionAdmin)...),
+						ExpectError: alreadyGranted(importID, models.PermissionAdmin),
+					},
+					{
+						Config: kind.config(b, p, parent, kind.grant(me, models.PermissionAdmin)...) + importBlock,
+						ConfigPlanChecks: resource.ConfigPlanChecks{
+							PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(kind.address(), plancheck.ResourceActionNoop)},
+						},
+						Check: kind.holds(b, parent, me, models.PermissionAdmin),
+					},
+					{
+						Config: kind.config(b, p, parent, kind.grant(me, models.PermissionWrite)...),
+						Check:  kind.holds(b, parent, me, models.PermissionWrite),
+					},
+					{
+						Config: kind.config(b, p, parent),
+						Check:  kind.holds(b, parent, me, models.PermissionNone),
+					},
+					{
+						Config:        kind.config(b, p, parent, kind.grant(me, models.PermissionWrite)...),
+						ResourceName:  kind.address(),
+						ImportState:   true,
+						ImportStateId: importID,
+						ExpectError:   noExplicitPermission,
+					},
 				},
-				Check: kind.holds(b, key, me, models.PermissionAdmin),
-			},
-			{
-				Config: kind.config(b, p, key, kind.grant(me, models.PermissionWrite)...),
-				Check:  kind.holds(b, key, me, models.PermissionWrite),
-			},
-			{
-				Config: kind.config(b, p, key),
-				Check:  kind.holds(b, key, me, models.PermissionNone),
-			},
-			{
-				Config:        kind.config(b, p, key, kind.grant(me, models.PermissionWrite)...),
-				ResourceName:  kind.address(),
-				ImportState:   true,
-				ImportStateId: importID,
-				ExpectError:   noExplicitPermission,
-			},
-		},
-	})
+			})
+		})
+	}
 }
 
 func TestUserPermissions_GrantAnotherMemberAndTakeTheirAccountID(t *testing.T) {
