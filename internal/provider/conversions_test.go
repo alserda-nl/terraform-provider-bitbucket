@@ -227,6 +227,46 @@ func TestRepositoryBranchingModelConversion_ConvertsDrFaust92sBranchingModel(t *
 	}
 }
 
+func TestProjectBranchingModelConversion_ConvertsDrFaust92sProjectBranchingModel(t *testing.T) {
+	cases := []struct {
+		name     string
+		entry    string
+		expected projectBranchingModelModel
+	}{
+		{
+			name: "gitflow, with every block",
+			entry: `{"branch_type": [{"enabled": true, "kind": "feature", "prefix": "feat/"}, {"enabled": false, "kind": "release", "prefix": ""}],
+				"id": "acme/WEB", "project": "WEB", "workspace": "Acme",
+				"development": [{"branch_does_not_exist": false, "is_valid": false, "name": "develop", "use_mainbranch": false}],
+				"production": [{"branch_does_not_exist": true, "enabled": true, "is_valid": false, "name": "", "use_mainbranch": true}]}`,
+			expected: projectBranchingModelModel{
+				Workspace:            types.StringValue("acme"),
+				ProjectKey:           types.StringValue("WEB"),
+				branchingModelFields: gitflowFields(t, types.BoolNull()),
+			},
+		},
+		{
+			name: "without production or branch types",
+			entry: `{"branch_type": [], "id": "acme/WEB", "project": "WEB", "workspace": "acme", "production": [],
+				"development": [{"branch_does_not_exist": false, "is_valid": false, "name": "", "use_mainbranch": true}]}`,
+			expected: projectBranchingModelModel{
+				Workspace:            types.StringValue("acme"),
+				ProjectKey:           types.StringValue("WEB"),
+				branchingModelFields: mainBranchFields(t),
+			},
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			actual, diags := projectBranchingModelConversion().convert(t.Context(), drfaust92StateOf(t, testCase.entry))
+
+			require.Empty(t, diags)
+			assert.Equal(t, testCase.expected, actual)
+		})
+	}
+}
+
 // gitflowFields are a converted model with development on develop, production on the main branch, feature
 // branches on feat/, release branches off, and deletion as given.
 func gitflowFields(t *testing.T, deletion types.Bool) branchingModelFields {
