@@ -45,8 +45,13 @@ func TestCurrentUserDataSource_ReadNamesTheCallThatFailed(t *testing.T) {
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
 			fake := fakebitbucket.New(t)
-			answering := clientWithAnswer(t, fake, func(r *http.Request) bool { return r.URL.Path == testCase.path },
-				testCase.status, `{"type":"error","error":{"message":"refused"}}`)
+			answering := clientWithAnswer(
+				t,
+				fake,
+				func(r *http.Request) bool { return r.URL.Path == testCase.path },
+				testCase.status,
+				`{"type":"error","error":{"message":"refused"}}`,
+			)
 			source := &currentUserDataSource{data: &providerData{client: answering, credential: "the fake's API token"}}
 
 			resp := readDataSource(t, source, nil)
@@ -71,8 +76,13 @@ func TestUserDataSource_ReadSaysNoAccountHasAnUnknownUUID(t *testing.T) {
 
 func TestUserDataSource_ReadNamesAnotherFailure(t *testing.T) {
 	fake := fakebitbucket.New(t)
-	answering := clientWithAnswer(t, fake, func(r *http.Request) bool { return strings.HasPrefix(r.URL.Path, "/2.0/users/") },
-		http.StatusForbidden, `{"type":"error","error":{"message":"refused"}}`)
+	answering := clientWithAnswer(
+		t,
+		fake,
+		func(r *http.Request) bool { return strings.HasPrefix(r.URL.Path, "/2.0/users/") },
+		http.StatusForbidden,
+		`{"type":"error","error":{"message":"refused"}}`,
+	)
 	source := &userDataSource{data: &providerData{client: answering, credential: "the fake's API token"}}
 
 	resp := readDataSource(t, source, map[string]tftypes.Value{"uuid": tftypes.NewValue(tftypes.String, unknownUserUUID)})
@@ -150,8 +160,13 @@ func TestPipelineOIDCDataSources_ReadNamesAnAnswerThatIsNotA200(t *testing.T) {
 		t.Run(testCase.name, func(t *testing.T) {
 			fake := fakebitbucket.New(t)
 			fake.SeedWorkspace(fakebitbucket.NewWorkspace(fakebitbucket.Workspace.WithSlug("acme")))
-			answering := clientWithAnswer(t, fake, func(r *http.Request) bool { return strings.HasSuffix(r.URL.Path, testCase.pathSuffix) },
-				http.StatusForbidden, `{"type":"error","error":{"message":"refused"}}`)
+			answering := clientWithAnswer(
+				t,
+				fake,
+				func(r *http.Request) bool { return strings.HasSuffix(r.URL.Path, testCase.pathSuffix) },
+				http.StatusForbidden,
+				`{"type":"error","error":{"message":"refused"}}`,
+			)
 			source := testCase.source(&providerData{client: answering, credential: "the fake's API token"})
 
 			resp := readDataSource(t, source, map[string]tftypes.Value{"workspace": tftypes.NewValue(tftypes.String, "acme")})

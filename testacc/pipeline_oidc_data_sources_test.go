@@ -108,7 +108,8 @@ func TestPipelineOIDCDataSources_NameAWorkspaceThatIsNotThere(t *testing.T) {
 				Steps: []resource.TestStep{
 					{
 						Config: fmt.Sprintf("%sdata %q \"test\" {\n  workspace = %q\n}\n", b.providerBlock(), testCase.dataSource, unknownWorkspaceUUID),
-						ExpectError: regexp.MustCompile(fmt.Sprintf("%s(?s:.*)%s",
+						ExpectError: regexp.MustCompile(fmt.Sprintf(
+							"%s(?s:.*)%s",
 							wrappedMessage(fmt.Sprintf("Error: %s %s", testCase.expectedError, unknownWorkspaceUUID)),
 							wrappedMessage("404 Not Found: Resource not found"),
 						)),
@@ -175,6 +176,7 @@ func (b *backend) oidcDataSourcesAreTheWorkspaces() resource.TestCheckFunc {
 			"issuer":      configuration.Issuer,
 			"jwks_uri":    configuration.JWKSURI,
 		}
+
 		for name, value := range expected {
 			if value == "" || config[name] != value {
 				return fmt.Errorf("the configuration's %s is not the one Bitbucket answers", name)

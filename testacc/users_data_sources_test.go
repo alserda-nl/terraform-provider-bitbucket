@@ -92,7 +92,8 @@ func TestUserDataSource_SaysNoAccountHasAnUnknownUUID(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				Config: b.userConfig(unknownUser),
-				ExpectError: regexp.MustCompile(fmt.Sprintf("%s(?s:.*)%s",
+				ExpectError: regexp.MustCompile(fmt.Sprintf(
+					"%s(?s:.*)%s",
 					wrappedMessage("Error: User not found"),
 					wrappedMessage(fmt.Sprintf("No Bitbucket account has the UUID %s.", unknownUser)),
 				)),
@@ -232,6 +233,7 @@ func sameAccount(attributes map[string]string, account *models.User, names ...st
 		"display_name": account.DisplayName,
 		"nickname":     account.Nickname,
 	}
+
 	for _, name := range names {
 		if values[name] == "" || attributes[name] != values[name] {
 			return fmt.Errorf("the data source's %s is not the account's", name)
