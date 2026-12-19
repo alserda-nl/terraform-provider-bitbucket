@@ -102,7 +102,7 @@ func TestUserDataSource_SaysNoAccountHasAnUnknownUUID(t *testing.T) {
 	})
 }
 
-func TestUserDataSource_RefusesAUUIDBitbucketWouldNotAnswer(t *testing.T) {
+func TestUserDataSource_RefusesAtPlanTimeAnyFormButALowercaseBracedUUID(t *testing.T) {
 	t.Parallel()
 
 	cases := []struct {
