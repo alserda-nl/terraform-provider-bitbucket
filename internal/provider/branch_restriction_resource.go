@@ -217,9 +217,7 @@ func restrictionRuleAttributes() map[string]schema.Attribute {
 				"DrFaust92/bitbucket must name its accounts by UUID too.", codeList(exceptingKinds)),
 			Optional:    true,
 			ElementType: types.StringType,
-			Validators: []validator.Set{setvalidator.ValueStringsAre(stringvalidator.RegexMatches(
-				lowercaseUUID, "must be an account's UUID in braces, in lowercase, as Bitbucket answers it, not its account ID or username",
-			))},
+			Validators:  []validator.Set{setvalidator.ValueStringsAre(accountUUID())},
 		},
 		"pipelines_source_branches": schema.SetAttribute{
 			MarkdownDescription: "The source branch names a `push` restriction takes, which Atlassian's API reference " +
