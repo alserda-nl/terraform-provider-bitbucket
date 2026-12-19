@@ -245,8 +245,8 @@ func (r *pipelineSSHKnownHostResource) Create(ctx context.Context, req resource.
 
 	plan.UUID = types.StringValue(created.UUID)
 	plan.PublicKey = knownHostKeyObject(created.PublicKey)
-	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
 	resp.Diagnostics.Append(r.readBack(ctx, plan, created)...)
+	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
 }
 
 func (r *pipelineSSHKnownHostResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
