@@ -227,17 +227,10 @@ func (r *deployKeyResource) Delete(ctx context.Context, req resource.DeleteReque
 		return
 	}
 
-	ctx, cancel, diags := withTimeout(ctx, "delete", state.Timeouts.Delete)
-	defer cancel()
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-
-	err := r.data.client.Deployments.DeleteDeployKey(ctx, state.Workspace.ValueString(), state.Repository.ValueString(), int(state.KeyID.ValueInt64()))
-	if err != nil && !errors.Is(err, client.ErrNotFound) {
-		resp.Diagnostics.Append(callError(fmt.Sprintf("Cannot delete the %s", state.name()), err, r.data.credential))
-	}
+	summary := fmt.Sprintf("Cannot delete the %s", state.name())
+	resp.Diagnostics.Append(r.data.deleteObject(ctx, state.Timeouts.Delete, summary, func(ctx context.Context) error {
+		return r.data.client.Deployments.DeleteDeployKey(ctx, state.Workspace.ValueString(), state.Repository.ValueString(), int(state.KeyID.ValueInt64()))
+	})...)
 }
 
 func (r *deployKeyResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
@@ -367,17 +360,7 @@ func (rsaKeyLength) ValidateString(_ context.Context, req validator.StringReques
 
 // rsaBits returns the length of an RSA public key's modulus, and whether key is an RSA key it can read.
 func rsaBits(key string) (int, bool) {
-	words := strings.Fields(key)
-	if len(words) < 2 {
-		return 0, false
-	}
-
-	blob, err := base64.StdEncoding.DecodeString(words[1])
-	if err != nil {
-		return 0, false
-	}
-
-	public, err := ssh.ParsePublicKey(blob)
+	public, err := parsedPublicKey(key)
 	if err != nil {
 		return 0, false
 	}
@@ -394,6 +377,21 @@ func rsaBits(key string) (int, bool) {
 	}
 
 	return rsaKey.N.BitLen(), true
+}
+
+// parsedPublicKey reads a public key in authorized-keys form: its type, its base64 and any comment.
+func parsedPublicKey(text string) (ssh.PublicKey, error) {
+	words := strings.Fields(text)
+	if len(words) < 2 {
+		return nil, errors.New("not a public key in authorized-keys form")
+	}
+
+	blob, err := base64.StdEncoding.DecodeString(words[1])
+	if err != nil {
+		return nil, err
+	}
+
+	return ssh.ParsePublicKey(blob)
 }
 
 // deployKeyConversion converts DrFaust92's bitbucket_deploy_key: its key_id becomes a number, and its

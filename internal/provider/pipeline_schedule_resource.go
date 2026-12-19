@@ -276,17 +276,10 @@ func (r *pipelineScheduleResource) Delete(ctx context.Context, req resource.Dele
 		return
 	}
 
-	ctx, cancel, diags := withTimeout(ctx, "delete", state.Timeouts.Delete)
-	defer cancel()
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-
-	err := r.data.client.Pipelines.DeleteSchedule(ctx, state.Workspace.ValueString(), state.Repository.ValueString(), state.UUID.ValueString())
-	if err != nil && !errors.Is(err, client.ErrNotFound) {
-		resp.Diagnostics.Append(callError(fmt.Sprintf("Cannot delete the %s", state.name()), err, r.data.credential))
-	}
+	summary := fmt.Sprintf("Cannot delete the %s", state.name())
+	resp.Diagnostics.Append(r.data.deleteObject(ctx, state.Timeouts.Delete, summary, func(ctx context.Context) error {
+		return r.data.client.Pipelines.DeleteSchedule(ctx, state.Workspace.ValueString(), state.Repository.ValueString(), state.UUID.ValueString())
+	})...)
 }
 
 func (r *pipelineScheduleResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {

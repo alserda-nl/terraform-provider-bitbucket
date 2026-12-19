@@ -481,6 +481,17 @@ func (b *backend) repositoryConfig(p parents, arguments ...string) string {
 	return b.providerBlock() + resourceBlock("bitbucket_repository", lines...)
 }
 
+// ownRepositoryConfig returns the provider block and a repository of the test's own, named slug, in the
+// parents' project.
+func (b *backend) ownRepositoryConfig(p parents, slug string) string {
+	return b.providerBlock(noWaitsAgainstTheFake(b)...) +
+		resourceBlock("bitbucket_repository",
+			fmt.Sprintf("workspace = %q", b.workspace),
+			fmt.Sprintf("project_key = %q", p.projectKey),
+			fmt.Sprintf("name = %q", slug),
+		)
+}
+
 // repositoryHolds checks what Bitbucket holds of the repository at slug, waiting while it shows an
 // older version or none.
 func (b *backend) repositoryHolds(t *testing.T, slug string, check func(repositoryState) error) resource.TestCheckFunc {

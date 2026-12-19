@@ -359,7 +359,7 @@ func (b *backend) held(ctx context.Context) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	webhooks, err := b.client.Webhooks.ListWorkspaceHooks(ctx, b.workspace)
+	webhooks, err := b.client.Webhooks.ListWorkspaceWebhooks(ctx, b.workspace)
 	if err != nil {
 		return nil, err
 	}

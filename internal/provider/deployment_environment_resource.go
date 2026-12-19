@@ -298,17 +298,10 @@ func (r *deploymentEnvironmentResource) Delete(ctx context.Context, req resource
 		return
 	}
 
-	ctx, cancel, diags := withTimeout(ctx, "delete", state.Timeouts.Delete)
-	defer cancel()
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-
-	err := r.data.client.Deployments.DeleteEnvironment(ctx, state.Workspace.ValueString(), state.Repository.ValueString(), state.UUID.ValueString())
-	if err != nil && !errors.Is(err, client.ErrNotFound) {
-		resp.Diagnostics.Append(callError(fmt.Sprintf("Cannot delete deployment environment %s", state.Name.ValueString()), err, r.data.credential))
-	}
+	summary := fmt.Sprintf("Cannot delete deployment environment %s", state.Name.ValueString())
+	resp.Diagnostics.Append(r.data.deleteObject(ctx, state.Timeouts.Delete, summary, func(ctx context.Context) error {
+		return r.data.client.Deployments.DeleteEnvironment(ctx, state.Workspace.ValueString(), state.Repository.ValueString(), state.UUID.ValueString())
+	})...)
 }
 
 func (r *deploymentEnvironmentResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {

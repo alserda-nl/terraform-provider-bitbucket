@@ -4,7 +4,6 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/rsa"
-	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
@@ -97,25 +96,25 @@ func TestRSABits_MeasuresAnRSAKeyAndNothingElse(t *testing.T) {
 	}{
 		{
 			name:         "an RSA key of 2048 bits with a comment",
-			key:          authorizedKey(t, rsaKey(t, 2048)) + " ci@example.com",
+			key:          authorizedKey(rsaKey(t, 2048)) + " ci@example.com",
 			expectedBits: 2048,
 			expectedRSA:  true,
 		},
 		{
 			name:         "an RSA key of 1024 bits",
-			key:          authorizedKey(t, rsaKey(t, 1024)),
+			key:          authorizedKey(rsaKey(t, 1024)),
 			expectedBits: 1024,
 			expectedRSA:  true,
 		},
 		{
 			name:         "an ed25519 key",
-			key:          authorizedKey(t, ed25519Key(t)),
+			key:          authorizedKey(ed25519Key(t)),
 			expectedBits: 0,
 			expectedRSA:  false,
 		},
 		{
 			name:         "a certificate of an RSA key",
-			key:          authorizedKey(t, certificate(t, rsaKey(t, 1024))),
+			key:          authorizedKey(certificate(t, rsaKey(t, 1024))),
 			expectedBits: 0,
 			expectedRSA:  false,
 		},
@@ -193,11 +192,4 @@ func certificate(t *testing.T, key ssh.PublicKey) ssh.PublicKey {
 	require.NoError(t, certificate.SignCert(rand.Reader, signer))
 
 	return certificate
-}
-
-// authorizedKey returns key as an authorized_keys line without its line end: its type and base64.
-func authorizedKey(t *testing.T, key ssh.PublicKey) string {
-	t.Helper()
-
-	return strings.TrimSpace(string(ssh.MarshalAuthorizedKey(key)))
 }
