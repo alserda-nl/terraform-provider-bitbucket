@@ -53,7 +53,7 @@ type resourceSettings struct {
 func withSettings(ctx context.Context, attributes map[string]schema.Attribute) map[string]schema.Attribute {
 	all := map[string]schema.Attribute{
 		"verify":   resourceVerifyAttribute(),
-		"timeouts": timeoutsAttribute(ctx),
+		"timeouts": timeoutsAttribute(ctx, true),
 	}
 	maps.Copy(all, attributes)
 
@@ -65,7 +65,7 @@ func withSettings(ctx context.Context, attributes map[string]schema.Attribute) m
 func noSettings(ctx context.Context) resourceSettings {
 	return resourceSettings{
 		Verify:   types.ObjectNull(resourceVerifyAttribute().GetType().(types.ObjectType).AttrTypes),
-		Timeouts: timeouts.Value{Object: types.ObjectNull(timeoutsAttribute(ctx).GetType().(timeouts.Type).AttrTypes)},
+		Timeouts: timeouts.Value{Object: types.ObjectNull(timeoutsAttribute(ctx, true).GetType().(timeouts.Type).AttrTypes)},
 	}
 }
 
@@ -106,11 +106,12 @@ func resourceVerifyAttribute() schema.Attribute {
 	}
 }
 
-// timeoutsAttribute is a resource's `timeouts = { create, update, delete }`, each more than 0.
-func timeoutsAttribute(ctx context.Context) schema.Attribute {
+// timeoutsAttribute is a resource's `timeouts = { create, update, delete }`, each more than 0, without
+// create for a resource that creates nothing.
+func timeoutsAttribute(ctx context.Context, create bool) schema.Attribute {
 	byDefault := fmt.Sprintf("%g minutes by default. %s", defaultTimeout.Minutes(), timeoutFormat)
 	attribute := timeouts.Attributes(ctx, timeouts.Opts{
-		Create:            true,
+		Create:            create,
 		Update:            true,
 		Delete:            true,
 		CreateDescription: fmt.Sprintf("How long the create may take, its reads after the write included, %s", byDefault),
@@ -268,9 +269,15 @@ func codeList(values []string) string {
 	for i, value := range values {
 		quoted[i] = fmt.Sprintf("`%s`", value)
 	}
-	if len(quoted) < 2 {
-		return strings.Join(quoted, "")
+
+	return orList(quoted)
+}
+
+// orList lists values for a message: "a, b or c".
+func orList(values []string) string {
+	if len(values) < 2 {
+		return strings.Join(values, "")
 	}
 
-	return fmt.Sprintf("%s or %s", strings.Join(quoted[:len(quoted)-1], ", "), quoted[len(quoted)-1])
+	return fmt.Sprintf("%s or %s", strings.Join(values[:len(values)-1], ", "), values[len(values)-1])
 }
