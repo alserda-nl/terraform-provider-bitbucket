@@ -56,6 +56,11 @@ linters:
       - path: _test\.go
         linters: [gosec]
         text: G101
+      # gosec reads at most 32 callers of a function, in no fixed order, and write has more, so it
+      # reports the run's folder there on some runs only; a nolint directive is unused on the others.
+      - path: testacc/terraform_test\.go
+        linters: [gosec]
+        text: G703
 
 formatters:
   enable:
