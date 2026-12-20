@@ -38,6 +38,12 @@ type workspaceModel struct {
 	Name types.String `tfsdk:"name"`
 	// IsPrivate is true for a private workspace.
 	IsPrivate types.Bool `tfsdk:"is_private"`
+	// ForkingMode says where the workspace's repositories may be forked to.
+	ForkingMode types.String `tfsdk:"forking_mode"`
+	// IsPrivacyEnforced is true when the workspace allows no public content.
+	IsPrivacyEnforced types.Bool `tfsdk:"is_privacy_enforced"`
+	// IsPersonal is true for a workspace that belongs to one user.
+	IsPersonal types.Bool `tfsdk:"is_personal"`
 }
 
 func newWorkspaceDataSource() datasource.DataSource {
@@ -73,6 +79,19 @@ func (d *workspaceDataSource) Schema(_ context.Context, _ datasource.SchemaReque
 				MarkdownDescription: "Whether the workspace is private.",
 				Computed:            true,
 			},
+			"forking_mode": schema.StringAttribute{
+				MarkdownDescription: "Where the workspace's repositories may be forked to, as Bitbucket documents the values: " +
+					"`allow_forks`, anywhere, or `internal_only`, forks of private repositories kept in the workspace and private.",
+				Computed: true,
+			},
+			"is_privacy_enforced": schema.BoolAttribute{
+				MarkdownDescription: "Whether the workspace allows no public content, such as a public repository.",
+				Computed:            true,
+			},
+			"is_personal": schema.BoolAttribute{
+				MarkdownDescription: "Whether the workspace belongs to one user.",
+				Computed:            true,
+			},
 		},
 	}
 }
@@ -101,5 +120,8 @@ func (d *workspaceDataSource) Read(ctx context.Context, req datasource.ReadReque
 	config.Slug = types.StringValue(workspace.Slug)
 	config.Name = types.StringValue(workspace.Name)
 	config.IsPrivate = types.BoolValue(workspace.IsPrivate)
+	config.ForkingMode = types.StringValue(workspace.ForkingMode)
+	config.IsPrivacyEnforced = types.BoolValue(workspace.IsPrivacyEnforced)
+	config.IsPersonal = types.BoolValue(workspace.IsPersonal)
 	resp.Diagnostics.Append(resp.State.Set(ctx, config)...)
 }

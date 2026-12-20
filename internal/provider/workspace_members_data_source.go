@@ -63,11 +63,7 @@ func (d *workspaceMembersDataSource) Schema(_ context.Context, _ datasource.Sche
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "A workspace's members: every member, or with `emails` the members with one of those addresses. An API token needs the scope `read:workspace:bitbucket`.",
 		Attributes: map[string]schema.Attribute{
-			"workspace": schema.StringAttribute{
-				MarkdownDescription: "The workspace's slug, as in bitbucket.org/acme, or its UUID in braces.",
-				Required:            true,
-				Validators:          []validator.String{lowercaseSlug{}},
-			},
+			"workspace": workspaceDataAttribute(),
 			"emails": schema.SetAttribute{
 				MarkdownDescription: "Keeps only the members with one of these addresses, 1 to 90, in any case, and gives each its `email`. Atlassian documents this filter for workspace administrators, integrations and workspace access tokens.",
 				ElementType:         types.StringType,
@@ -86,18 +82,12 @@ func (d *workspaceMembersDataSource) Schema(_ context.Context, _ datasource.Sche
 							MarkdownDescription: "The account's UUID, in braces, which a branch restriction's `users` takes.",
 							Computed:            true,
 						},
-						"account_id": schema.StringAttribute{
-							MarkdownDescription: "The account's Atlassian account ID.",
-							Computed:            true,
-						},
+						"account_id": accountIDDataAttribute(),
 						"display_name": schema.StringAttribute{
 							MarkdownDescription: "The account's name as Bitbucket shows it.",
 							Computed:            true,
 						},
-						"nickname": schema.StringAttribute{
-							MarkdownDescription: "The account's nickname.",
-							Computed:            true,
-						},
+						"nickname": nicknameDataAttribute(),
 						"email": schema.StringAttribute{
 							MarkdownDescription: "The account's address as the account has it, which can differ in case from the one in `emails`; null without `emails`.",
 							Computed:            true,

@@ -166,7 +166,7 @@ func serveProvider(t *testing.T) string {
 func (r *terraformRun) write(name, content string) {
 	r.t.Helper()
 
-	require.NoError(r.t, os.WriteFile(filepath.Join(r.dir, name), []byte(content), 0o600)) //nolint:gosec // a file name the tests choose, in the run's own folder
+	require.NoError(r.t, os.WriteFile(filepath.Join(r.dir, name), []byte(content), 0o600))
 }
 
 // terraform runs a terraform command and returns its output, failing the test when it fails or when
