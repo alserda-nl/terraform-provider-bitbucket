@@ -1,0 +1,144 @@
+---
+page_title: "Moving from DrFaust92/bitbucket"
+description: |-
+  How a configuration moves from the DrFaust92/bitbucket provider to this one without making anything again in Bitbucket.
+---
+
+# Moving from DrFaust92/bitbucket
+
+This provider takes over the state of the community provider `DrFaust92/bitbucket`, so a configuration moves to it without making anything again in Bitbucket. Terraform hands each resource's state entry to this provider, which converts it. The tests convert state written by DrFaust92/bitbucket 2.51.0, 2.52.0 and 2.57.0, each of the three ways below.
+
+Two more guides go with this one: **Configuration changes from DrFaust92/bitbucket** lists what a configuration rewrites, type by type, and **Differences from DrFaust92/bitbucket** what behaves differently once it has moved.
+
+## What moves
+
+17 resource types keep their name: `bitbucket_branch_restriction`, `bitbucket_commit_file`, `bitbucket_deploy_key`, `bitbucket_deployment_variable`, `bitbucket_forked_repository`, `bitbucket_pipeline_schedule`, `bitbucket_pipeline_ssh_known_host`, `bitbucket_project`, `bitbucket_project_branching_model`, `bitbucket_project_default_reviewers`, `bitbucket_project_group_permission`, `bitbucket_project_user_permission`, `bitbucket_repository`, `bitbucket_repository_group_permission`, `bitbucket_repository_user_permission`, `bitbucket_repository_variable` and `bitbucket_workspace_variable`.
+
+7 have a new name, after the object's name in Bitbucket's API, and move with a `moved` block:
+
+| DrFaust92/bitbucket | This provider |
+|---|---|
+| `bitbucket_branching_model` | `bitbucket_repository_branching_model` |
+| `bitbucket_default_reviewers` | `bitbucket_repository_default_reviewers` |
+| `bitbucket_deployment` | `bitbucket_deployment_environment` |
+| `bitbucket_hook` | `bitbucket_webhook` |
+| `bitbucket_pipeline_ssh_key` | `bitbucket_pipeline_ssh_key_pair` |
+| `bitbucket_ssh_key` | `bitbucket_user_ssh_key` |
+| `bitbucket_workspace_hook` | `bitbucket_workspace_webhook` |
+
+These do not move yet:
+
+- **`bitbucket_group`, `bitbucket_group_membership` and `bitbucket_gpg_key`**: this provider has no such type yet. They stay with DrFaust92/bitbucket, which runs next to this provider.
+- **A `bitbucket_branch_restriction` that excepts groups**: this provider does not manage a restriction's groups yet, so it refuses to convert one that has them, and the entry stays with DrFaust92/bitbucket.
+- **`bitbucket_pipeline_runner`** has no conversion. `bitbucket_workspace_runner` takes a workspace runner by import only, as its page explains, and has no repository runners. Take a workspace runner out of DrFaust92/bitbucket's state without deleting it, and import it:
+
+```terraform
+removed {
+  from = bitbucket_pipeline_runner.build
+
+  lifecycle {
+    destroy = false
+  }
+}
+
+import {
+  to = bitbucket_workspace_runner.build
+  id = "acme/{0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}"
+}
+```
+
+Data sources hold no state: they move with the configuration's other changes. Nine of DrFaust92/bitbucket's data sources have no counterpart yet; the configuration changes name them.
+
+## Before the move
+
+- This provider needs Terraform 1.11 or later.
+- Plan with DrFaust92/bitbucket first, and apply until its plan shows no change, so the plan of the move shows only what the move does.
+- Rewrite the provider block and each resource as **Configuration changes from DrFaust92/bitbucket** says. A configuration that logs in with `username` and `password` sets `email` and `api_token`, or `BITBUCKET_EMAIL` and `BITBUCKET_API_TOKEN`; an OAuth consumer keeps its arguments and environment variables.
+
+## Three ways to hand a resource over
+
+Terraform stores each resource in the state with its provider's address. Once the configuration gives a resource this provider, Terraform hands DrFaust92/bitbucket's entry to this provider, which converts it, in any of these three ways:
+
+- **A provider switch**: the resource keeps its address and gets this provider. For a type that keeps its name nothing else is needed: DrFaust92/bitbucket writes every entry at schema version 0, and this provider converts it as an upgrade to its own version.
+- **A `moved` block** from DrFaust92/bitbucket's address to the new one. A renamed type moves this way only, as a switch keeps the type's name. For a type that keeps its name a `moved` block is optional, needs a new address, and shows each move in the plan.
+- **`terraform state replace-provider registry.terraform.io/drfaust92/bitbucket registry.terraform.io/alserda-nl/bitbucket`** gives every entry in the state this provider before the plan converts them. Use it only when the whole state moves: it also hands over the types this provider does not have.
+
+### Everything at once
+
+Point the local name `bitbucket` at this provider, and keep DrFaust92/bitbucket under another name, at the release in use, while the state holds its entries:
+
+```terraform
+terraform {
+  required_providers {
+    bitbucket = {
+      source = "alserda-nl/bitbucket"
+    }
+    drfaust92 = {
+      source  = "DrFaust92/bitbucket"
+      version = "2.57.1"
+    }
+  }
+}
+```
+
+A resource whose type keeps its name switches as it is. A renamed type gets a `moved` block:
+
+```terraform
+moved {
+  from = bitbucket_deployment.production
+  to   = bitbucket_deployment_environment.production
+}
+
+resource "bitbucket_deployment_environment" "production" {
+  workspace        = "acme"
+  repository       = "web"
+  name             = "Production"
+  environment_type = "Production"
+}
+```
+
+A resource that stays with DrFaust92/bitbucket, such as a group, sets `provider = drfaust92`.
+
+### One resource at a time
+
+Keep DrFaust92/bitbucket as `bitbucket`, add this provider under a second local name, and give each resource that moves `provider` with that name:
+
+```terraform
+terraform {
+  required_providers {
+    bitbucket = {
+      source  = "DrFaust92/bitbucket"
+      version = "2.57.1"
+    }
+    bitbucket2 = {
+      source = "alserda-nl/bitbucket"
+    }
+  }
+}
+
+provider "bitbucket2" {}
+
+resource "bitbucket_repository" "web" {
+  provider = bitbucket2
+
+  workspace = "acme"
+  name      = "web"
+}
+```
+
+A renamed type sets `provider` too, with its `moved` block. When the last resource has moved, `bitbucket` gets this provider's source, and the second local name, the `provider` arguments and DrFaust92/bitbucket go. The state stores a provider by its address, not by its local name, so that plans no change.
+
+## Check the plan
+
+The plan of a move shows 0 to add and 0 to destroy. A resource to add or to replace means its configuration differs from the state in an argument whose change makes a new object, such as `workspace` or `repository`: correct the configuration, as the apply would make the object again.
+
+An entry this provider cannot convert stops the plan with an error that names it, and the state keeps the entry as it was.
+
+Two changes are expected in the first plan:
+
+- **A `bitbucket_webhook` or `bitbucket_workspace_webhook` without `skip_cert_verification`** plans an update that turns its certificate checks on: DrFaust92/bitbucket's default is `true`, this provider's `false`. Set `skip_cert_verification = true` to keep them off.
+- **A `bitbucket_pipeline_schedule` with `enabled = false`** plans an update that disables it. DrFaust92/bitbucket never sends `enabled = false`, so such a schedule runs, and its own plans show the same change.
+
+## Import ids
+
+Several resources take other import ids than DrFaust92/bitbucket's: the permissions, for one, separate the parts with `/` where DrFaust92/bitbucket uses colons. Each resource's page gives the form it takes.
