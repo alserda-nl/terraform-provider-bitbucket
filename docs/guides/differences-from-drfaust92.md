@@ -77,7 +77,7 @@ What this provider does differently from DrFaust92/bitbucket 2.57.1, compared fr
 
 - **A create does not take over a permission granted outside Terraform:** it stops with the import id. DrFaust92/bitbucket's create is the same write as its update, which replaces the permission.
 
-### `bitbucket_workspace_runner` and `bitbucket_repository_runner`
+### `bitbucket_workspace_pipeline_runner` and `bitbucket_repository_pipeline_runner`
 
 - **A runner is imported, never created**, as Bitbucket gives a runner's OAuth client secret only in the create's answer and the provider keeps no secret in state. DrFaust92/bitbucket's `bitbucket_pipeline_runner` creates runners and keeps the secret in its state.
 - **A runner deleted outside Terraform, or with its repository, is not made again:** the plan fails and says how to import one made in Bitbucket. DrFaust92/bitbucket makes a new runner, with a new OAuth client.

@@ -12,36 +12,36 @@ import (
 	"github.com/alserda-nl/go-bitbucket-cloud/models"
 )
 
-// workspaceRunnerType is the resource's type.
-const workspaceRunnerType = "bitbucket_workspace_runner"
+// workspacePipelineRunnerType is the resource's type.
+const workspacePipelineRunnerType = "bitbucket_workspace_pipeline_runner"
 
-// workspaceRunnerModel is bitbucket_workspace_runner's arguments and attributes.
-type workspaceRunnerModel struct {
+// workspacePipelineRunnerModel is bitbucket_workspace_pipeline_runner's arguments and attributes.
+type workspacePipelineRunnerModel struct {
 	// Workspace is the workspace the runner is in.
 	Workspace types.String `tfsdk:"workspace"`
 	// runnerFields are the runner's own attributes.
 	runnerFields
 }
 
-func (m *workspaceRunnerModel) runner() *runnerFields {
+func (m *workspacePipelineRunnerModel) runner() *runnerFields {
 	return &m.runnerFields
 }
 
-func (m *workspaceRunnerModel) parents() []string {
+func (m *workspacePipelineRunnerModel) parents() []string {
 	return []string{m.Workspace.ValueString()}
 }
 
-// newWorkspaceRunnerResource is bitbucket_workspace_runner.
-func newWorkspaceRunnerResource() resource.Resource {
-	return &runnerResource[workspaceRunnerModel, *workspaceRunnerModel]{
+// newWorkspacePipelineRunnerResource is bitbucket_workspace_pipeline_runner.
+func newWorkspacePipelineRunnerResource() resource.Resource {
+	return &runnerResource[workspacePipelineRunnerModel, *workspacePipelineRunnerModel]{
 		kind: runnerKind{
-			typeName:    workspaceRunnerType,
+			typeName:    workspacePipelineRunnerType,
 			description: runnerDescription("A workspace's self-hosted runner", ""),
 			parentAttributes: map[string]schema.Attribute{
 				"workspace": runnerParentAttribute("The workspace's slug, as in bitbucket.org/acme, or its UUID in braces.", lowercaseSlug{}),
 			},
 			importID: importID{
-				resourceType: workspaceRunnerType,
+				resourceType: workspacePipelineRunnerType,
 				parts: []importPart{
 					{attribute: "workspace", slug: true},
 					{attribute: "uuid", uuid: true},
@@ -57,24 +57,24 @@ func newWorkspaceRunnerResource() resource.Resource {
 				return c.Pipelines.DeleteWorkspaceRunner(ctx, parents[0], uuid)
 			},
 		},
-		conversion: workspaceRunnerConversion(),
+		conversion: workspacePipelineRunnerConversion(),
 	}
 }
 
-// workspaceRunnerConversion converts a workspace's runner of DrFaust92's bitbucket_pipeline_runner, one
-// without a repository, and refuses a repository's.
-func workspaceRunnerConversion() drfaust92Conversion[workspaceRunnerModel] {
-	return drfaust92Conversion[workspaceRunnerModel]{
+// workspacePipelineRunnerConversion converts a workspace's runner of DrFaust92's
+// bitbucket_pipeline_runner, one without a repository, and refuses a repository's.
+func workspacePipelineRunnerConversion() drfaust92Conversion[workspacePipelineRunnerModel] {
+	return drfaust92Conversion[workspacePipelineRunnerModel]{
 		typeName:     drfaust92RunnerType,
 		identifiedBy: []string{"workspace", "uuid"},
-		convert: func(ctx context.Context, old drfaust92State) (workspaceRunnerModel, diag.Diagnostics) {
+		convert: func(ctx context.Context, old drfaust92State) (workspacePipelineRunnerModel, diag.Diagnostics) {
 			if !old.StringAt("repository").IsNull() {
-				return workspaceRunnerModel{}, otherRunnerKind(old, workspaceRunnerType, "a repository", repositoryRunnerType)
+				return workspacePipelineRunnerModel{}, otherRunnerKind(old, workspacePipelineRunnerType, "a repository", repositoryPipelineRunnerType)
 			}
 
 			fields, diags := drfaust92Runner(ctx, old)
 
-			return workspaceRunnerModel{
+			return workspacePipelineRunnerModel{
 				Workspace:    old.WorkspaceAt("workspace"),
 				runnerFields: fields,
 			}, diags

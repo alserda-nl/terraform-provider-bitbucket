@@ -19,9 +19,9 @@ import (
 )
 
 // runnerAddress is the test runner's address in the configuration.
-const runnerAddress = "bitbucket_workspace_runner.test"
+const runnerAddress = "bitbucket_workspace_pipeline_runner.test"
 
-func TestWorkspaceRunner_IsImportedUpdatedAndDeleted(t *testing.T) {
+func TestWorkspacePipelineRunner_IsImportedUpdatedAndDeleted(t *testing.T) {
 	t.Parallel()
 	b := newBackend(t)
 	runners := b.workspaceRunners()
@@ -72,7 +72,7 @@ func TestWorkspaceRunner_IsImportedUpdatedAndDeleted(t *testing.T) {
 	})
 }
 
-func TestWorkspaceRunner_RefusesToCreateARunnerAndSaysWhy(t *testing.T) {
+func TestWorkspacePipelineRunner_RefusesToCreateARunnerAndSaysWhy(t *testing.T) {
 	t.Parallel()
 	b := newBackend(t)
 
@@ -87,7 +87,7 @@ func TestWorkspaceRunner_RefusesToCreateARunnerAndSaysWhy(t *testing.T) {
 	})
 }
 
-func TestWorkspaceRunner_AsksForAnImportOfANewRunnerOnceItsRunnerIsDeletedOutsideTerraform(t *testing.T) {
+func TestWorkspacePipelineRunner_AsksForAnImportOfANewRunnerOnceItsRunnerIsDeletedOutsideTerraform(t *testing.T) {
 	t.Parallel()
 	b := newBackend(t)
 	runners := b.workspaceRunners()
@@ -113,7 +113,7 @@ func TestWorkspaceRunner_AsksForAnImportOfANewRunnerOnceItsRunnerIsDeletedOutsid
 	})
 }
 
-func TestWorkspaceRunner_RefusesToMoveARunnerToAnotherWorkspace(t *testing.T) {
+func TestWorkspacePipelineRunner_RefusesToMoveARunnerToAnotherWorkspace(t *testing.T) {
 	t.Parallel()
 	b := newFake(t)
 	other := b.fake.SeedWorkspace(fakebitbucket.NewWorkspace(fakebitbucket.Workspace.WithSlug("other")))
@@ -139,7 +139,7 @@ func TestWorkspaceRunner_RefusesToMoveARunnerToAnotherWorkspace(t *testing.T) {
 	})
 }
 
-func TestWorkspaceRunner_RefusesAtPlanTimeWhatBitbucketWouldRefuse(t *testing.T) {
+func TestWorkspacePipelineRunner_RefusesAtPlanTimeWhatBitbucketWouldRefuse(t *testing.T) {
 	t.Parallel()
 	b := newBackend(t)
 
@@ -214,7 +214,7 @@ func TestWorkspaceRunner_RefusesAtPlanTimeWhatBitbucketWouldRefuse(t *testing.T)
 // runnerConfig is the test runner in workspace, with name and labels, these in HCL.
 func (b *backend) runnerConfig(workspace, name, labels string) string {
 	return b.providerBlock(noWaitsAgainstTheFake(b)...) + resourceBlock(
-		"bitbucket_workspace_runner",
+		"bitbucket_workspace_pipeline_runner",
 		fmt.Sprintf("workspace = %q", workspace),
 		fmt.Sprintf("name = %q", name),
 		fmt.Sprintf("labels = %s", labels),

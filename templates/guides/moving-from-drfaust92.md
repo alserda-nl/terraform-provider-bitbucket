@@ -22,8 +22,8 @@ Two more guides go with this one: **Configuration changes from DrFaust92/bitbuck
 | `bitbucket_default_reviewers` | `bitbucket_repository_default_reviewers` |
 | `bitbucket_deployment` | `bitbucket_deployment_environment` |
 | `bitbucket_hook` | `bitbucket_webhook` |
-| `bitbucket_pipeline_runner` without `repository` | `bitbucket_workspace_runner` |
-| `bitbucket_pipeline_runner` with `repository` | `bitbucket_repository_runner` |
+| `bitbucket_pipeline_runner` without `repository` | `bitbucket_workspace_pipeline_runner` |
+| `bitbucket_pipeline_runner` with `repository` | `bitbucket_repository_pipeline_runner` |
 | `bitbucket_pipeline_ssh_key` | `bitbucket_pipeline_ssh_key_pair` |
 | `bitbucket_ssh_key` | `bitbucket_user_ssh_key` |
 | `bitbucket_workspace_hook` | `bitbucket_workspace_webhook` |

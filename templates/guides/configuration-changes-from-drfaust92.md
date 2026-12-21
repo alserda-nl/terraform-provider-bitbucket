@@ -27,8 +27,8 @@ What a configuration written for DrFaust92/bitbucket 2.57.1 changes to run with 
 | `bitbucket_default_reviewers` | `bitbucket_repository_default_reviewers` |
 | `bitbucket_deployment` | `bitbucket_deployment_environment` |
 | `bitbucket_hook` | `bitbucket_webhook` |
-| `bitbucket_pipeline_runner` without `repository` | `bitbucket_workspace_runner` |
-| `bitbucket_pipeline_runner` with `repository` | `bitbucket_repository_runner` |
+| `bitbucket_pipeline_runner` without `repository` | `bitbucket_workspace_pipeline_runner` |
+| `bitbucket_pipeline_runner` with `repository` | `bitbucket_repository_pipeline_runner` |
 | `bitbucket_pipeline_ssh_key` | `bitbucket_pipeline_ssh_key_pair` |
 | `bitbucket_ssh_key` | `bitbucket_user_ssh_key` |
 | `bitbucket_workspace_hook` | `bitbucket_workspace_webhook` |
@@ -40,7 +40,7 @@ What a configuration written for DrFaust92/bitbucket 2.57.1 changes to run with 
 - **`repository` is the repository's slug.** DrFaust92/bitbucket calls it `repo_slug` on `bitbucket_commit_file`, `bitbucket_repository_group_permission` and `bitbucket_repository_user_permission`, and its `bitbucket_deployment` and `bitbucket_repository_variable` take one `workspace/slug` string as `repository`, which here is `workspace` and `repository`.
 - **`project_key` is the project's key**, where DrFaust92/bitbucket's `bitbucket_project_branching_model` and `bitbucket_project_default_reviewers` have `project`.
 - **No `id`**, but on `bitbucket_branch_restriction`, where it is a number, and `data.bitbucket_workspace`. An expression that read another `id` reads the attribute that holds what it held:
-  - `uuid` on `bitbucket_deployment_variable`, `bitbucket_webhook`, `bitbucket_workspace_webhook`, `data.bitbucket_current_user` and `data.bitbucket_user`, whose `id` was that UUID, and on `bitbucket_deployment_environment`, `bitbucket_pipeline_schedule`, `bitbucket_pipeline_ssh_known_host`, `bitbucket_repository_runner`, `bitbucket_user_ssh_key`, `bitbucket_workspace_runner` and `bitbucket_workspace_variable`, whose `id` ended in it;
+  - `uuid` on `bitbucket_deployment_variable`, `bitbucket_webhook`, `bitbucket_workspace_webhook`, `data.bitbucket_current_user` and `data.bitbucket_user`, whose `id` was that UUID, and on `bitbucket_deployment_environment`, `bitbucket_pipeline_schedule`, `bitbucket_pipeline_ssh_known_host`, `bitbucket_repository_pipeline_runner`, `bitbucket_user_ssh_key`, `bitbucket_workspace_pipeline_runner` and `bitbucket_workspace_variable`, whose `id` ended in it;
   - `key` on `bitbucket_repository_variable`, and `key_id` on `bitbucket_deploy_key`;
   - `workspace` on `data.bitbucket_pipeline_oidc_config`, `data.bitbucket_pipeline_oidc_config_keys` and `data.bitbucket_workspace_members`, and `subject_type` on `data.bitbucket_webhook_events`;
   - the arguments themselves elsewhere, as those `id`s joined them, such as `workspace/slug` for a repository.
@@ -104,7 +104,7 @@ What a configuration written for DrFaust92/bitbucket 2.57.1 changes to run with 
 - `bitbucket_user_ssh_key` takes `user` as a UUID in braces, and `expires_on` can be set.
 - `bitbucket_pipeline_ssh_key_pair`'s `private_key_wo_version` is a number, and `public_key` may be left out: the provider derives it from the private key.
 
-### `bitbucket_workspace_runner` and `bitbucket_repository_runner`, DrFaust92/bitbucket's `bitbucket_pipeline_runner`
+### `bitbucket_workspace_pipeline_runner` and `bitbucket_repository_pipeline_runner`, DrFaust92/bitbucket's `bitbucket_pipeline_runner`
 
 - A runner is imported, not created: a configuration of a new runner fails at plan time and says how to import one made in Bitbucket.
 - `labels` holds the whole set, `self.hosted` and one platform label such as `linux` included, as Bitbucket adds them to every runner.

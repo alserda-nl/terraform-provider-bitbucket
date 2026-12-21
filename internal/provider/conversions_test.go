@@ -818,7 +818,7 @@ func TestBranchRestrictionConversion_RefusesARestrictionThatExceptsGroups(t *tes
 	)
 }
 
-func TestWorkspaceRunnerConversion_ConvertsDrFaust92sWorkspaceRunner(t *testing.T) {
+func TestWorkspacePipelineRunnerConversion_ConvertsDrFaust92sWorkspaceRunner(t *testing.T) {
 	cases := []struct {
 		name  string
 		entry string
@@ -835,23 +835,23 @@ func TestWorkspaceRunnerConversion_ConvertsDrFaust92sWorkspaceRunner(t *testing.
 
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
-			actual, diags := workspaceRunnerConversion().convert(t.Context(), drfaust92StateOf(t, testCase.entry))
+			actual, diags := workspacePipelineRunnerConversion().convert(t.Context(), drfaust92StateOf(t, testCase.entry))
 
 			require.Empty(t, diags)
-			assert.Equal(t, workspaceRunnerModel{Workspace: types.StringValue("acme"), runnerFields: convertedRunner(t)}, actual)
+			assert.Equal(t, workspacePipelineRunnerModel{Workspace: types.StringValue("acme"), runnerFields: convertedRunner(t)}, actual)
 		})
 	}
 }
 
-func TestRepositoryRunnerConversion_ConvertsDrFaust92sRepositoryRunner(t *testing.T) {
+func TestRepositoryPipelineRunnerConversion_ConvertsDrFaust92sRepositoryRunner(t *testing.T) {
 	entry := runnerEntry(`"id": "Acme/website/` + runnerUUID + `", "workspace": "Acme", "repository": "website"`)
 
-	actual, diags := repositoryRunnerConversion().convert(t.Context(), drfaust92StateOf(t, entry))
+	actual, diags := repositoryPipelineRunnerConversion().convert(t.Context(), drfaust92StateOf(t, entry))
 
 	require.Empty(t, diags)
 	assert.Equal(
 		t,
-		repositoryRunnerModel{
+		repositoryPipelineRunnerModel{
 			Workspace:    types.StringValue("acme"),
 			Repository:   types.StringValue("website"),
 			runnerFields: convertedRunner(t),
@@ -869,27 +869,27 @@ func TestRunnerConversions_RefuseTheOtherKindsRunner(t *testing.T) {
 		expectedDetail  string
 	}{
 		{
-			name: "a repository's runner moved into bitbucket_workspace_runner",
+			name: "a repository's runner moved into bitbucket_workspace_pipeline_runner",
 			convert: func(ctx context.Context, old drfaust92State) diag.Diagnostics {
-				_, diags := workspaceRunnerConversion().convert(ctx, old)
+				_, diags := workspacePipelineRunnerConversion().convert(ctx, old)
 				return diags
 			},
 			entry:           runnerEntry(`"id": "acme/website/` + runnerUUID + `", "workspace": "acme", "repository": "website"`),
-			expectedSummary: "Cannot move a repository's runner into bitbucket_workspace_runner",
+			expectedSummary: "Cannot move a repository's runner into bitbucket_workspace_pipeline_runner",
 			expectedDetail: fmt.Sprintf(
-				"DrFaust92's entry acme/website/%s is a repository's runner, which moves into bitbucket_repository_runner.",
+				"DrFaust92's entry acme/website/%s is a repository's runner, which moves into bitbucket_repository_pipeline_runner.",
 				runnerUUID,
 			),
 		},
 		{
-			name: "a workspace's runner moved into bitbucket_repository_runner",
+			name: "a workspace's runner moved into bitbucket_repository_pipeline_runner",
 			convert: func(ctx context.Context, old drfaust92State) diag.Diagnostics {
-				_, diags := repositoryRunnerConversion().convert(ctx, old)
+				_, diags := repositoryPipelineRunnerConversion().convert(ctx, old)
 				return diags
 			},
 			entry:           runnerEntry(`"id": "acme/` + runnerUUID + `", "workspace": "acme", "repository": ""`),
-			expectedSummary: "Cannot move a workspace's runner into bitbucket_repository_runner",
-			expectedDetail:  fmt.Sprintf("DrFaust92's entry acme/%s is a workspace's runner, which moves into bitbucket_workspace_runner.", runnerUUID),
+			expectedSummary: "Cannot move a workspace's runner into bitbucket_repository_pipeline_runner",
+			expectedDetail:  fmt.Sprintf("DrFaust92's entry acme/%s is a workspace's runner, which moves into bitbucket_workspace_pipeline_runner.", runnerUUID),
 		},
 	}
 
@@ -912,12 +912,12 @@ func TestRunnerMoveState_WritesTheEntryInTheRunnersSchema(t *testing.T) {
 	}{
 		{
 			name:    "a workspace's runner",
-			runners: newWorkspaceRunnerResource(),
+			runners: newWorkspacePipelineRunnerResource(),
 			entry:   runnerEntry(`"id": "acme/` + runnerUUID + `", "workspace": "acme", "repository": ""`),
 		},
 		{
 			name:    "a repository's runner",
-			runners: newRepositoryRunnerResource(),
+			runners: newRepositoryPipelineRunnerResource(),
 			entry:   runnerEntry(`"id": "acme/website/` + runnerUUID + `", "workspace": "acme", "repository": "website"`),
 		},
 	}

@@ -156,42 +156,42 @@ func TestRunnerCreate_RefusesAndSaysHowToImportTheRunner(t *testing.T) {
 	}{
 		{
 			name:    "a workspace's runner",
-			runners: newWorkspaceRunnerResource(),
+			runners: newWorkspacePipelineRunnerResource(),
 			parents: map[string]tftypes.Value{"workspace": tftypes.NewValue(tftypes.String, "acme")},
 			expected: []string{
 				"import it by its workspace and UUID",
-				`terraform import 'bitbucket_workspace_runner.<name>' 'acme/{<runner UUID>}'`,
+				`terraform import 'bitbucket_workspace_pipeline_runner.<name>' 'acme/{<runner UUID>}'`,
 			},
 		},
 		{
 			name:    "a workspace's runner whose workspace is known only at apply",
-			runners: newWorkspaceRunnerResource(),
+			runners: newWorkspacePipelineRunnerResource(),
 			parents: map[string]tftypes.Value{"workspace": tftypes.NewValue(tftypes.String, tftypes.UnknownValue)},
 			expected: []string{
-				`terraform import 'bitbucket_workspace_runner.<name>' '<workspace>/{<runner UUID>}'`,
+				`terraform import 'bitbucket_workspace_pipeline_runner.<name>' '<workspace>/{<runner UUID>}'`,
 			},
 		},
 		{
 			name:    "a repository's runner",
-			runners: newRepositoryRunnerResource(),
+			runners: newRepositoryPipelineRunnerResource(),
 			parents: map[string]tftypes.Value{
 				"workspace":  tftypes.NewValue(tftypes.String, "acme"),
 				"repository": tftypes.NewValue(tftypes.String, "website"),
 			},
 			expected: []string{
 				"import it by its workspace, repository and UUID",
-				`terraform import 'bitbucket_repository_runner.<name>' 'acme/website/{<runner UUID>}'`,
+				`terraform import 'bitbucket_repository_pipeline_runner.<name>' 'acme/website/{<runner UUID>}'`,
 			},
 		},
 		{
 			name:    "a repository's runner whose repository is known only at apply",
-			runners: newRepositoryRunnerResource(),
+			runners: newRepositoryPipelineRunnerResource(),
 			parents: map[string]tftypes.Value{
 				"workspace":  tftypes.NewValue(tftypes.String, "acme"),
 				"repository": tftypes.NewValue(tftypes.String, tftypes.UnknownValue),
 			},
 			expected: []string{
-				`terraform import 'bitbucket_repository_runner.<name>' 'acme/<repository>/{<runner UUID>}'`,
+				`terraform import 'bitbucket_repository_pipeline_runner.<name>' 'acme/<repository>/{<runner UUID>}'`,
 			},
 		},
 	}
@@ -236,33 +236,33 @@ func TestRunnerModifyPlan_RefusesAPlanThatTakesANewRunner(t *testing.T) {
 	}{
 		{
 			name:    "a workspace's runner in the same workspace",
-			runners: newWorkspaceRunnerResource(),
+			runners: newWorkspacePipelineRunnerResource(),
 			state:   inAcme,
 			plan:    inAcme,
 		},
 		{
 			name:     "a workspace's runner in another workspace",
-			runners:  newWorkspaceRunnerResource(),
+			runners:  newWorkspacePipelineRunnerResource(),
 			state:    inAcme,
 			plan:     map[string]tftypes.Value{"workspace": tftypes.NewValue(tftypes.String, "other")},
 			expected: []string{"Cannot change a runner's workspace"},
 		},
 		{
 			name:     "a workspace's runner whose workspace is known only after apply",
-			runners:  newWorkspaceRunnerResource(),
+			runners:  newWorkspacePipelineRunnerResource(),
 			state:    inAcme,
 			plan:     map[string]tftypes.Value{"workspace": tftypes.NewValue(tftypes.String, tftypes.UnknownValue)},
 			expected: []string{"Cannot plan a runner whose workspace is known only after apply"},
 		},
 		{
 			name:    "a repository's runner in the same repository",
-			runners: newRepositoryRunnerResource(),
+			runners: newRepositoryPipelineRunnerResource(),
 			state:   inWebsite,
 			plan:    inWebsite,
 		},
 		{
 			name:    "a repository's runner in another repository",
-			runners: newRepositoryRunnerResource(),
+			runners: newRepositoryPipelineRunnerResource(),
 			state:   inWebsite,
 			plan: map[string]tftypes.Value{
 				"workspace":  tftypes.NewValue(tftypes.String, "acme"),
@@ -272,7 +272,7 @@ func TestRunnerModifyPlan_RefusesAPlanThatTakesANewRunner(t *testing.T) {
 		},
 		{
 			name:    "a repository's runner in another workspace's repository",
-			runners: newRepositoryRunnerResource(),
+			runners: newRepositoryPipelineRunnerResource(),
 			state:   inWebsite,
 			plan: map[string]tftypes.Value{
 				"workspace":  tftypes.NewValue(tftypes.String, "other"),
@@ -282,7 +282,7 @@ func TestRunnerModifyPlan_RefusesAPlanThatTakesANewRunner(t *testing.T) {
 		},
 		{
 			name:    "a repository's runner whose repository is known only after apply",
-			runners: newRepositoryRunnerResource(),
+			runners: newRepositoryPipelineRunnerResource(),
 			state:   inWebsite,
 			plan: map[string]tftypes.Value{
 				"workspace":  tftypes.NewValue(tftypes.String, "acme"),
@@ -324,13 +324,13 @@ func TestRunnerUpdate_KeepsTheStateItHadWhenBitbucketRefuses(t *testing.T) {
 	}{
 		{
 			name:    "a workspace's runner",
-			runners: newWorkspaceRunnerResource(),
+			runners: newWorkspacePipelineRunnerResource(),
 			parents: map[string]tftypes.Value{"workspace": tftypes.NewValue(tftypes.String, "acme")},
 			runner:  fake.SeedWorkspaceRunner(workspace, fakebitbucket.NewRunner()),
 		},
 		{
 			name:    "a repository's runner",
-			runners: newRepositoryRunnerResource(),
+			runners: newRepositoryPipelineRunnerResource(),
 			parents: map[string]tftypes.Value{
 				"workspace":  tftypes.NewValue(tftypes.String, "acme"),
 				"repository": tftypes.NewValue(tftypes.String, "website"),

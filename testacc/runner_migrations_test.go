@@ -80,7 +80,7 @@ resource "bitbucket_pipeline_runner" "repository" {
 func runnersOurs(workspace, slug, name string) []migrated {
 	return []migrated{
 		{
-			resourceType:  "bitbucket_workspace_runner",
+			resourceType:  "bitbucket_workspace_pipeline_runner",
 			drfaust92Type: "bitbucket_pipeline_runner",
 			name:          "workspace",
 			arguments: []string{
@@ -90,7 +90,7 @@ func runnersOurs(workspace, slug, name string) []migrated {
 			},
 		},
 		{
-			resourceType:  "bitbucket_repository_runner",
+			resourceType:  "bitbucket_repository_pipeline_runner",
 			drfaust92Type: "bitbucket_pipeline_runner",
 			name:          "repository",
 			arguments: []string{

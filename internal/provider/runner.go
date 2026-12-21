@@ -86,7 +86,7 @@ var _ interface {
 	resource.ResourceWithImportState
 	resource.ResourceWithModifyPlan
 	resource.ResourceWithMoveState
-} = (*runnerResource[workspaceRunnerModel, *workspaceRunnerModel])(nil)
+} = (*runnerResource[workspacePipelineRunnerModel, *workspacePipelineRunnerModel])(nil)
 
 // runnerResource is a runner resource: the model M, whose pointer P implements runnerModel, and its
 // kind. It has no UpgradeState, as DrFaust92 has neither type: its runners move by a moved block.
