@@ -33,7 +33,6 @@ A `moved` block into the other runner type fails and names the right one. DrFaus
 These do not move yet:
 
 - **`bitbucket_group`, `bitbucket_group_membership` and `bitbucket_gpg_key`**: this provider has no such type yet. They stay with DrFaust92/bitbucket, which runs next to this provider.
-- **A `bitbucket_branch_restriction` that excepts groups**: this provider does not manage a restriction's groups yet, so it refuses to convert one that has them, and the entry stays with DrFaust92/bitbucket.
 
 Data sources hold no state: they move with the configuration's other changes. Nine of DrFaust92/bitbucket's data sources have no counterpart yet; the configuration changes name them.
 

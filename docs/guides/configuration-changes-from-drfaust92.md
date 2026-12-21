@@ -79,7 +79,7 @@ What a configuration written for DrFaust92/bitbucket 2.57.1 changes to run with 
 ### `bitbucket_branch_restriction`
 
 - `users` takes accounts' UUIDs in braces, not usernames.
-- There are no `groups` yet: a restriction that excepts groups stays with DrFaust92/bitbucket.
+- `groups { owner = "acme", slug = "..." }` blocks become `groups = ["..."]`, the groups' slugs: Bitbucket ignores a group's owner.
 
 ### `bitbucket_commit_file`
 

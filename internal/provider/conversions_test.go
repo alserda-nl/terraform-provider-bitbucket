@@ -344,6 +344,7 @@ func TestBranchRestrictionConversion_ConvertsDrFaust92sBranchRestriction(t *test
 				BranchType:              types.StringNull(),
 				Value:                   types.Int64Value(2),
 				Users:                   types.SetNull(types.StringType),
+				Groups:                  types.SetNull(types.StringType),
 				PipelinesSourceBranches: types.SetNull(types.StringType),
 				ID:                      types.Int64Value(42001001),
 				resourceSettings:        noSettings(t.Context()),
@@ -362,8 +363,31 @@ func TestBranchRestrictionConversion_ConvertsDrFaust92sBranchRestriction(t *test
 				BranchType:              types.StringValue("production"),
 				Value:                   types.Int64Null(),
 				Users:                   types.SetValueMust(types.StringType, []attr.Value{types.StringValue("{0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}")}),
+				Groups:                  types.SetNull(types.StringType),
 				PipelinesSourceBranches: types.SetNull(types.StringType),
 				ID:                      types.Int64Value(42001002),
+				resourceSettings:        noSettings(t.Context()),
+			},
+		},
+		{
+			name: "with groups, whose owner Bitbucket ignores and the move leaves out",
+			entry: `{"branch_match_kind": "glob", "branch_type": "", "groups": [{"owner": "acme", "slug": "developers"}, {"owner": "", "slug": "0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f"}],
+				"id": "42001004", "kind": "restrict_merges", "owner": "acme", "pattern": "main", "repository": "website", "users": [], "value": 0}`,
+			expected: branchRestrictionModel{
+				Workspace:       types.StringValue("acme"),
+				Repository:      types.StringValue("website"),
+				Kind:            types.StringValue("restrict_merges"),
+				BranchMatchKind: types.StringValue("glob"),
+				Pattern:         types.StringValue("main"),
+				BranchType:      types.StringNull(),
+				Value:           types.Int64Null(),
+				Users:           types.SetNull(types.StringType),
+				Groups: types.SetValueMust(types.StringType, []attr.Value{
+					types.StringValue("developers"),
+					types.StringValue("0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f"),
+				}),
+				PipelinesSourceBranches: types.SetNull(types.StringType),
+				ID:                      types.Int64Value(42001004),
 				resourceSettings:        noSettings(t.Context()),
 			},
 		},
@@ -380,6 +404,7 @@ func TestBranchRestrictionConversion_ConvertsDrFaust92sBranchRestriction(t *test
 				BranchType:              types.StringNull(),
 				Value:                   types.Int64Value(0),
 				Users:                   types.SetNull(types.StringType),
+				Groups:                  types.SetNull(types.StringType),
 				PipelinesSourceBranches: types.SetNull(types.StringType),
 				ID:                      types.Int64Value(42001003),
 				resourceSettings:        noSettings(t.Context()),
@@ -800,22 +825,6 @@ func TestPipelineSSHKeyPairConversion_ConvertsDrFaust92sPipelineSSHKey(t *testin
 			assert.Equal(t, testCase.expected, actual)
 		})
 	}
-}
-
-func TestBranchRestrictionConversion_RefusesARestrictionThatExceptsGroups(t *testing.T) {
-	entry := `{"branch_match_kind": "glob", "groups": [{"owner": "acme", "slug": "developers"}], "id": "42001001",
-		"kind": "restrict_merges", "owner": "acme", "pattern": "main", "repository": "website"}`
-
-	_, diags := branchRestrictionConversion().convert(t.Context(), drfaust92StateOf(t, entry))
-
-	require.True(t, diags.HasError())
-	assert.Equal(t, "Cannot move a branch restriction that excepts groups", diags[0].Summary())
-	assert.Equal(
-		t,
-		"DrFaust92's entry 42001001, restrict_merges on main in repository acme/website, excepts groups, which this provider "+
-			"does not manage yet: keep it on the provider that made it.",
-		diags[0].Detail(),
-	)
 }
 
 func TestWorkspacePipelineRunnerConversion_ConvertsDrFaust92sWorkspaceRunner(t *testing.T) {

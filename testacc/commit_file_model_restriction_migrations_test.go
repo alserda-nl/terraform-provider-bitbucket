@@ -29,7 +29,8 @@ func TestCommitFileModelRestriction_MoveFromDrFaust92WithNothingPlanned(t *testi
 			slug := "tfacc-branches-" + strings.ReplaceAll(release.version, ".", "-")
 			state := b.drfaust92BranchesState(t, release.version, slug)
 			branch, _ := stateAttributes(t, state, "bitbucket_commit_file")["branch"].(string)
-			ours := branchesOurs(b.workspace, slug, branch, movedValues{
+			group := movedGroup(t, state)
+			ours := branchesOurs(b.workspace, slug, branch, group, movedValues{
 				content:       movedFileContent,
 				featurePrefix: movedFeaturePrefix,
 				pattern:       movedPattern,
@@ -46,7 +47,7 @@ func TestCommitFileModelRestriction_MoveFromDrFaust92WithNothingPlanned(t *testi
 
 			// The moved state takes a change of each object. Our destroy then deletes the restriction, puts
 			// back Bitbucket's default model and leaves the file.
-			changed := branchesOurs(b.workspace, slug, branch, movedValues{
+			changed := branchesOurs(b.workspace, slug, branch, group, movedValues{
 				content:       movedFileContent + "Changed after the move.\n",
 				featurePrefix: "features/",
 				pattern:       "hotfix/*",
@@ -59,7 +60,8 @@ func TestCommitFileModelRestriction_MoveFromDrFaust92WithNothingPlanned(t *testi
 	}
 }
 
-// The objects of the migration test: a file and a model DrFaust92 makes, and a restriction it imports.
+// The objects of the migration test: a file and a model DrFaust92 makes, and a restriction it imports,
+// which excepts the test group.
 const (
 	movedFile          = "MOVED.md"
 	movedFileContent   = "# Moved from DrFaust92's provider\n"
@@ -67,14 +69,14 @@ const (
 	movedCommitAuthor  = "Terraform <terraform@example.com>"
 	movedDevelopment   = "develop"
 	movedFeaturePrefix = "feat/"
-	movedKind          = "delete"
+	movedKind          = "restrict_merges"
 	movedPattern       = "release/*"
 )
 
 // drfaust92BranchesConfiguration is DrFaust92's configuration of the objects in workspace's repository
 // slug, importing the restriction by its id, as DrFaust92's creates do not wait for Bitbucket to show a
 // new object; the commit file has no import that keeps its attributes.
-func drfaust92BranchesConfiguration(workspace, release, slug, branch string, restrictionID int) string {
+func drfaust92BranchesConfiguration(workspace, release, slug, branch, group string, restrictionID int) string {
 	drfaust92 := requiredProvider{
 		name:    "bitbucket",
 		source:  drfaust92Source,
@@ -137,9 +139,14 @@ resource "bitbucket_branch_restriction" "restriction" {
   repository = %[2]q
   kind       = %[11]q
   pattern    = %[12]q
+
+  groups {
+    owner = %[1]q
+    slug  = %[13]q
+  }
 }
 `, workspace, slug, restrictionID, branch, movedFile, movedFileContent, movedCommitMessage, movedCommitAuthor,
-		movedDevelopment, movedFeaturePrefix, movedKind, movedPattern)
+		movedDevelopment, movedFeaturePrefix, movedKind, movedPattern, group)
 }
 
 // movedValues are the arguments of the moved objects that the test changes after the move.
@@ -151,7 +158,7 @@ type movedValues struct {
 
 // branchesOurs are the objects in our arguments, at the names DrFaust92's configuration gave them, the
 // model leaving out the branch types at Bitbucket's defaults.
-func branchesOurs(workspace, slug, branch string, values movedValues) []migrated {
+func branchesOurs(workspace, slug, branch, group string, values movedValues) []migrated {
 	return []migrated{
 		{
 			resourceType: "bitbucket_commit_file",
@@ -186,6 +193,7 @@ func branchesOurs(workspace, slug, branch string, values movedValues) []migrated
 				fmt.Sprintf("repository = %q", slug),
 				fmt.Sprintf("kind       = %q", movedKind),
 				fmt.Sprintf("pattern    = %q", values.pattern),
+				fmt.Sprintf("groups     = [%q]", group),
 			},
 		},
 	}
@@ -202,12 +210,13 @@ func (b *backend) drfaust92BranchesState(t *testing.T, release, slug string) str
 		return b.seededDrFaust92Branches(t, release, slug)
 	}
 
+	group := b.testGroup(t)
 	t.Cleanup(func() { b.removeBranchesRepository(t, slug) })
-	branch, restrictionID := b.makeBranchesRepository(t, slug)
+	branch, restrictionID := b.makeBranchesRepository(t, slug, group)
 
 	run := newTerraformRun(t)
 	run.installDrFaust92(release)
-	run.write("main.tf", drfaust92BranchesConfiguration(b.workspace, release, slug, branch, restrictionID))
+	run.write("main.tf", drfaust92BranchesConfiguration(b.workspace, release, slug, branch, group, restrictionID))
 
 	// DrFaust92's provider logs in with the same API token, as its username and password.
 	run.environment = append(run.environment, "BITBUCKET_USERNAME="+os.Getenv("BITBUCKET_EMAIL"), "BITBUCKET_PASSWORD="+os.Getenv("BITBUCKET_API_TOKEN"))
@@ -225,9 +234,9 @@ func (b *backend) drfaust92BranchesState(t *testing.T, release, slug string) str
 }
 
 // makeBranchesRepository makes repository slug in the tests' project, with a first commit, the
-// development branch and the restriction, waiting until each shows, and returns the main branch and the
-// restriction's id.
-func (b *backend) makeBranchesRepository(t *testing.T, slug string) (string, int) {
+// development branch, group's write permission and the restriction, waiting until each shows, and
+// returns the main branch and the restriction's id.
+func (b *backend) makeBranchesRepository(t *testing.T, slug, group string) (string, int) {
 	t.Helper()
 
 	_, err := b.client.Repositories.Create(t.Context(), b.workspace, slug, models.RepositoryRequest{
@@ -256,8 +265,13 @@ func (b *backend) makeBranchesRepository(t *testing.T, slug string) (string, int
 		return err
 	})
 
+	// Bitbucket refuses to except a group that may not write to the repository.
+	_, err = b.client.Repositories.UpdateGroupPermission(t.Context(), b.workspace, slug, group, models.PermissionWrite)
+	require.NoError(t, err)
+
 	return mainBranch, b.restrictOutside(t, slug, models.BranchRestrictionRequest{
 		BranchMatchKind: models.BranchMatchKindGlob,
+		Groups:          []models.GroupSlug{{Slug: group}},
 		Kind:            movedKind,
 		Pattern:         movedPattern,
 	})
@@ -311,14 +325,37 @@ func (b *backend) seededDrFaust92Branches(t *testing.T, release, slug string) st
 	_, err = b.client.BranchingModel.UpdateSettings(ctx, b.workspace, slug, drfaust92ModelUpdate(t, stateAttributes(t, state, "bitbucket_branching_model")))
 	require.NoError(t, err)
 
+	// The fake refuses to except a group that may not write to the repository.
+	group := b.fake.SeedGroup(fakebitbucket.NewGroup(
+		fakebitbucket.Group.WithWorkspace(b.seeded),
+		fakebitbucket.Group.WithSlug(movedGroup(t, state)),
+	))
+	_, err = b.client.Repositories.UpdateGroupPermission(ctx, b.workspace, slug, group.Slug, models.PermissionWrite)
+	require.NoError(t, err)
+
 	stated := stateAttributes(t, state, "bitbucket_branch_restriction")
-	restriction := fakebitbucket.NewBranchRestriction(fakebitbucket.BranchRestriction.WithKind(stated["kind"].(string)))
+	restriction := fakebitbucket.NewBranchRestriction(
+		fakebitbucket.BranchRestriction.WithKind(stated["kind"].(string)),
+		fakebitbucket.BranchRestriction.WithGroups(group),
+	)
 	restriction.Pattern, _ = stated["pattern"].(string)
 	restriction.ID, err = strconv.Atoi(stated["id"].(string))
 	require.NoError(t, err)
 	b.fake.SeedBranchRestriction(repository, restriction)
 
 	return state
+}
+
+// movedGroup returns the slug of the group the moved restriction excepts in DrFaust92's state.
+func movedGroup(t *testing.T, state string) string {
+	t.Helper()
+
+	groups, _ := stateAttributes(t, state, "bitbucket_branch_restriction")["groups"].([]any)
+	require.Len(t, groups, 1, "the moved restriction's groups")
+	group, _ := groups[0].(map[string]any)
+	slug, _ := group["slug"].(string)
+
+	return slug
 }
 
 // drfaust92ModelUpdate is the update that makes the model DrFaust92's state holds.
