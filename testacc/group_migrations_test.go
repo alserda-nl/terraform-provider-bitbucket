@@ -8,6 +8,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -67,7 +68,7 @@ func groupsOurs(workspace, slug, member string) []migrated {
 }
 
 // drfaust92GroupsState returns DrFaust92's state of a group named slug with member in it: in the group
-// workspace, the state release writes there, checked to have drfaust92GroupsStateOf's attributes; in the
+// workspace, the state release writes there, checked to hold what drfaust92GroupsStateOf writes; in the
 // fake, drfaust92GroupsStateOf's, with the group and member seeded.
 func (b *backend) drfaust92GroupsState(t *testing.T, release, slug, member string) string {
 	t.Helper()
@@ -101,11 +102,8 @@ func (b *backend) drfaust92GroupsState(t *testing.T, release, slug, member strin
 
 	written := drfaust92GroupsStateOf(t, b.workspace, slug, member)
 	for _, resourceType := range []string{"bitbucket_group", "bitbucket_group_membership"} {
-		require.Equal(t,
-			slices.Sorted(maps.Keys(stateAttributes(t, written, resourceType))),
-			slices.Sorted(maps.Keys(stateAttributes(t, state, resourceType))),
-			"the fake's state of DrFaust92's %s should have the attributes DrFaust92 %s writes", resourceType, release,
-		)
+		differing := differingAttributes(stateAttributes(t, written, resourceType), stateAttributes(t, state, resourceType))
+		require.Empty(t, differing, "DrFaust92 %s writes these attributes of %s otherwise than the fake's state", release, resourceType)
 	}
 
 	return state
@@ -185,6 +183,20 @@ func drfaust92GroupsStateOf(t *testing.T, workspace, slug, member string) string
 	require.NoError(t, err)
 
 	return string(state)
+}
+
+// differingAttributes names the attributes one of two state entries has and the other lacks or holds
+// otherwise; only their names, as their values can hold an account.
+func differingAttributes(expected, actual map[string]any) []string {
+	all := maps.Clone(expected)
+	maps.Copy(all, actual)
+
+	return slices.DeleteFunc(slices.Sorted(maps.Keys(all)), func(attribute string) bool {
+		expectedValue, expectedHas := expected[attribute]
+		actualValue, actualHas := actual[attribute]
+
+		return expectedHas == actualHas && reflect.DeepEqual(expectedValue, actualValue)
+	})
 }
 
 // removeGroup deletes what a migration test left in the group workspace: its group, with its members.
