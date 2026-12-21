@@ -20,7 +20,7 @@ Every name and argument is in the provider's guides. Read the first two before y
 
 ## Who runs what
 
-- **You** edit the configuration and run `terraform init`, `validate`, `plan`, `providers` and `state list`.
+- **You** edit the configuration and run `terraform version`, `init`, `validate`, `plan`, `providers` and `state list`.
 - **The user** runs everything that writes to Bitbucket or to the state: `apply`, `destroy`, `import` and every other `state` command, `replace-provider` included. Give the exact command, also when they ask you to run it.
 - **The user** sets the credentials. Name the variables the provider reads; never ask for a value, read one, or write one into a file.
 - **Where Terraform runs only in a pipeline**, each step is a pull request of its own, and you read the plan the pipeline posts.
