@@ -244,9 +244,9 @@ func TestProvider_ConfigureSpacesTheRequestsAtTheRate(t *testing.T) {
 		"requests_per_second": tftypes.NewValue(tftypes.Number, 20),
 	})
 	require.Empty(t, resp.Diagnostics)
+
 	apiClient := resp.ResourceData.(*providerData).client
 	start := time.Now()
-
 	for range 4 {
 		_, err := apiClient.Workspaces.Get(t.Context(), "acme")
 		require.NoError(t, err)

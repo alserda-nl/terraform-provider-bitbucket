@@ -257,6 +257,7 @@ func TestProvider_ManyCreatesAtOnceRideOutARateLimit(t *testing.T) {
 	t.Parallel()
 	b := newFake(t)
 	p := b.parents(t)
+
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: factories(t),
 		Steps: []resource.TestStep{
