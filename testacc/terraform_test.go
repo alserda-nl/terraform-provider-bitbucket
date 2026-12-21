@@ -97,15 +97,15 @@ func newTerraformRun(t *testing.T) *terraformRun {
 		t:           t,
 		dir:         t.TempDir(),
 		binary:      binary,
-		environment: append(withoutBitbucket(os.Environ()), "TF_REATTACH_PROVIDERS="+serveProvider(t), "TF_IN_AUTOMATION=1", "CHECKPOINT_DISABLE=1"),
+		environment: append(asAUserRunsIt(os.Environ()), "TF_REATTACH_PROVIDERS="+serveProvider(t), "TF_IN_AUTOMATION=1", "CHECKPOINT_DISABLE=1"),
 	}
 }
 
-// withoutBitbucket returns environment without its BITBUCKET_ variables, which neither terraform nor
-// a provider it starts needs: ours runs in this process and reads them here.
-func withoutBitbucket(environment []string) []string {
+// asAUserRunsIt returns environment without its BITBUCKET_ variables, which ours reads in this process,
+// and TF_ACC, which makes DrFaust92's provider panic at an error that a user's run ignores.
+func asAUserRunsIt(environment []string) []string {
 	return slices.DeleteFunc(environment, func(variable string) bool {
-		return strings.HasPrefix(variable, "BITBUCKET_")
+		return strings.HasPrefix(variable, "BITBUCKET_") || strings.HasPrefix(variable, "TF_ACC=")
 	})
 }
 
