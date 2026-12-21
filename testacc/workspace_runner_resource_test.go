@@ -24,9 +24,10 @@ const runnerAddress = "bitbucket_workspace_runner.test"
 func TestWorkspaceRunner_IsImportedUpdatedAndDeleted(t *testing.T) {
 	t.Parallel()
 	b := newBackend(t)
-	runner := b.addRunnerOutside(t, "tfacc build", "self.hosted", "linux", "tfacc.one")
+	runners := b.workspaceRunners()
+	runner := runners.addOutside(t, "tfacc build", "self.hosted", "linux", "tfacc.one")
 	updated := b.runnerConfig(b.workspace, "tfacc deploy", `["linux", "self.hosted", "tfacc.two", "tfacc.three"]`)
-	heldAsUpdated := b.runnerHolds(runner.UUID, func(held *models.PipelineRunner) error {
+	heldAsUpdated := runners.holds(runner.UUID, func(held *models.PipelineRunner) error {
 		return errors.Join(
 			expect(held.Name == "tfacc deploy", fmt.Sprintf("the new name, not %s", held.Name)),
 			expect(sameLabels(held.Labels, "self.hosted", "linux", "tfacc.two", "tfacc.three"), fmt.Sprintf("the new labels, not %v", held.Labels)),
@@ -35,10 +36,10 @@ func TestWorkspaceRunner_IsImportedUpdatedAndDeleted(t *testing.T) {
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: factories(t),
-		CheckDestroy:             b.runnerGone(runner.UUID),
+		CheckDestroy:             runners.gone(runner.UUID),
 		Steps: []resource.TestStep{
 			{
-				Config: b.runnerConfig(b.workspace, "tfacc build", `["self.hosted", "linux", "tfacc.one"]`) + b.runnerImport(runner.UUID),
+				Config: b.runnerConfig(b.workspace, "tfacc build", `["self.hosted", "linux", "tfacc.one"]`) + runners.importBlock(runner.UUID),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(runnerAddress, plancheck.ResourceActionNoop)},
 				},
@@ -60,7 +61,7 @@ func TestWorkspaceRunner_IsImportedUpdatedAndDeleted(t *testing.T) {
 			},
 			{
 				// Changed outside Terraform, the runner gets the configuration's name and labels back.
-				PreConfig: func() { b.changeRunnerOutside(t, runner.UUID) },
+				PreConfig: func() { runners.changeOutside(t, runner.UUID) },
 				Config:    updated,
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(runnerAddress, plancheck.ResourceActionUpdate)},
@@ -89,20 +90,21 @@ func TestWorkspaceRunner_RefusesToCreateARunnerAndSaysWhy(t *testing.T) {
 func TestWorkspaceRunner_AsksForAnImportOfANewRunnerOnceItsRunnerIsDeletedOutsideTerraform(t *testing.T) {
 	t.Parallel()
 	b := newBackend(t)
-	runner := b.addRunnerOutside(t, "tfacc deleted", "self.hosted", "linux")
+	runners := b.workspaceRunners()
+	runner := runners.addOutside(t, "tfacc deleted", "self.hosted", "linux")
 	config := b.runnerConfig(b.workspace, "tfacc deleted", `["self.hosted", "linux"]`)
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: factories(t),
-		CheckDestroy:             b.runnerGone(runner.UUID),
+		CheckDestroy:             runners.gone(runner.UUID),
 		Steps: []resource.TestStep{
 			{
-				Config: config + b.runnerImport(runner.UUID),
+				Config: config + runners.importBlock(runner.UUID),
 			},
 			{
 				PreConfig: func() {
-					require.NoError(t, b.client.Pipelines.DeleteWorkspaceRunner(t.Context(), b.workspace, runner.UUID))
-					require.NoError(t, b.runnerGone(runner.UUID)(nil))
+					require.NoError(t, runners.remove(t.Context(), runner.UUID))
+					require.NoError(t, runners.gone(runner.UUID)(nil))
 				},
 				Config:      config,
 				ExpectError: wrappedMessage("Cannot create a runner"),
@@ -115,17 +117,18 @@ func TestWorkspaceRunner_RefusesToMoveARunnerToAnotherWorkspace(t *testing.T) {
 	t.Parallel()
 	b := newFake(t)
 	other := b.fake.SeedWorkspace(fakebitbucket.NewWorkspace(fakebitbucket.Workspace.WithSlug("other")))
-	runner := b.addRunnerOutside(t, "tfacc moved", "self.hosted", "linux")
+	runners := b.workspaceRunners()
+	runner := runners.addOutside(t, "tfacc moved", "self.hosted", "linux")
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: factories(t),
-		CheckDestroy:             b.runnerGone(runner.UUID),
+		CheckDestroy:             runners.gone(runner.UUID),
 		Steps: []resource.TestStep{
 			{
 				Config:             b.runnerConfig(b.workspace, "tfacc moved", `["self.hosted", "linux"]`),
 				ResourceName:       runnerAddress,
 				ImportState:        true,
-				ImportStateId:      fmt.Sprintf("%s/%s", b.workspace, runner.UUID),
+				ImportStateId:      runners.importID(runner.UUID),
 				ImportStatePersist: true,
 			},
 			{
@@ -218,49 +221,87 @@ func (b *backend) runnerConfig(workspace, name, labels string) string {
 	)
 }
 
-// runnerImport is an import block of the workspace's runner at uuid into the test runner.
-func (b *backend) runnerImport(uuid string) string {
-	return fmt.Sprintf("import {\n  to = %s\n  id = %q\n}\n", runnerAddress, fmt.Sprintf("%s/%s", b.workspace, uuid))
+// runners are the client's calls for the runners of the test workspace or of a repository in it.
+type runners struct {
+	// address is the test runner's address in the configuration.
+	address string
+	// parents are the import id's parts before the runner's UUID.
+	parents []string
+	// create, get, update and remove are the client's calls, their parents filled in.
+	create func(context.Context, models.PipelineRunnerRequest) (*models.PipelineRunner, error)
+	get    func(context.Context, string) (*models.PipelineRunner, error)
+	update func(context.Context, string, models.PipelineRunnerRequest) (*models.PipelineRunner, error)
+	remove func(context.Context, string) error
 }
 
-// addRunnerOutside creates a runner outside Terraform, as the provider only imports runners, waits
-// until it shows and deletes it after the test.
-func (b *backend) addRunnerOutside(t *testing.T, name string, labels ...string) models.PipelineRunner {
+// workspaceRunners are the calls for the test workspace's runners.
+func (b *backend) workspaceRunners() runners {
+	return runners{
+		address: runnerAddress,
+		parents: []string{b.workspace},
+		create: func(ctx context.Context, runner models.PipelineRunnerRequest) (*models.PipelineRunner, error) {
+			return b.client.Pipelines.CreateWorkspaceRunner(ctx, b.workspace, runner)
+		},
+		get: func(ctx context.Context, uuid string) (*models.PipelineRunner, error) {
+			return b.client.Pipelines.GetWorkspaceRunner(ctx, b.workspace, uuid)
+		},
+		update: func(ctx context.Context, uuid string, runner models.PipelineRunnerRequest) (*models.PipelineRunner, error) {
+			return b.client.Pipelines.UpdateWorkspaceRunner(ctx, b.workspace, uuid, runner)
+		},
+		remove: func(ctx context.Context, uuid string) error {
+			return b.client.Pipelines.DeleteWorkspaceRunner(ctx, b.workspace, uuid)
+		},
+	}
+}
+
+// importID is the import id of the runner at uuid.
+func (r runners) importID(uuid string) string {
+	return strings.Join(append(slices.Clone(r.parents), uuid), "/")
+}
+
+// importBlock is an import block of the runner at uuid into the test runner.
+func (r runners) importBlock(uuid string) string {
+	return fmt.Sprintf("import {\n  to = %s\n  id = %q\n}\n", r.address, r.importID(uuid))
+}
+
+// addOutside creates a runner outside Terraform, as the provider only imports runners, waits until it
+// shows and deletes it after the test.
+func (r runners) addOutside(t *testing.T, name string, labels ...string) models.PipelineRunner {
 	t.Helper()
 
 	request := models.PipelineRunnerRequest{
 		Name:   name,
 		Labels: labels,
 	}
-	created, err := b.client.Pipelines.CreateWorkspaceRunner(t.Context(), b.workspace, request)
+	created, err := r.create(t.Context(), request)
 	require.NoError(t, err)
 	t.Cleanup(func() {
-		err := b.client.Pipelines.DeleteWorkspaceRunner(context.Background(), b.workspace, created.UUID)
+		err := r.remove(context.Background(), created.UUID)
 		if err != nil && !errors.Is(err, client.ErrNotFound) {
 			t.Errorf("removing runner %s: %v", created.UUID, err)
 		}
 	})
 	untilShown(t, func(ctx context.Context) error {
-		_, err := b.client.Pipelines.GetWorkspaceRunner(ctx, b.workspace, created.UUID)
+		_, err := r.get(ctx, created.UUID)
 		return err
 	})
 
 	return *created
 }
 
-// changeRunnerOutside renames the runner at uuid and drops its custom labels outside Terraform, and
-// waits until Bitbucket shows the change.
-func (b *backend) changeRunnerOutside(t *testing.T, uuid string) {
+// changeOutside renames the runner at uuid and drops its custom labels outside Terraform, and waits
+// until Bitbucket shows the change.
+func (r runners) changeOutside(t *testing.T, uuid string) {
 	t.Helper()
 
 	changed := models.PipelineRunnerRequest{
 		Name:   "tfacc changed",
 		Labels: []string{"self.hosted", "linux"},
 	}
-	_, err := b.client.Pipelines.UpdateWorkspaceRunner(t.Context(), b.workspace, uuid, changed)
+	_, err := r.update(t.Context(), uuid, changed)
 	require.NoError(t, err)
 	untilShown(t, func(ctx context.Context) error {
-		held, err := b.client.Pipelines.GetWorkspaceRunner(ctx, b.workspace, uuid)
+		held, err := r.get(ctx, uuid)
 		if err != nil {
 			return err
 		}
@@ -269,10 +310,10 @@ func (b *backend) changeRunnerOutside(t *testing.T, uuid string) {
 	})
 }
 
-// runnerHolds checks the runner Bitbucket holds at uuid.
-func (b *backend) runnerHolds(uuid string, check func(*models.PipelineRunner) error) resource.TestCheckFunc {
+// holds checks the runner Bitbucket holds at uuid.
+func (r runners) holds(uuid string, check func(*models.PipelineRunner) error) resource.TestCheckFunc {
 	return eventually(func(ctx context.Context) error {
-		held, err := b.client.Pipelines.GetWorkspaceRunner(ctx, b.workspace, uuid)
+		held, err := r.get(ctx, uuid)
 		if err != nil {
 			return err
 		}
@@ -281,10 +322,10 @@ func (b *backend) runnerHolds(uuid string, check func(*models.PipelineRunner) er
 	})
 }
 
-// runnerGone checks that Bitbucket holds no runner at uuid.
-func (b *backend) runnerGone(uuid string) resource.TestCheckFunc {
+// gone checks that Bitbucket holds no runner at uuid.
+func (r runners) gone(uuid string) resource.TestCheckFunc {
 	return eventually(func(ctx context.Context) error {
-		_, err := b.client.Pipelines.GetWorkspaceRunner(ctx, b.workspace, uuid)
+		_, err := r.get(ctx, uuid)
 		if errors.Is(err, client.ErrNotFound) {
 			return nil
 		}

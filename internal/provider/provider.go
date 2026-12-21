@@ -213,6 +213,7 @@ func (p *bitbucketProvider) Resources(context.Context) []func() resource.Resourc
 		newRepositoryGroupPermissionResource,
 		newRepositoryResource,
 		newForkedRepositoryResource,
+		newRepositoryRunnerResource,
 		newRepositoryUserPermissionResource,
 		newRepositoryVariableResource,
 		newUserSSHKeyResource,
