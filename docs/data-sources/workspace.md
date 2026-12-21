@@ -31,6 +31,7 @@ output "acme_uuid" {
 
 ### Read-Only
 
+- `enforced_signed_commits` (Boolean) Whether the workspace enforces signed commits, a setting only a Premium plan can turn on.
 - `forking_mode` (String) Where the workspace's repositories may be forked to, as Bitbucket documents the values: `allow_forks`, anywhere, or `internal_only`, forks of private repositories kept in the workspace and private.
 - `id` (String) The workspace's UUID, in braces.
 - `is_personal` (Boolean) Whether the workspace belongs to one user.

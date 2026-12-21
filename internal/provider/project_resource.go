@@ -52,6 +52,8 @@ type projectModel struct {
 	UUID types.String `tfsdk:"uuid"`
 	// HasPubliclyVisibleRepos says anyone may see one of the project's repositories.
 	HasPubliclyVisibleRepos types.Bool `tfsdk:"has_publicly_visible_repos"`
+	// EnforcedSignedCommits says the project enforces signed commits, which only a Premium plan turns on.
+	EnforcedSignedCommits types.Bool `tfsdk:"enforced_signed_commits"`
 	// resourceSettings are the project's verify and timeouts.
 	resourceSettings
 }
@@ -134,6 +136,11 @@ func (r *projectResource) Schema(ctx context.Context, _ resource.SchemaRequest, 
 			},
 			"has_publicly_visible_repos": schema.BoolAttribute{
 				MarkdownDescription: "Whether anyone may see one of the project's repositories.",
+				Computed:            true,
+				PlanModifiers:       []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
+			},
+			"enforced_signed_commits": schema.BoolAttribute{
+				MarkdownDescription: "Whether the project enforces signed commits, a setting only a Premium plan can turn on.",
 				Computed:            true,
 				PlanModifiers:       []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
 			},
@@ -401,10 +408,12 @@ func (r *projectResource) find(ctx context.Context, state projectModel) (*models
 	return &projects[i], nil
 }
 
-// answered sets what only Bitbucket gives: the UUID, and whether a repository of the project is public.
+// answered sets what only Bitbucket gives: the UUID, whether a repository of the project is public,
+// and whether the project enforces signed commits.
 func (m *projectModel) answered(project *models.Project) {
 	m.UUID = types.StringValue(project.UUID)
 	m.HasPubliclyVisibleRepos = types.BoolValue(project.HasPubliclyVisibleRepos)
+	m.EnforcedSignedCommits = types.BoolValue(project.EnforcedSignedCommits)
 }
 
 // projectKeyTaken reports whether err is Bitbucket's refusal of a key the workspace has.

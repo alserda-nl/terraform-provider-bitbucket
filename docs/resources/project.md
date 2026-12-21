@@ -49,6 +49,7 @@ resource "bitbucket_project" "open_source" {
 
 ### Read-Only
 
+- `enforced_signed_commits` (Boolean) Whether the project enforces signed commits, a setting only a Premium plan can turn on.
 - `has_publicly_visible_repos` (Boolean) Whether anyone may see one of the project's repositories.
 - `uuid` (String) The project's UUID, in braces, which a change of `key` keeps.
 

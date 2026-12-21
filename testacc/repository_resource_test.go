@@ -53,6 +53,7 @@ func TestRepository_IsCreatedRenamedImportedAndDestroyed(t *testing.T) {
 					resource.TestMatchResourceAttr(repositoryAddress, "uuid", regexp.MustCompile(`^\{[0-9a-f-]{36}\}$`)),
 					resource.TestMatchResourceAttr(repositoryAddress, "clone_https", regexp.MustCompile(`tfacc-rename\.git$`)),
 					resource.TestMatchResourceAttr(repositoryAddress, "clone_ssh", regexp.MustCompile(`tfacc-rename\.git$`)),
+					resource.TestCheckResourceAttr(repositoryAddress, "enforced_signed_commits", "false"),
 					keptIn(repositoryAddress, "uuid", &uuid),
 					b.repositoryHolds(t, "tfacc-rename", func(read repositoryState) error {
 						return expect(read.repository.Name == "TFACC Rename" && read.repository.Description == "first" &&
