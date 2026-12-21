@@ -39,7 +39,7 @@ Every name and argument is in the provider's guides. Read the first two before y
    - A `dynamic` block becomes a `for` expression where the guide turns the block into an attribute.
    - Change nothing else, so the plan shows only the migration.
 5. **Plan the step and read every line of it**, as the table below says. Correct the configuration and plan again until each line is accounted for.
-6. **Hand it over.** Tell the user which files changed, the plan's counts, each expected update with what it changes in Bitbucket, and the command to apply. A provider switch needs its apply too, though its plan shows no changes: only the apply writes this provider into the state. Once they have applied, plan again: only a plan without changes starts the next step.
+6. **Hand it over.** Tell the user which files changed, the plan's counts, each expected update with what it changes in Bitbucket, and the command to apply. A provider switch needs its apply too, though its plan shows no changes: only the apply writes this provider into the state. Atlantis counts a plan without changes as applied, so ask for the `atlantis apply` comment all the same. Once they have applied, plan again: only a plan without changes starts the next step.
 7. **Finish** when everything that can move has moved: this provider becomes `bitbucket` and the second name goes, as the migration guide says. What has no counterpart keeps DrFaust92/bitbucket under another name.
 
 ## Read the plan

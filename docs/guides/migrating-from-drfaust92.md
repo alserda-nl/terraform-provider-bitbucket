@@ -57,7 +57,7 @@ Data sources hold no state: they move with the configuration's other changes. Ni
 
 Terraform stores each resource in the state with its provider's address. Once the configuration gives a resource this provider, Terraform hands DrFaust92/bitbucket's entry to this provider, which converts it, in any of these three ways:
 
-- **A provider switch**: the resource keeps its address and gets this provider. For a type that keeps its name nothing else is needed: DrFaust92/bitbucket writes every entry at schema version 0, and this provider converts it as an upgrade to its own version. The plan shows no change for it; apply it all the same, as only an apply writes this provider into the state.
+- **A provider switch**: the resource keeps its address and gets this provider. For a type that keeps its name nothing else is needed: DrFaust92/bitbucket writes every entry at schema version 0, and this provider converts it as an upgrade to its own version. The plan shows no change for it; apply it all the same, as only an apply writes this provider into the state. Atlantis counts a plan without changes as applied, so comment `atlantis apply` there too.
 - **A `moved` block** from DrFaust92/bitbucket's address to the new one. A renamed type moves this way only, as a switch keeps the type's name. For a type that keeps its name a `moved` block is optional, needs a new address, and shows each move in the plan.
 - **`terraform state replace-provider registry.terraform.io/drfaust92/bitbucket registry.terraform.io/alserda-nl/bitbucket`** gives every entry in the state this provider before the plan converts them. Use it only when the whole state moves: it also hands over the types this provider does not have.
 
