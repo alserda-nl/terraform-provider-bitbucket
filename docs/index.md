@@ -27,6 +27,9 @@ provider "bitbucket" {
   email     = "someone@example.com"
   api_token = var.bitbucket_api_token
 
+  # Optional: how many requests the provider sends Bitbucket in a second at most.
+  requests_per_second = 8
+
   # Optional: how the provider reads an object back after a write.
   verify = {
     interval     = "3s"
@@ -53,9 +56,19 @@ The provider block decides the kind of credential: when it sets an argument of o
 
 Without a credential every resource and data source refuses to run. Bitbucket answers a read without a credential as it answers anyone, so a private project would read as missing.
 
+## Bitbucket's rate limits
+
+Bitbucket answers 429 to a burst of requests, above about 600 a minute, and once an account has spent its hourly allowance, 1,000 to 10,000 requests for repository data ([Atlassian's request limits](https://support.atlassian.com/bitbucket-cloud/docs/api-request-limits/)). The provider deals with both, so `-parallelism` can stay at its default:
+
+- **It sends at most 8 requests a second**, however much Terraform does at once, and so stays under the limit on bursts. Each provider block keeps to a rate of its own, so set a lower `requests_per_second` when something else calls Bitbucket as the same account at the same time, a second provider block included.
+- **It waits a 429 out.** Until Bitbucket answers the refused request, the provider sends only that one: after 1 second, then after twice as long each time, up to a minute. A plan that needs more requests than are left of the allowance slows down to the rate at which it refills: at 1,000 an hour, a plan of 1,600 requests takes over half an hour. Refreshing a resource takes one request or a few.
+- **It gives up after about 5 minutes in which Bitbucket answers nothing but 429**, and the plan or apply fails with Bitbucket's message.
+
+A plan that seems to hang may be waiting: `TF_LOG_PROVIDER=WARN` shows a line for each wait, with its length and which of the two limits answered.
+
 ## The log
 
-`TF_LOG_PROVIDER=DEBUG` shows the provider's log. Each attempt of a request to Bitbucket, a token request included, writes a line with its method, path, status, attempt and duration, but never its query, a header or a body; an attempt that got no answer names its error instead of a status. An attempt without an answer, a 429, or a 5xx other than 501 shows at `WARN`, any other at `DEBUG`. One line at `INFO`, `bitbucket client configured`, says which endpoint and OAuth token address the provider calls, and which credential it took from where, never a value.
+`TF_LOG_PROVIDER=DEBUG` shows the provider's log. Each attempt of a request to Bitbucket, a token request included, writes a line with its method, path, status, attempt and duration, but never its query, a header or a body; an attempt that got no answer names its error instead of a status. An attempt without an answer, a 429, or a 5xx other than 501 shows at `WARN`, any other at `DEBUG`. One line at `INFO`, `bitbucket client configured`, says which endpoint and OAuth token address the provider calls, how many requests it sends a second at most, and which credential it took from where, never a value.
 
 ## Reads after a write
 
@@ -71,6 +84,7 @@ Bitbucket can answer with an object's old version, or not at all, for a while af
 - `endpoint` (String) The address of Bitbucket's API without `/2.0`, `https://api.bitbucket.org` when not set. When it is on this machine, as a test server's is, the OAuth consumer gets its access token there too; otherwise from https://bitbucket.org. Read from `BITBUCKET_ENDPOINT` when not set.
 - `oauth_client_id` (String) An OAuth consumer's key, to log in with instead of an API token. Read from `BITBUCKET_OAUTH_CLIENT_ID` when not set.
 - `oauth_client_secret` (String, Sensitive) The OAuth consumer's secret. Read from `BITBUCKET_OAUTH_CLIENT_SECRET` when not set.
+- `requests_per_second` (Number) How many requests the provider sends Bitbucket in a second at most, evenly spaced: a whole number, `8` when not set, and `0` for no limit. Read from `BITBUCKET_REQUESTS_PER_SECOND` when not set.
 - `verify` (Attributes) How the provider waits for Bitbucket to show a write. It reads an object back after creating or updating it until it answers as configured, every `interval`, at most `max_attempts` times, and paces its other waits the same way, such as a create sent again while Bitbucket answers 404 for a parent made moments before. Bitbucket can answer with an old version, or not at all, for a while after a write. When the reads run out the provider warns and keeps the configured values in the state. A resource's own `verify` overrides it. (see [below for nested schema](#nestedatt--verify))
 
 <a id="nestedatt--verify"></a>

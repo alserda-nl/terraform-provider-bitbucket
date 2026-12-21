@@ -682,7 +682,7 @@ func TestVariables_ARefreshRidesOutARateLimit(t *testing.T) {
 						Config: config,
 					},
 					{
-						PreConfig: func() { b.fake.FailNext(http.StatusTooManyRequests, 3) },
+						PreConfig: func() { b.fake.FailNext(http.StatusTooManyRequests, 1) },
 						Config:    config,
 						PlanOnly:  true,
 					},

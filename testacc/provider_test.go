@@ -3,6 +3,7 @@ package testacc
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"regexp"
 	"testing"
 
@@ -233,6 +234,43 @@ resource "terraform_data" "verify" {
 }
 ` + b.providerBlock("verify = terraform_data.verify.output") + workspaceConfig,
 				ExpectError: regexp.MustCompile(`Error: Unknown verify`),
+			},
+		},
+	})
+}
+
+func TestProvider_RefusesARequestRateBelowZero(t *testing.T) {
+	t.Parallel()
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(t),
+		Steps: []resource.TestStep{
+			{
+				Config:      "provider \"bitbucket\" {\n  requests_per_second = -1\n}\n" + workspaceConfig,
+				ExpectError: wrappedMessage("Attribute requests_per_second value must be at least 0, got: -1"),
+			},
+		},
+	})
+}
+
+func TestProvider_ManyCreatesAtOnceRideOutARateLimit(t *testing.T) {
+	t.Parallel()
+	b := newFake(t)
+	p := b.parents(t)
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(t),
+		Steps: []resource.TestStep{
+			{
+				PreConfig: func() { b.fake.FailNext(http.StatusTooManyRequests, 3) },
+				// Terraform creates 10 of the 12 at once.
+				Config: b.providerBlock(noWaits) + resourceBlock("bitbucket_repository_variable",
+					"count = 12",
+					fmt.Sprintf("workspace = %q", b.workspace),
+					fmt.Sprintf("repository = %q", p.repository),
+					`key = "LIMITED_${count.index}"`,
+					`value = "x"`,
+				),
+				Check: resource.TestCheckResourceAttr("bitbucket_repository_variable.test.11", "key", "LIMITED_11"),
 			},
 		},
 	})

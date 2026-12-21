@@ -252,3 +252,17 @@ func refuseUnknown(diags *diag.Diagnostics, arguments ...argument) bool {
 
 	return unknown
 }
+
+// refuseUnknownSetting adds an error when Terraform does not know the provider block's setting name yet:
+// the provider is configured before anything is created.
+func refuseUnknownSetting(diags *diag.Diagnostics, name string, unknown bool) {
+	if !unknown {
+		return
+	}
+
+	diags.AddAttributeError(
+		path.Root(name),
+		fmt.Sprintf("Unknown %s", name),
+		fmt.Sprintf("%s depends on something Terraform has not created yet; set a value it knows.", name),
+	)
+}

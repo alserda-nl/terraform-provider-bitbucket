@@ -12,6 +12,9 @@ provider "bitbucket" {
   email     = "someone@example.com"
   api_token = var.bitbucket_api_token
 
+  # Optional: how many requests the provider sends Bitbucket in a second at most.
+  requests_per_second = 8
+
   # Optional: how the provider reads an object back after a write.
   verify = {
     interval     = "3s"

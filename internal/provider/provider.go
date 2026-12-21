@@ -8,17 +8,22 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"net"
 	"net/http"
 	"net/url"
+	"os"
+	"strconv"
 	"strings"
 
+	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/provider"
 	"github.com/hashicorp/terraform-plugin-framework/provider/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 
@@ -42,7 +47,11 @@ const (
 	envOAuthClientID     = "BITBUCKET_OAUTH_CLIENT_ID"
 	envOAuthClientSecret = "BITBUCKET_OAUTH_CLIENT_SECRET" //nolint:gosec // the variable's name, not its value
 	envEndpoint          = "BITBUCKET_ENDPOINT"
+	envRequestsPerSecond = "BITBUCKET_REQUESTS_PER_SECOND"
 )
+
+// defaultRequestsPerSecond stays under Bitbucket's limit on bursts, about 600 requests a minute.
+const defaultRequestsPerSecond = 8
 
 // noCredential is the error of a resource or data source the configuration gives no credential.
 const noCredential = "Set email and api_token, or oauth_client_id and oauth_client_secret, in the provider block or as " +
@@ -69,6 +78,8 @@ type providerModel struct {
 	OAuthClientSecret types.String `tfsdk:"oauth_client_secret"`
 	// Endpoint is the address of Bitbucket's API, which tests point at the fake Bitbucket.
 	Endpoint types.String `tfsdk:"endpoint"`
+	// RequestsPerSecond is how many requests the provider sends a second at most, 0 for no limit.
+	RequestsPerSecond types.Int64 `tfsdk:"requests_per_second"`
 	// Verify is the default of every resource's reads after a create or an update: a verifyModel,
 	// held as an object since Terraform may not know it yet when it configures the provider.
 	Verify types.Object `tfsdk:"verify"`
@@ -135,6 +146,18 @@ func (p *bitbucketProvider) Schema(_ context.Context, _ provider.SchemaRequest, 
 				),
 				Optional: true,
 			},
+			"requests_per_second": schema.Int64Attribute{
+				MarkdownDescription: fmt.Sprintf(
+					"How many requests the provider sends Bitbucket in a second at most, evenly spaced: a whole number, `%d` when not "+
+						"set, and `0` for no limit. Read from `BITBUCKET_REQUESTS_PER_SECOND` when not set.",
+					defaultRequestsPerSecond,
+				),
+				Optional: true,
+				Validators: []validator.Int64{
+					int64validator.AtLeast(0),
+					int64validator.AtMost(math.MaxInt32),
+				},
+			},
 			"verify": providerVerifyAttribute(),
 		},
 	}
@@ -157,7 +180,10 @@ func (p *bitbucketProvider) Configure(ctx context.Context, req provider.Configur
 		env:   envEndpoint,
 	}
 	refuseUnknown(&resp.Diagnostics, endpoint)
-	refuseUnknownVerify(&resp.Diagnostics, config.Verify)
+	refuseUnknownSetting(&resp.Diagnostics, "requests_per_second", config.RequestsPerSecond.IsUnknown())
+	refuseUnknownSetting(&resp.Diagnostics, "verify", unknownVerify(config.Verify))
+
+	requestsPerSecond := config.requestsPerSecond(&resp.Diagnostics)
 
 	verify, diags := defaultVerify().overriddenBy(ctx, config.Verify)
 	resp.Diagnostics.Append(diags...)
@@ -171,16 +197,17 @@ func (p *bitbucketProvider) Configure(ctx context.Context, req provider.Configur
 		return
 	}
 
-	apiClient, err := client.New(credential, clientOptions(api, token)...)
+	apiClient, err := client.New(credential, append(clientOptions(api, token), client.WithRateLimit(requestsPerSecond))...)
 	if err != nil {
 		refuseEndpoint(&resp.Diagnostics, endpoint, err)
 		return
 	}
 
 	tflog.Info(ctx, "bitbucket client configured", map[string]any{
-		"endpoint":        api,
-		"oauth_token_url": token,
-		"credential":      description,
+		"endpoint":            api,
+		"oauth_token_url":     token,
+		"credential":          description,
+		"requests_per_second": requestsPerSecond,
 	})
 
 	data := &providerData{
@@ -237,6 +264,30 @@ func (p *bitbucketProvider) DataSources(context.Context) []func() datasource.Dat
 		newWorkspaceDataSource,
 		newWorkspaceMembersDataSource,
 	}
+}
+
+// requestsPerSecond returns the request rate the provider block sets, or else the environment, or else
+// the default, and adds an error for an environment variable it cannot use.
+func (m providerModel) requestsPerSecond(diags *diag.Diagnostics) int {
+	if !m.RequestsPerSecond.IsNull() {
+		return int(m.RequestsPerSecond.ValueInt64())
+	}
+
+	value := os.Getenv(envRequestsPerSecond)
+	if value == "" {
+		return defaultRequestsPerSecond
+	}
+
+	rate, err := strconv.Atoi(value)
+	if err != nil || rate < 0 {
+		diags.AddError("Invalid requests_per_second", fmt.Sprintf(
+			"requests_per_second comes from %s, which is %q; it takes a whole number, 0 for no limit.",
+			envRequestsPerSecond,
+			value,
+		))
+	}
+
+	return rate
 }
 
 // checkEndpoint refuses an endpoint at which every call would answer 404, which a resource reads as

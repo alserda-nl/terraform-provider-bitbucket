@@ -8,7 +8,6 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
-	"github.com/hashicorp/terraform-plugin-framework/path"
 	providerschema "github.com/hashicorp/terraform-plugin-framework/provider/schema"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -89,20 +88,6 @@ func unknownVerify(setting types.Object) bool {
 	}
 
 	return false
-}
-
-// refuseUnknownVerify adds an error when Terraform does not know the provider block's verify yet, or
-// one of its values: the provider is configured before anything is created.
-func refuseUnknownVerify(diags *diag.Diagnostics, setting types.Object) {
-	if !unknownVerify(setting) {
-		return
-	}
-
-	diags.AddAttributeError(
-		path.Root("verify"),
-		"Unknown verify",
-		"verify depends on something Terraform has not created yet; set a value it knows.",
-	)
 }
 
 // intervalDescription describes verify's interval, with the default.
