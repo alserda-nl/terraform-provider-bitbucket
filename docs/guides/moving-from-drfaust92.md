@@ -29,7 +29,6 @@ Two more guides go with this one: **Configuration changes from DrFaust92/bitbuck
 These do not move yet:
 
 - **`bitbucket_group`, `bitbucket_group_membership` and `bitbucket_gpg_key`**: this provider has no such type yet. They stay with DrFaust92/bitbucket, which runs next to this provider.
-- **A `bitbucket_branch_restriction` that excepts groups**: this provider does not manage a restriction's groups yet, so it refuses to convert one that has them, and the entry stays with DrFaust92/bitbucket.
 - **`bitbucket_pipeline_runner`** has no conversion. `bitbucket_workspace_runner` takes a workspace runner by import only, as its page explains, and has no repository runners. Take a workspace runner out of DrFaust92/bitbucket's state without deleting it, and import it:
 
 ```terraform

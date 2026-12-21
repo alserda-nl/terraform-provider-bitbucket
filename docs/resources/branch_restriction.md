@@ -3,12 +3,12 @@
 page_title: "bitbucket_branch_restriction Resource - bitbucket"
 subcategory: ""
 description: |-
-  A branch restriction: a rule on the branches a pattern or a branch type matches, such as who may push to them or how many approvals a pull request into them needs. Every write sends the whole restriction, so users and pipelines_source_branches left out are emptied. A push restriction binds commits made through the API too, a bitbucket_commit_file's included, unless it excepts the credential's account. Groups are not managed yet: an update of a restriction that excepts groups fails, as it would remove them. An API token needs the scope admin:repository:bitbucket, to read a restriction too.
+  A branch restriction: a rule on the branches a pattern or a branch type matches, such as who may push to them or how many approvals a pull request into them needs. Every write sends the whole restriction, so users, groups and pipelines_source_branches left out are emptied. A push restriction binds commits made through the API too, a bitbucket_commit_file's included, unless it excepts the credential's account. An API token needs the scope admin:repository:bitbucket, to read a restriction too.
 ---
 
 # bitbucket_branch_restriction (Resource)
 
-A branch restriction: a rule on the branches a pattern or a branch type matches, such as who may push to them or how many approvals a pull request into them needs. Every write sends the whole restriction, so `users` and `pipelines_source_branches` left out are emptied. A `push` restriction binds commits made through the API too, a `bitbucket_commit_file`'s included, unless it excepts the credential's account. Groups are not managed yet: an update of a restriction that excepts groups fails, as it would remove them. An API token needs the scope `admin:repository:bitbucket`, to read a restriction too.
+A branch restriction: a rule on the branches a pattern or a branch type matches, such as who may push to them or how many approvals a pull request into them needs. Every write sends the whole restriction, so `users`, `groups` and `pipelines_source_branches` left out are emptied. A `push` restriction binds commits made through the API too, a `bitbucket_commit_file`'s included, unless it excepts the credential's account. An API token needs the scope `admin:repository:bitbucket`, to read a restriction too.
 
 ## Example Usage
 
@@ -31,6 +31,23 @@ resource "bitbucket_branch_restriction" "release_push" {
   users      = ["{0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}"]
 }
 
+# Only the release managers may merge into main. Bitbucket needs the group to have write access first:
+# taking its slug from the permission makes Terraform grant the permission before the restriction.
+resource "bitbucket_repository_group_permission" "release_managers" {
+  workspace  = "acme"
+  repository = "website"
+  group_slug = "4f3a1c2e-8b7d-4e6f-9a0b-1c2d3e4f5a6b"
+  permission = "write"
+}
+
+resource "bitbucket_branch_restriction" "main_merges" {
+  workspace  = "acme"
+  repository = "website"
+  kind       = "restrict_merges"
+  pattern    = "main"
+  groups     = [bitbucket_repository_group_permission.release_managers.group_slug]
+}
+
 # No force push to the branching model's production branch.
 resource "bitbucket_branch_restriction" "production_force" {
   workspace         = "acme"
@@ -46,7 +63,7 @@ resource "bitbucket_branch_restriction" "production_force" {
 
 ### Required
 
-- `kind` (String) What the restriction restricts: `allow_auto_merge_when_builds_pass`, `delete`, `enforce_merge_checks`, `force`, `push`, `require_all_comments_resolved`, `require_all_dependencies_merged`, `require_approvals_to_merge`, `require_commits_behind`, `require_default_reviewer_approvals_to_merge`, `require_no_changes_requested`, `require_passing_builds_to_merge`, `require_review_group_approvals_to_merge`, `require_tasks_to_be_completed`, `reset_pullrequest_approvals_on_change`, `reset_pullrequest_changes_requested_on_change`, `restrict_merges` or `smart_reset_pullrequest_approvals`. Changing it replaces the restriction, as Bitbucket refuses to change a kind, and the groups the old one excepts go with it; add `lifecycle { create_before_destroy = true }` to keep the branches protected during the replace. On the Free plan Bitbucket refuses `enforce_merge_checks`, `reset_pullrequest_approvals_on_change` and `smart_reset_pullrequest_approvals`.
+- `kind` (String) What the restriction restricts: `allow_auto_merge_when_builds_pass`, `delete`, `enforce_merge_checks`, `force`, `push`, `require_all_comments_resolved`, `require_all_dependencies_merged`, `require_approvals_to_merge`, `require_commits_behind`, `require_default_reviewer_approvals_to_merge`, `require_no_changes_requested`, `require_passing_builds_to_merge`, `require_review_group_approvals_to_merge`, `require_tasks_to_be_completed`, `reset_pullrequest_approvals_on_change`, `reset_pullrequest_changes_requested_on_change`, `restrict_merges` or `smart_reset_pullrequest_approvals`. Changing it replaces the restriction, as Bitbucket refuses to change a kind; add `lifecycle { create_before_destroy = true }` to keep the branches protected during the replace. On the Free plan Bitbucket refuses `enforce_merge_checks`, `reset_pullrequest_approvals_on_change` and `smart_reset_pullrequest_approvals`.
 - `repository` (String) The repository's slug, as in bitbucket.org/acme/website. Changing it makes a new object.
 - `workspace` (String) The workspace's slug, as in bitbucket.org/acme, or its UUID in braces. Changing it makes a new object.
 
@@ -54,6 +71,7 @@ resource "bitbucket_branch_restriction" "production_force" {
 
 - `branch_match_kind` (String) How the restriction matches branches: `glob`, by `pattern`, the default, or `branching_model`, by `branch_type`.
 - `branch_type` (String) With `branching_model`, the branches of the repository's branching model the restriction matches: `development`, `production`, `bugfix`, `feature`, `hotfix` or `release`; `development` and `production` are the model's development and production branches, the others its branch types. A restriction on a type the model has switched off applies to no branch.
+- `groups` (Set of String) The slugs of the groups a `push` or `restrict_merges` restriction excepts; in a workspace administered at admin.atlassian.com, a group's slug is its UUID without braces. Bitbucket refuses a group that may not write to the repository: give it write or admin first with `bitbucket_repository_group_permission` or `bitbucket_project_group_permission`, and take the slug from that resource, so Terraform grants the permission first. Deleting the group's permission on the repository takes the group out of the restriction, which the next plan shows as a change.
 - `pattern` (String) The glob the branches' names match, such as `release/*`, with `glob`. Case matters.
 - `pipelines_source_branches` (Set of String) The source branch names a `push` restriction takes, which Atlassian's API reference describes as allowed to push back to the restricted branch with pipelines. Bitbucket refuses a name git refuses, a pattern such as `release/*` included.
 - `timeouts` (Attributes) (see [below for nested schema](#nestedatt--timeouts))
