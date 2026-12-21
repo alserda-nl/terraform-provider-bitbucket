@@ -58,6 +58,7 @@ resource "bitbucket_forked_repository" "docs" {
 
 - `clone_https` (String) The address git clones the repository from over HTTPS.
 - `clone_ssh` (String) The address git clones the repository from over SSH.
+- `enforced_signed_commits` (Boolean) Whether the repository enforces signed commits, a setting only a Premium plan can turn on.
 - `slug` (String) The fork's slug, which Bitbucket makes from `name`, such as `website-fork` from `Website fork`. A rename moves the fork to the slug of its new name.
 - `uuid` (String) The repository's UUID, in braces, which a rename keeps.
 

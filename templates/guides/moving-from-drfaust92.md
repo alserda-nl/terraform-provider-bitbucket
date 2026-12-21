@@ -14,7 +14,7 @@ Two more guides go with this one: **Configuration changes from DrFaust92/bitbuck
 
 17 resource types keep their name: `bitbucket_branch_restriction`, `bitbucket_commit_file`, `bitbucket_deploy_key`, `bitbucket_deployment_variable`, `bitbucket_forked_repository`, `bitbucket_pipeline_schedule`, `bitbucket_pipeline_ssh_known_host`, `bitbucket_project`, `bitbucket_project_branching_model`, `bitbucket_project_default_reviewers`, `bitbucket_project_group_permission`, `bitbucket_project_user_permission`, `bitbucket_repository`, `bitbucket_repository_group_permission`, `bitbucket_repository_user_permission`, `bitbucket_repository_variable` and `bitbucket_workspace_variable`.
 
-7 have a new name, after the object's name in Bitbucket's API, and move with a `moved` block:
+8 have a new name and move with a `moved` block: 7 after the object's name in Bitbucket's API, and `bitbucket_pipeline_runner`, which splits in two by where the runner is:
 
 | DrFaust92/bitbucket | This provider |
 |---|---|
@@ -22,29 +22,17 @@ Two more guides go with this one: **Configuration changes from DrFaust92/bitbuck
 | `bitbucket_default_reviewers` | `bitbucket_repository_default_reviewers` |
 | `bitbucket_deployment` | `bitbucket_deployment_environment` |
 | `bitbucket_hook` | `bitbucket_webhook` |
+| `bitbucket_pipeline_runner` without `repository` | `bitbucket_workspace_pipeline_runner` |
+| `bitbucket_pipeline_runner` with `repository` | `bitbucket_repository_pipeline_runner` |
 | `bitbucket_pipeline_ssh_key` | `bitbucket_pipeline_ssh_key_pair` |
 | `bitbucket_ssh_key` | `bitbucket_user_ssh_key` |
 | `bitbucket_workspace_hook` | `bitbucket_workspace_webhook` |
 
+A `moved` block into the other runner type fails and names the right one. DrFaust92/bitbucket 2.51.0 and 2.52.0 have no `bitbucket_pipeline_runner`, so the tests convert its state from 2.57.0 only.
+
 These do not move yet:
 
 - **`bitbucket_group`, `bitbucket_group_membership` and `bitbucket_gpg_key`**: this provider has no such type yet. They stay with DrFaust92/bitbucket, which runs next to this provider.
-- **`bitbucket_pipeline_runner`** has no conversion. `bitbucket_workspace_runner` takes a workspace runner by import only, as its page explains, and has no repository runners. Take a workspace runner out of DrFaust92/bitbucket's state without deleting it, and import it:
-
-```terraform
-removed {
-  from = bitbucket_pipeline_runner.build
-
-  lifecycle {
-    destroy = false
-  }
-}
-
-import {
-  to = bitbucket_workspace_runner.build
-  id = "acme/{0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}"
-}
-```
 
 Data sources hold no state: they move with the configuration's other changes. Nine of DrFaust92/bitbucket's data sources have no counterpart yet; the configuration changes name them.
 

@@ -33,6 +33,8 @@ type drfaust92Release struct {
 	sshKey bool
 	// fork says the release can make a fork.
 	fork bool
+	// runner says the release has bitbucket_pipeline_runner.
+	runner bool
 }
 
 // drfaust92Releases are the releases a migration starts from: 2.51.0, the last before DrFaust92
@@ -50,6 +52,7 @@ func drfaust92Releases() []drfaust92Release {
 			writeOnly: true,
 			sshKey:    true,
 			fork:      true,
+			runner:    true,
 		},
 	}
 }
