@@ -157,7 +157,7 @@ func forkParentAttribute() schema.Attribute {
 	}
 }
 
-// ValidateConfig refuses what Bitbucket refuses of a repository, and what checkForkName does.
+// ValidateConfig refuses what Bitbucket refuses of a repository.
 func (r *forkedRepositoryResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
 	var config forkedRepositoryModel
 	resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
@@ -166,11 +166,10 @@ func (r *forkedRepositoryResource) ValidateConfig(ctx context.Context, req resou
 	}
 
 	checkForkPolicy(config.repositoryModel, &resp.Diagnostics)
-	checkForkName(config, &resp.Diagnostics)
 }
 
-// checkForkName refuses a fork in its parent's workspace whose name makes the parent's slug. A fork that
-// takes the provider's workspace has it only once ModifyPlan planned it.
+// checkForkName refuses a planned fork in its parent's workspace whose name makes the parent's slug, which
+// Bitbucket refuses as a name the workspace has.
 func checkForkName(fork forkedRepositoryModel, diags *diag.Diagnostics) {
 	parent, known := forkParentOf(fork.Parent)
 	if !known || fork.Workspace.IsUnknown() || fork.Name.IsUnknown() || fork.Workspace.ValueString() != parent.workspace {
@@ -192,8 +191,8 @@ func (r *forkedRepositoryResource) Configure(_ context.Context, req resource.Con
 }
 
 // ModifyPlan plans an update's slug as planRename does, and replaces the fork when its parent becomes
-// another repository; a create's slug stays unknown, as Bitbucket makes it. It checks the name again, as
-// checkForkName says.
+// another repository; a create's slug stays unknown, as Bitbucket makes it. It checks the name here, as
+// only the plan holds a workspace taken from the provider.
 func (r *forkedRepositoryResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
 	planWorkspace(ctx, r.data, req, resp)
 	if req.Plan.Raw.IsNull() || resp.Diagnostics.HasError() {
