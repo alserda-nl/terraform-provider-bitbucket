@@ -76,6 +76,8 @@ type repositoryModel struct {
 	CloneHTTPS types.String `tfsdk:"clone_https"`
 	// CloneSSH is the address git clones the repository from over SSH.
 	CloneSSH types.String `tfsdk:"clone_ssh"`
+	// EnforcedSignedCommits says the repository enforces signed commits, which only a Premium plan turns on.
+	EnforcedSignedCommits types.Bool `tfsdk:"enforced_signed_commits"`
 	// resourceSettings are the repository's verify and timeouts.
 	resourceSettings
 }
@@ -199,6 +201,11 @@ func repositoryPlace() map[string]schema.Attribute {
 			MarkdownDescription: "The address git clones the repository from over SSH.",
 			Computed:            true,
 			PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+		},
+		"enforced_signed_commits": schema.BoolAttribute{
+			MarkdownDescription: "Whether the repository enforces signed commits, a setting only a Premium plan can turn on.",
+			Computed:            true,
+			PlanModifiers:       []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
 		},
 	}
 }
@@ -478,6 +485,7 @@ func (c repositoryCalls) refresh(ctx context.Context, state *repositoryModel, re
 	state.UUID = types.StringValue(repository.UUID)
 	state.CloneHTTPS = types.StringValue(cloneLink(repository, "https"))
 	state.CloneSSH = types.StringValue(cloneLink(repository, "ssh"))
+	state.EnforcedSignedCommits = types.BoolValue(repository.EnforcedSignedCommits)
 
 	return read, true
 }
@@ -749,6 +757,7 @@ func (m *repositoryModel) answered(read repositoryRead) {
 	m.UUID = knownOr(m.UUID, repository.UUID)
 	m.CloneHTTPS = knownOr(m.CloneHTTPS, cloneLink(repository, "https"))
 	m.CloneSSH = knownOr(m.CloneSSH, cloneLink(repository, "ssh"))
+	m.EnforcedSignedCommits = knownBoolOr(m.EnforcedSignedCommits, repository.EnforcedSignedCommits)
 }
 
 // cloneLink returns the repository's clone address of protocol, "https" or "ssh", or "" without one.

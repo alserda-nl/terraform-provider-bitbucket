@@ -20,21 +20,23 @@ func TestWorkspaceDataSource_ReadFillsTheAttributes(t *testing.T) {
 		expected workspaceModel
 	}{
 		{
-			name: "a private workspace that enforces privacy",
+			name: "a private workspace that enforces privacy and signed commits",
 			seeded: models.Workspace{
-				ForkingMode:       models.ForkingModeInternalOnly,
-				IsPrivacyEnforced: true,
-				IsPrivate:         true,
+				EnforcedSignedCommits: true,
+				ForkingMode:           models.ForkingModeInternalOnly,
+				IsPrivacyEnforced:     true,
+				IsPrivate:             true,
 			},
 			expected: workspaceModel{
-				Workspace:         types.StringValue("ACME"),
-				ID:                types.StringValue("{0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}"),
-				Slug:              types.StringValue("acme"),
-				Name:              types.StringValue("Acme Inc."),
-				IsPrivate:         types.BoolValue(true),
-				ForkingMode:       types.StringValue("internal_only"),
-				IsPrivacyEnforced: types.BoolValue(true),
-				IsPersonal:        types.BoolValue(false),
+				Workspace:             types.StringValue("ACME"),
+				ID:                    types.StringValue("{0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}"),
+				Slug:                  types.StringValue("acme"),
+				Name:                  types.StringValue("Acme Inc."),
+				IsPrivate:             types.BoolValue(true),
+				ForkingMode:           types.StringValue("internal_only"),
+				IsPrivacyEnforced:     types.BoolValue(true),
+				IsPersonal:            types.BoolValue(false),
+				EnforcedSignedCommits: types.BoolValue(true),
 			},
 		},
 		{
@@ -44,14 +46,15 @@ func TestWorkspaceDataSource_ReadFillsTheAttributes(t *testing.T) {
 				IsPersonal:  true,
 			},
 			expected: workspaceModel{
-				Workspace:         types.StringValue("ACME"),
-				ID:                types.StringValue("{0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}"),
-				Slug:              types.StringValue("acme"),
-				Name:              types.StringValue("Acme Inc."),
-				IsPrivate:         types.BoolValue(false),
-				ForkingMode:       types.StringValue("allow_forks"),
-				IsPrivacyEnforced: types.BoolValue(false),
-				IsPersonal:        types.BoolValue(true),
+				Workspace:             types.StringValue("ACME"),
+				ID:                    types.StringValue("{0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}"),
+				Slug:                  types.StringValue("acme"),
+				Name:                  types.StringValue("Acme Inc."),
+				IsPrivate:             types.BoolValue(false),
+				ForkingMode:           types.StringValue("allow_forks"),
+				IsPrivacyEnforced:     types.BoolValue(false),
+				IsPersonal:            types.BoolValue(true),
+				EnforcedSignedCommits: types.BoolValue(false),
 			},
 		},
 	}
@@ -66,6 +69,7 @@ func TestWorkspaceDataSource_ReadFillsTheAttributes(t *testing.T) {
 			workspace.IsPrivacyEnforced = testCase.seeded.IsPrivacyEnforced
 			workspace.IsPrivate = testCase.seeded.IsPrivate
 			workspace.IsPersonal = testCase.seeded.IsPersonal
+			workspace.EnforcedSignedCommits = testCase.seeded.EnforcedSignedCommits
 			fake.SeedWorkspace(workspace)
 
 			resp := readWorkspace(t, fake, "ACME")

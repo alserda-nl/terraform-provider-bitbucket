@@ -203,6 +203,26 @@ func (s drfaust92State) StringSetAt(name string) (types.Set, diag.Diagnostics) {
 		}
 	}
 
+	return stringSetOrNull(values)
+}
+
+// BlockStringSetAt returns the string field of each block DrFaust92 keeps in a list, such as the slug of
+// a restriction's groups, as a set, null when there is none.
+func (s drfaust92State) BlockStringSetAt(name, field string) (types.Set, diag.Diagnostics) {
+	blocks, _ := s[name].([]any)
+	var values []attr.Value
+	for _, block := range blocks {
+		held, _ := block.(map[string]any)
+		if text, ok := held[field].(string); ok {
+			values = append(values, types.StringValue(text))
+		}
+	}
+
+	return stringSetOrNull(values)
+}
+
+// stringSetOrNull returns values as a set of strings, null when there is none.
+func stringSetOrNull(values []attr.Value) (types.Set, diag.Diagnostics) {
 	if len(values) == 0 {
 		return types.SetNull(types.StringType), nil
 	}

@@ -63,6 +63,7 @@ resource "bitbucket_repository" "docs" {
 
 - `clone_https` (String) The address git clones the repository from over HTTPS.
 - `clone_ssh` (String) The address git clones the repository from over SSH.
+- `enforced_signed_commits` (Boolean) Whether the repository enforces signed commits, a setting only a Premium plan can turn on.
 - `uuid` (String) The repository's UUID, in braces, which a rename keeps.
 
 <a id="nestedatt--timeouts"></a>

@@ -27,6 +27,8 @@ What a configuration written for DrFaust92/bitbucket 2.57.1 changes to run with 
 | `bitbucket_default_reviewers` | `bitbucket_repository_default_reviewers` |
 | `bitbucket_deployment` | `bitbucket_deployment_environment` |
 | `bitbucket_hook` | `bitbucket_webhook` |
+| `bitbucket_pipeline_runner` without `repository` | `bitbucket_workspace_pipeline_runner` |
+| `bitbucket_pipeline_runner` with `repository` | `bitbucket_repository_pipeline_runner` |
 | `bitbucket_pipeline_ssh_key` | `bitbucket_pipeline_ssh_key_pair` |
 | `bitbucket_ssh_key` | `bitbucket_user_ssh_key` |
 | `bitbucket_workspace_hook` | `bitbucket_workspace_webhook` |
@@ -38,7 +40,7 @@ What a configuration written for DrFaust92/bitbucket 2.57.1 changes to run with 
 - **`repository` is the repository's slug.** DrFaust92/bitbucket calls it `repo_slug` on `bitbucket_commit_file`, `bitbucket_repository_group_permission` and `bitbucket_repository_user_permission`, and its `bitbucket_deployment` and `bitbucket_repository_variable` take one `workspace/slug` string as `repository`, which here is `workspace` and `repository`.
 - **`project_key` is the project's key**, where DrFaust92/bitbucket's `bitbucket_project_branching_model` and `bitbucket_project_default_reviewers` have `project`.
 - **No `id`**, but on `bitbucket_branch_restriction`, where it is a number, and `data.bitbucket_workspace`. An expression that read another `id` reads the attribute that holds what it held:
-  - `uuid` on `bitbucket_deployment_variable`, `bitbucket_webhook`, `bitbucket_workspace_webhook`, `data.bitbucket_current_user` and `data.bitbucket_user`, whose `id` was that UUID, and on `bitbucket_deployment_environment`, `bitbucket_pipeline_schedule`, `bitbucket_pipeline_ssh_known_host`, `bitbucket_user_ssh_key` and `bitbucket_workspace_variable`, whose `id` ended in it;
+  - `uuid` on `bitbucket_deployment_variable`, `bitbucket_webhook`, `bitbucket_workspace_webhook`, `data.bitbucket_current_user` and `data.bitbucket_user`, whose `id` was that UUID, and on `bitbucket_deployment_environment`, `bitbucket_pipeline_schedule`, `bitbucket_pipeline_ssh_known_host`, `bitbucket_repository_pipeline_runner`, `bitbucket_user_ssh_key`, `bitbucket_workspace_pipeline_runner` and `bitbucket_workspace_variable`, whose `id` ended in it;
   - `key` on `bitbucket_repository_variable`, and `key_id` on `bitbucket_deploy_key`;
   - `workspace` on `data.bitbucket_pipeline_oidc_config`, `data.bitbucket_pipeline_oidc_config_keys` and `data.bitbucket_workspace_members`, and `subject_type` on `data.bitbucket_webhook_events`;
   - the arguments themselves elsewhere, as those `id`s joined them, such as `workspace/slug` for a repository.
@@ -49,7 +51,6 @@ What a configuration written for DrFaust92/bitbucket 2.57.1 changes to run with 
 ### `bitbucket_project` and `bitbucket_repository`
 
 - `link { avatar { href = "..." } }` becomes `avatar = "..."`.
-- `enforced_signed_commits` is not read.
 - `bitbucket_repository` has no `mainbranch`. Its `has_issues` and `has_wiki` are accepted, do nothing and warn, as Bitbucket keeps neither, and `scm` takes `git` only.
 
 ### `bitbucket_forked_repository`
@@ -78,7 +79,7 @@ What a configuration written for DrFaust92/bitbucket 2.57.1 changes to run with 
 ### `bitbucket_branch_restriction`
 
 - `users` takes accounts' UUIDs in braces, not usernames.
-- There are no `groups` yet: a restriction that excepts groups stays with DrFaust92/bitbucket.
+- `groups { owner = "acme", slug = "..." }` blocks become `groups = ["..."]`, the groups' slugs: Bitbucket ignores a group's owner.
 
 ### `bitbucket_commit_file`
 
@@ -107,6 +108,12 @@ What a configuration written for DrFaust92/bitbucket 2.57.1 changes to run with 
 - `bitbucket_user_ssh_key` takes `user` as a UUID in braces, and `expires_on` can be set.
 - `bitbucket_pipeline_ssh_key_pair`'s `private_key_wo_version` is a number, and `public_key` may be left out: the provider derives it from the private key.
 
+### `bitbucket_workspace_pipeline_runner` and `bitbucket_repository_pipeline_runner`, DrFaust92/bitbucket's `bitbucket_pipeline_runner`
+
+- A runner is imported, not created: a configuration of a new runner fails at plan time and says how to import one made in Bitbucket.
+- `labels` holds the whole set, `self.hosted` and one platform label such as `linux` included, as Bitbucket adds them to every runner.
+- `oauth_client_secret`, `oauth_token_endpoint`, `oauth_audience`, `status` and `cordoned` are not read; `oauth_client_id` is.
+
 ### `bitbucket_pipeline_schedule`
 
 - The `target` and `selector` blocks become `target = { ref_name = "main", ref_type = "branch", selector = { type = "custom", pattern = "nightly" } }`.
@@ -122,6 +129,5 @@ What a configuration written for DrFaust92/bitbucket 2.57.1 changes to run with 
 - `data.bitbucket_webhook_events`, DrFaust92/bitbucket's `data.bitbucket_hook_types`, lists the events as `events`, not `hook_types`.
 - `data.bitbucket_user` requires `uuid`, and has no `username`. Its `display_name` is read-only, and setting it warns.
 - `data.bitbucket_workspace_members`' members carry `uuid`, `account_id`, `display_name`, `nickname` and `email`, and no `username`.
-- `data.bitbucket_workspace` has no `enforced_signed_commits`.
 - `data.bitbucket_pipeline_oidc_config_keys`' `keys` are not sensitive, as anyone can read them; an output marked `sensitive` keeps working.
 - No counterpart yet: `data.bitbucket_deployment`, `data.bitbucket_deployments`, `data.bitbucket_file`, `data.bitbucket_group`, `data.bitbucket_group_members`, `data.bitbucket_groups`, `data.bitbucket_ip_ranges`, `data.bitbucket_project` and `data.bitbucket_repository`.

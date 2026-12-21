@@ -5,10 +5,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"unicode/utf16"
 
+	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -22,8 +24,8 @@ import (
 	"github.com/alserda-nl/go-bitbucket-cloud/models"
 )
 
-// workspaceRunnerType is the resource's type.
-const workspaceRunnerType = "bitbucket_workspace_runner"
+// drfaust92RunnerType is DrFaust92's runner type, which holds a workspace's runners and a repository's.
+const drfaust92RunnerType = "bitbucket_pipeline_runner"
 
 // A runner's limits, as Bitbucket's refusals state them; Bitbucket counts the name in UTF-16 units.
 const (
@@ -39,10 +41,9 @@ const runnerImportOnly = "This provider only imports runners: Bitbucket gives a 
 	"once, in its answer to the runner's create, a runner process needs that secret to register, and this provider " +
 	"keeps no secret in state."
 
-// workspaceRunnerModel is bitbucket_workspace_runner's arguments and attributes.
-type workspaceRunnerModel struct {
-	// Workspace is the workspace the runner is in.
-	Workspace types.String `tfsdk:"workspace"`
+// runnerFields are the attributes every runner resource has; its model embeds them next to those
+// naming its workspace or repository.
+type runnerFields struct {
 	// Name is the runner's name, which another runner may share.
 	Name types.String `tfsdk:"name"`
 	// Labels are the runner's labels, self.hosted and its platform label included.
@@ -55,33 +56,50 @@ type workspaceRunnerModel struct {
 	resourceSettings
 }
 
+// runnerModel is a runner resource's model, whose methods its pointer has.
+type runnerModel interface {
+	// runner returns the runner's own attributes.
+	runner() *runnerFields
+	// parents returns the values of the path parameters before the runner's UUID, in the API's order.
+	parents() []string
+}
+
+// runnerKind is what one runner resource has of its own: its type, its parents and its calls.
+type runnerKind struct {
+	// typeName is the resource's type.
+	typeName string
+	// description is the resource's description in the documentation.
+	description string
+	// parentAttributes are the schema's attributes for the parents.
+	parentAttributes map[string]schema.Attribute
+	// importID is the resource's import id: the parents, then the runner's UUID.
+	importID importID
+	// read, update and remove are the client's calls for the kind.
+	read   func(context.Context, *client.Client, []string, string) (*models.PipelineRunner, error)
+	update func(context.Context, *client.Client, []string, string, models.PipelineRunnerRequest) (*models.PipelineRunner, error)
+	remove func(context.Context, *client.Client, []string, string) error
+}
+
 // The framework finds each of these interfaces by a type assertion, so this checks them at build time.
 var _ interface {
 	resource.ResourceWithConfigure
 	resource.ResourceWithImportState
 	resource.ResourceWithModifyPlan
-} = (*workspaceRunnerResource)(nil)
+	resource.ResourceWithMoveState
+} = (*runnerResource[workspacePipelineRunnerModel, *workspacePipelineRunnerModel])(nil)
 
-// workspaceRunnerResource is bitbucket_workspace_runner.
-type workspaceRunnerResource struct {
+// runnerResource is a runner resource: the model M, whose pointer P implements runnerModel, and its
+// kind. It has no UpgradeState, as DrFaust92 has neither type: its runners move by a moved block.
+type runnerResource[M any, P interface {
+	*M
+	runnerModel
+}] struct {
+	// kind is what the resource has of its own.
+	kind runnerKind
+	// conversion converts DrFaust92's state of a runner of the kind.
+	conversion drfaust92Conversion[M]
 	// data is the provider's data: the client and the verify defaults.
 	data *providerData
-}
-
-// newWorkspaceRunnerResource is bitbucket_workspace_runner.
-func newWorkspaceRunnerResource() resource.Resource {
-	return &workspaceRunnerResource{}
-}
-
-// workspaceRunnerImportID is the runner's import id.
-func workspaceRunnerImportID() importID {
-	return importID{
-		resourceType: workspaceRunnerType,
-		parts: []importPart{
-			{attribute: "workspace", slug: true},
-			{attribute: "uuid", uuid: true},
-		},
-	}
 }
 
 // runnerPlatforms are the platform labels, of which Bitbucket gives a runner exactly one.
@@ -89,35 +107,48 @@ func runnerPlatforms() []string {
 	return []string{"linux", "linux.shell", "linux.arm64", "windows", "macos"}
 }
 
-func (r *workspaceRunnerResource) Metadata(_ context.Context, _ resource.MetadataRequest, resp *resource.MetadataResponse) {
-	resp.TypeName = workspaceRunnerType
+func (r *runnerResource[M, P]) Metadata(_ context.Context, _ resource.MetadataRequest, resp *resource.MetadataResponse) {
+	resp.TypeName = r.kind.typeName
 }
 
-func (r *workspaceRunnerResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
-	attributes := withSettings(ctx, runnerAttributes())
+func (r *runnerResource[M, P]) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
+	attributes := runnerAttributes()
+	maps.Copy(attributes, r.kind.parentAttributes)
+	attributes = withSettings(ctx, attributes)
 	// The provider creates no runner, so its timeouts leave create out.
 	attributes["timeouts"] = timeoutsAttribute(ctx, false)
 
 	resp.Schema = schema.Schema{
-		MarkdownDescription: fmt.Sprintf("A workspace's self-hosted runner, which runs pipeline steps on its owner's own "+
-			"machine. %s Create the runner in Bitbucket and import it; this provider then changes its name and labels, and "+
-			"deletes it with the resource. Two runners may share a name. An API token needs the scopes "+
-			"`read:runner:bitbucket` and `write:runner:bitbucket`.", runnerImportOnly),
-		Version:    schemaVersion,
-		Attributes: attributes,
+		MarkdownDescription: r.kind.description,
+		Version:             schemaVersion,
+		Attributes:          attributes,
 	}
 }
 
-// runnerAttributes are the runner's own attributes, without the settings every resource has.
+// runnerDescription is the documentation's description of a runner resource: what, such as "A
+// workspace's self-hosted runner", and what more there is to say of its kind.
+func runnerDescription(what, more string) string {
+	return fmt.Sprintf("%s, which runs pipeline steps on its owner's own machine. %s Create the runner in Bitbucket "+
+		"and import it; this provider then changes its name and labels, and deletes it with the resource.%s Two "+
+		"runners may share a name. An API token needs the scopes `read:runner:bitbucket` and `write:runner:bitbucket`.",
+		what, runnerImportOnly, more)
+}
+
+// runnerParentAttribute is a runner's workspace or repository, described by what, whose change the
+// provider refuses, as it would take a new runner.
+func runnerParentAttribute(what string, validators ...validator.String) schema.Attribute {
+	return schema.StringAttribute{
+		MarkdownDescription: fmt.Sprintf("%s A change asks for a new runner, which this provider cannot create.", what),
+		Required:            true,
+		Validators:          validators,
+		PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
+	}
+}
+
+// runnerAttributes are the runner's own attributes, without its parents and the settings every
+// resource has.
 func runnerAttributes() map[string]schema.Attribute {
 	return map[string]schema.Attribute{
-		"workspace": schema.StringAttribute{
-			MarkdownDescription: "The workspace's slug, as in bitbucket.org/acme, or its UUID in braces. A change asks " +
-				"for a new runner, which this provider cannot create.",
-			Required:      true,
-			Validators:    []validator.String{lowercaseSlug{}},
-			PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
-		},
 		"name": schema.StringAttribute{
 			MarkdownDescription: fmt.Sprintf("The runner's name, 1 to %d characters as Bitbucket counts them: in UTF-16 "+
 				"code units, so a character beyond U+FFFF, as most emoji are, counts as two.", runnerNameLength),
@@ -147,76 +178,79 @@ func runnerAttributes() map[string]schema.Attribute {
 	}
 }
 
-func (r *workspaceRunnerResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
+func (r *runnerResource[M, P]) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
 	r.data = withCredential(req.ProviderData, &resp.Diagnostics)
 }
 
-// ModifyPlan refuses a plan that creates a runner, and one whose workspace may differ from the state's,
-// which replaces it.
-func (r *workspaceRunnerResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+// ModifyPlan refuses a plan that creates a runner, and one whose workspace or repository may differ
+// from the state's, which replaces it.
+func (r *runnerResource[M, P]) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
 	if req.Plan.Raw.IsNull() {
 		return
 	}
 
-	var planned types.String
-	resp.Diagnostics.Append(req.Plan.GetAttribute(ctx, path.Root("workspace"), &planned)...)
+	planned, diags := r.kind.parentValues(ctx, req.Plan.GetAttribute)
+	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
 	if req.State.Raw.IsNull() {
-		resp.Diagnostics.Append(createRefusal(planned))
+		resp.Diagnostics.Append(r.kind.createRefusal(planned))
 		return
 	}
 
-	var stated types.String
-	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("workspace"), &stated)...)
+	stated, diags := r.kind.parentValues(ctx, req.State.GetAttribute)
+	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
-	switch {
-	case planned.IsUnknown():
-		resp.Diagnostics.AddAttributeError(
-			path.Root("workspace"),
-			"Cannot plan a runner whose workspace is known only after apply",
-			fmt.Sprintf(
-				"A runner stays in the workspace it was imported from, %s, so its workspace must be known when "+
-					"Terraform plans.",
-				stated.ValueString(),
-			),
-		)
-	case !planned.Equal(stated):
-		resp.Diagnostics.Append(moveRefusal(stated))
+	for i, attribute := range r.kind.parentNames() {
+		switch {
+		case planned[i].IsUnknown():
+			resp.Diagnostics.AddAttributeError(
+				path.Root(attribute),
+				fmt.Sprintf("Cannot plan a runner whose %s is known only after apply", attribute),
+				fmt.Sprintf(
+					"A runner stays in the %[1]s it was imported from, %[2]s, so its %[1]s must be known when Terraform plans.",
+					attribute,
+					stated[i].ValueString(),
+				),
+			)
+		case !planned[i].Equal(stated[i]):
+			resp.Diagnostics.Append(moveRefusal(attribute, stated[i]))
+		}
 	}
 }
 
 // Create refuses as ModifyPlan does, for a plan that reached the apply all the same.
-func (r *workspaceRunnerResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
-	var workspace types.String
-	resp.Diagnostics.Append(req.Plan.GetAttribute(ctx, path.Root("workspace"), &workspace)...)
-	resp.Diagnostics.Append(createRefusal(workspace))
+func (r *runnerResource[M, P]) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
+	planned, diags := r.kind.parentValues(ctx, req.Plan.GetAttribute)
+	resp.Diagnostics.Append(diags...)
+	resp.Diagnostics.Append(r.kind.createRefusal(planned))
 }
 
-func (r *workspaceRunnerResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
-	var state workspaceRunnerModel
+func (r *runnerResource[M, P]) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
+	var state M
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
-	workspace, uuid := state.Workspace.ValueString(), state.UUID.ValueString()
-	runner, err := r.data.client.Pipelines.GetWorkspaceRunner(ctx, workspace, uuid)
+	model := P(&state)
+	fields := model.runner()
+	runner, err := r.kind.read(ctx, r.data.client, model.parents(), fields.UUID.ValueString())
 	if errors.Is(err, client.ErrNotFound) {
 		removeMissing(ctx, resp, "runner", map[string]any{
-			"workspace": workspace,
-			"uuid":      uuid,
-			"error":     err.Error(),
+			"parents": r.kind.importID.named(model.parents()),
+			"uuid":    fields.UUID.ValueString(),
+			"error":   err.Error(),
 		})
 		return
 	}
 	if err != nil {
-		resp.Diagnostics.Append(callError(fmt.Sprintf("Cannot read runner %s", uuid), err, r.data.credential))
+		resp.Diagnostics.Append(callError(fmt.Sprintf("Cannot read runner %s", fields.UUID.ValueString()), err, r.data.credential))
 		return
 	}
 
@@ -226,16 +260,16 @@ func (r *workspaceRunnerResource) Read(ctx context.Context, req resource.ReadReq
 		return
 	}
 
-	state.Name = types.StringValue(runner.Name)
-	state.Labels = labels
-	state.UUID = types.StringValue(runner.UUID)
-	state.OAuthClientID = types.StringValue(runner.OAuthClient.ID)
+	fields.Name = types.StringValue(runner.Name)
+	fields.Labels = labels
+	fields.UUID = types.StringValue(runner.UUID)
+	fields.OAuthClientID = types.StringValue(runner.OAuthClient.ID)
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
 }
 
 // Update sends the name and the whole set of labels, as an update without labels drops the custom ones.
-func (r *workspaceRunnerResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	var plan workspaceRunnerModel
+func (r *runnerResource[M, P]) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+	var plan M
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	only, diags := settingsOnly(ctx, req)
 	resp.Diagnostics.Append(diags...)
@@ -248,65 +282,74 @@ func (r *workspaceRunnerResource) Update(ctx context.Context, req resource.Updat
 		return
 	}
 
-	ctx, cancel, diags := withTimeout(ctx, "update", plan.Timeouts.Update)
+	model := P(&plan)
+	fields := model.runner()
+	ctx, cancel, diags := withTimeout(ctx, "update", fields.Timeouts.Update)
 	defer cancel()
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
-	_, err := r.data.client.Pipelines.UpdateWorkspaceRunner(ctx, plan.Workspace.ValueString(), plan.UUID.ValueString(), plan.request())
+	_, err := r.kind.update(ctx, r.data.client, model.parents(), fields.UUID.ValueString(), fields.request())
 	if err != nil {
 		// The state names the runner as Bitbucket still has it, which a rename would not.
-		var state workspaceRunnerModel
+		var state M
 		resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
-		resp.Diagnostics.Append(callError(fmt.Sprintf("Cannot update the %s", state.name()), err, r.data.credential))
+		resp.Diagnostics.Append(callError(fmt.Sprintf("Cannot update the %s", P(&state).runner().name()), err, r.data.credential))
 		return
 	}
 
-	resp.Diagnostics.Append(r.readBack(ctx, plan)...)
+	resp.Diagnostics.Append(r.readBack(ctx, model)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
 }
 
-func (r *workspaceRunnerResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
-	var state workspaceRunnerModel
+func (r *runnerResource[M, P]) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
+	var state M
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
-	summary := fmt.Sprintf("Cannot delete the %s", state.name())
-	resp.Diagnostics.Append(r.data.deleteObject(ctx, state.Timeouts.Delete, summary, func(ctx context.Context) error {
-		return r.data.client.Pipelines.DeleteWorkspaceRunner(ctx, state.Workspace.ValueString(), state.UUID.ValueString())
+	model := P(&state)
+	fields := model.runner()
+	summary := fmt.Sprintf("Cannot delete the %s", fields.name())
+	resp.Diagnostics.Append(r.data.deleteObject(ctx, fields.Timeouts.Delete, summary, func(ctx context.Context) error {
+		return r.kind.remove(ctx, r.data.client, model.parents(), fields.UUID.ValueString())
 	})...)
 }
 
-func (r *workspaceRunnerResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	workspaceRunnerImportID().importState(ctx, req, resp)
+func (r *runnerResource[M, P]) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	r.kind.importID.importState(ctx, req, resp)
+}
+
+func (r *runnerResource[M, P]) MoveState(context.Context) []resource.StateMover {
+	return r.conversion.movers()
 }
 
 // importForm returns the resource's import id form, for the documentation's test.
-func (r *workspaceRunnerResource) importForm() importID {
-	return workspaceRunnerImportID()
+func (r *runnerResource[M, P]) importForm() importID {
+	return r.kind.importID
 }
 
 // readBack reads the runner back after an update until it holds what was sent, as Bitbucket can answer
 // an update with the runner as it was.
-func (r *workspaceRunnerResource) readBack(ctx context.Context, plan workspaceRunnerModel) diag.Diagnostics {
-	workspace, uuid := plan.Workspace.ValueString(), plan.UUID.ValueString()
+func (r *runnerResource[M, P]) readBack(ctx context.Context, model P) diag.Diagnostics {
+	fields, parents := model.runner(), model.parents()
+	uuid := fields.UUID.ValueString()
 
 	_, _, diags := verifyWrite(
 		ctx,
 		r.data.verify,
-		plan.Verify,
-		plan.name(),
+		fields.Verify,
+		fields.name(),
 		func(ctx context.Context) (*models.PipelineRunner, error) {
-			return r.data.client.Pipelines.GetWorkspaceRunner(ctx, workspace, uuid)
+			return r.kind.read(ctx, r.data.client, parents, uuid)
 		},
 		func(runner *models.PipelineRunner) checks {
 			var c checks
-			c.addString("name", plan.Name, runner.Name)
-			c.addString("labels", types.StringValue(strings.Join(sorted(setStrings(plan.Labels)), ", ")), strings.Join(sorted(runner.Labels), ", "))
+			c.addString("name", fields.Name, runner.Name)
+			c.addString("labels", types.StringValue(strings.Join(sorted(setStrings(fields.Labels)), ", ")), strings.Join(sorted(runner.Labels), ", "))
 
 			return c
 		},
@@ -316,50 +359,117 @@ func (r *workspaceRunnerResource) readBack(ctx context.Context, plan workspaceRu
 }
 
 // request is what an update of the runner sends.
-func (m workspaceRunnerModel) request() models.PipelineRunnerRequest {
+func (f runnerFields) request() models.PipelineRunnerRequest {
 	return models.PipelineRunnerRequest{
-		Name:   m.Name.ValueString(),
-		Labels: sorted(setStrings(m.Labels)),
+		Name:   f.Name.ValueString(),
+		Labels: sorted(setStrings(f.Labels)),
 	}
 }
 
 // name names the runner in messages: "runner build-1".
-func (m workspaceRunnerModel) name() string {
-	return fmt.Sprintf("runner %s", m.Name.ValueString())
+func (f runnerFields) name() string {
+	return fmt.Sprintf("runner %s", f.Name.ValueString())
+}
+
+// parentNames are the attributes of the kind's parents, in the import id's order.
+func (k runnerKind) parentNames() []string {
+	names := make([]string, 0, len(k.importID.parts)-1)
+	for _, part := range k.importID.parts[:len(k.importID.parts)-1] {
+		names = append(names, part.attribute)
+	}
+
+	return names
+}
+
+// attributeGetter is a plan's or a state's GetAttribute.
+type attributeGetter func(context.Context, path.Path, any) diag.Diagnostics
+
+// parentValues returns the parents' values that get reads, in the import id's order.
+func (k runnerKind) parentValues(ctx context.Context, get attributeGetter) ([]types.String, diag.Diagnostics) {
+	var diags diag.Diagnostics
+	names := k.parentNames()
+	values := make([]types.String, len(names))
+	for i, name := range names {
+		diags.Append(get(ctx, path.Root(name), &values[i])...)
+	}
+
+	return values, diags
 }
 
 // createRefusal is the error of a plan that creates a runner: why this provider cannot, and how to
-// import one made in Bitbucket, in workspace when it is known.
-func createRefusal(workspace types.String) diag.Diagnostic {
-	objectID := workspaceRunnerImportID().of(cmp.Or(workspace.ValueString(), "<workspace>"), "{<runner UUID>}")
+// import one made in Bitbucket, with the parents the plan knows.
+func (k runnerKind) createRefusal(parents []types.String) diag.Diagnostic {
+	names := k.parentNames()
+	values := make([]string, 0, len(names)+1)
+	for i, parent := range parents {
+		values = append(values, cmp.Or(parent.ValueString(), fmt.Sprintf("<%s>", names[i])))
+	}
+
+	objectID := k.importID.of(append(values, "{<runner UUID>}")...)
 
 	return diag.NewErrorDiagnostic(
 		"Cannot create a runner",
 		fmt.Sprintf(
-			"%s\n\nCreate the runner in Bitbucket and import it by its workspace and UUID:\n\n"+
+			"%s\n\nCreate the runner in Bitbucket and import it by its %s and UUID:\n\n"+
 				"  terraform import '%s.<name>' %s\n\nor with an import block in the configuration; or, to manage no "+
 				"runner here, remove the resource from the configuration.",
 			runnerImportOnly,
-			workspaceRunnerType,
+			strings.Join(names, ", "),
+			k.typeName,
 			shellQuoted(objectID),
 		),
 	)
 }
 
-// moveRefusal is the error of a plan that changes the workspace of a runner in stated, which would take
-// a new runner.
-func moveRefusal(stated types.String) diag.Diagnostic {
+// moveRefusal is the error of a plan that changes attribute, a runner's workspace or repository, from
+// stated, which would take a new runner.
+func moveRefusal(attribute string, stated types.String) diag.Diagnostic {
 	return diag.NewAttributeErrorDiagnostic(
-		path.Root("workspace"),
-		"Cannot change a runner's workspace",
+		path.Root(attribute),
+		fmt.Sprintf("Cannot change a runner's %s", attribute),
 		fmt.Sprintf(
-			"A runner stays in the workspace it was imported from, %s, written as in its import id. This provider "+
-				"only imports runners, so a runner of another workspace is created there in Bitbucket and imported. "+
+			"A runner stays in the %[1]s it was imported from, %[2]s, written as in its import id. This provider "+
+				"only imports runners, so a runner of another %[1]s is created there in Bitbucket and imported. "+
 				"Let go of this one first: take it out of the state with a `removed` block or `terraform state rm`, "+
 				"which keeps it in Bitbucket, or remove its resource from the configuration and apply, which deletes it.",
+			attribute,
 			stated.ValueString(),
 		),
 	)
+}
+
+// drfaust92Runner reads a runner's own attributes from DrFaust92's entry; the read that follows fills
+// in what it leaves null.
+func drfaust92Runner(ctx context.Context, old drfaust92State) (runnerFields, diag.Diagnostics) {
+	labels, diags := old.StringSetAt("labels")
+
+	return runnerFields{
+		Name:             old.StringAt("name"),
+		Labels:           labels,
+		UUID:             old.StringAt("uuid"),
+		OAuthClientID:    old.StringAt("oauth_client_id"),
+		resourceSettings: noRunnerSettings(ctx),
+	}, diags
+}
+
+// noRunnerSettings are noSettings with a runner's timeouts, which leave create out.
+func noRunnerSettings(ctx context.Context) resourceSettings {
+	settings := noSettings(ctx)
+	settings.Timeouts = timeouts.Value{Object: types.ObjectNull(timeoutsAttribute(ctx, false).GetType().(timeouts.Type).AttrTypes)}
+
+	return settings
+}
+
+// otherRunnerKind refuses to move DrFaust92's runner old into typeName: it is kind's runner, such as
+// "a repository", which moves into other.
+func otherRunnerKind(old drfaust92State, typeName, kind, other string) diag.Diagnostics {
+	var diags diag.Diagnostics
+	diags.AddError(
+		fmt.Sprintf("Cannot move %s's runner into %s", kind, typeName),
+		fmt.Sprintf("%s is %s's runner, which moves into %s.", old.entry(), kind, other),
+	)
+
+	return diags
 }
 
 // runnerName refuses a name Bitbucket refuses: an empty one, or one over 50 UTF-16 code units, which is

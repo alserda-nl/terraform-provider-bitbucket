@@ -34,6 +34,7 @@ data "bitbucket_workspace" "test" {
 					resource.TestCheckResourceAttr("data.bitbucket_workspace.test", "forking_mode", workspace.ForkingMode),
 					resource.TestCheckResourceAttr("data.bitbucket_workspace.test", "is_privacy_enforced", strconv.FormatBool(workspace.IsPrivacyEnforced)),
 					resource.TestCheckResourceAttr("data.bitbucket_workspace.test", "is_personal", strconv.FormatBool(workspace.IsPersonal)),
+					resource.TestCheckResourceAttr("data.bitbucket_workspace.test", "enforced_signed_commits", strconv.FormatBool(workspace.EnforcedSignedCommits)),
 				),
 			},
 		},

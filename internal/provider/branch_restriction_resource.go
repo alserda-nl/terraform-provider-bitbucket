@@ -99,6 +99,8 @@ type branchRestrictionModel struct {
 	Value types.Int64 `tfsdk:"value"`
 	// Users are the UUIDs of the accounts a push or restrict_merges restriction excepts.
 	Users types.Set `tfsdk:"users"`
+	// Groups are the slugs of the groups a push or restrict_merges restriction excepts.
+	Groups types.Set `tfsdk:"groups"`
 	// PipelinesSourceBranches are the branches whose pipelines a push restriction lets push.
 	PipelinesSourceBranches types.Set `tfsdk:"pipelines_source_branches"`
 	// ID is Bitbucket's number for the restriction.
@@ -157,10 +159,9 @@ func (r *branchRestrictionResource) Schema(ctx context.Context, _ resource.Schem
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "A branch restriction: a rule on the branches a pattern or a branch type matches, such as who may " +
 			"push to them or how many approvals a pull request into them needs. Every write sends the whole restriction, so " +
-			"`users` and `pipelines_source_branches` left out are emptied. A `push` restriction binds commits made through the " +
-			"API too, a `bitbucket_commit_file`'s included, unless it excepts the credential's account. Groups are not " +
-			"managed yet: an update of a restriction that excepts groups fails, as it would remove them. An API token needs " +
-			"the scope `admin:repository:bitbucket`, to read a restriction too.",
+			"`users`, `groups` and `pipelines_source_branches` left out are emptied. A `push` restriction binds commits made " +
+			"through the API too, a `bitbucket_commit_file`'s included, unless it excepts the credential's account. An API " +
+			"token needs the scope `admin:repository:bitbucket`, to read a restriction too.",
 		Version:    schemaVersion,
 		Attributes: withSettings(ctx, attributes),
 	}
@@ -197,8 +198,8 @@ func restrictionRuleAttributes() map[string]schema.Attribute {
 	return map[string]schema.Attribute{
 		"kind": schema.StringAttribute{
 			MarkdownDescription: fmt.Sprintf("What the restriction restricts: %s. Changing it replaces the restriction, as "+
-				"Bitbucket refuses to change a kind, and the groups the old one excepts go with it; add `lifecycle { "+
-				"create_before_destroy = true }` to keep the branches protected during the replace. On the Free plan "+
+				"Bitbucket refuses to change a kind; add `lifecycle { create_before_destroy = true }` to keep the branches "+
+				"protected during the replace. On the Free plan "+
 				"Bitbucket refuses `enforce_merge_checks`, `reset_pullrequest_approvals_on_change` and "+
 				"`smart_reset_pullrequest_approvals`.", codeList(restrictionKinds)),
 			Required:      true,
@@ -218,6 +219,16 @@ func restrictionRuleAttributes() map[string]schema.Attribute {
 			Optional:    true,
 			ElementType: types.StringType,
 			Validators:  []validator.Set{setvalidator.ValueStringsAre(accountUUID())},
+		},
+		"groups": schema.SetAttribute{
+			MarkdownDescription: fmt.Sprintf("The slugs of the groups a %s restriction excepts; in a workspace administered "+
+				"at admin.atlassian.com, a group's slug is its UUID without braces. Bitbucket refuses a group that may not "+
+				"write to the repository: give it write or admin first with `bitbucket_repository_group_permission` or "+
+				"`bitbucket_project_group_permission`, and take the slug from that resource, so Terraform grants the "+
+				"permission first. Deleting the group's permission on the repository takes the group out of the "+
+				"restriction, which the next plan shows as a change.", codeList(exceptingKinds)),
+			Optional:    true,
+			ElementType: types.StringType,
 		},
 		"pipelines_source_branches": schema.SetAttribute{
 			MarkdownDescription: "The source branch names a `push` restriction takes, which Atlassian's API reference " +
@@ -331,20 +342,6 @@ func (r *branchRestrictionResource) Update(ctx context.Context, req resource.Upd
 	}
 
 	workspace, repository, id := plan.Workspace.ValueString(), plan.Repository.ValueString(), int(plan.ID.ValueInt64())
-
-	// A write without groups removes them, so a restriction that excepts groups is left as it is.
-	held, err := r.data.client.BranchRestrictions.Get(ctx, workspace, repository, id)
-	if err != nil {
-		resp.Diagnostics.Append(callError(fmt.Sprintf("Cannot read %s", plan.name()), err, r.data.credential))
-		return
-	}
-	if len(held.Groups) > 0 {
-		resp.Diagnostics.AddError(fmt.Sprintf("Cannot update %s", plan.name()), "It excepts groups, which this "+
-			"provider does not manage yet, and an update would remove them. Change it outside Terraform, or remove its "+
-			"groups first.")
-		return
-	}
-
 	updated, err := r.data.client.BranchRestrictions.Update(ctx, workspace, repository, id, plan.request())
 	if err != nil {
 		resp.Diagnostics.Append(callError(fmt.Sprintf("Cannot update %s", plan.name()), err, r.data.credential))
@@ -408,6 +405,7 @@ func (r *branchRestrictionResource) readBack(ctx context.Context, plan branchRes
 			c.addString("pattern", types.StringValue(sent.Pattern), restriction.Pattern)
 			c.addString("branch_type", types.StringValue(sent.BranchType), restriction.BranchType)
 			c.addString("users", types.StringValue(strings.Join(sorted(setStrings(plan.Users)), ", ")), strings.Join(answeredUsers(restriction), ", "))
+			c.addString("groups", types.StringValue(strings.Join(sorted(setStrings(plan.Groups)), ", ")), strings.Join(answeredGroups(restriction), ", "))
 			c.addString("pipelines_source_branches", types.StringValue(strings.Join(sorted(sent.PipelinesSourceBranches), ", ")),
 				strings.Join(sorted(restriction.PipelinesSourceBranches), ", "))
 
@@ -485,13 +483,16 @@ func (m branchRestrictionModel) request() models.BranchRestrictionRequest {
 	for _, user := range setStrings(m.Users) {
 		request.Users = append(request.Users, models.AccountUUID{UUID: user})
 	}
+	for _, group := range setStrings(m.Groups) {
+		request.Groups = append(request.Groups, models.GroupSlug{Slug: group})
+	}
 	request.PipelinesSourceBranches = setStrings(m.PipelinesSourceBranches)
 
 	return request
 }
 
-// answered sets the attributes from Bitbucket's answer, keeping users and pipelines_source_branches
-// null while the configuration leaves them out and Bitbucket answers none.
+// answered sets the attributes from Bitbucket's answer, keeping users, groups and
+// pipelines_source_branches null while the configuration leaves them out and Bitbucket answers none.
 func (m *branchRestrictionModel) answered(ctx context.Context, restriction *models.BranchRestriction) diag.Diagnostics {
 	m.ID = types.Int64Value(int64(restriction.ID))
 	m.Kind = types.StringValue(restriction.Kind)
@@ -505,6 +506,8 @@ func (m *branchRestrictionModel) answered(ctx context.Context, restriction *mode
 
 	var diags, setDiags diag.Diagnostics
 	m.Users, setDiags = answeredSet(ctx, m.Users, answeredUsers(restriction))
+	diags.Append(setDiags...)
+	m.Groups, setDiags = answeredSet(ctx, m.Groups, answeredGroups(restriction))
 	diags.Append(setDiags...)
 	m.PipelinesSourceBranches, setDiags = answeredSet(ctx, m.PipelinesSourceBranches, restriction.PipelinesSourceBranches)
 	diags.Append(setDiags...)
@@ -532,8 +535,10 @@ func (m branchRestrictionModel) problems() []restrictionProblem {
 		problems = append(problems, restrictionProblem{attribute: "value", text: problem})
 	}
 	if !slices.Contains(exceptingKinds, kind) && hasElements(m.Users) {
-		problems = append(problems, restrictionProblem{attribute: "users", text: fmt.Sprintf(
-			"Bitbucket takes users only on %s, not on %s.", strings.Join(exceptingKinds, " and "), kind)})
+		problems = append(problems, exceptingProblem("users", kind))
+	}
+	if !slices.Contains(exceptingKinds, kind) && hasElements(m.Groups) {
+		problems = append(problems, exceptingProblem("groups", kind))
 	}
 	if kind != "push" && hasElements(m.PipelinesSourceBranches) {
 		problems = append(problems, restrictionProblem{attribute: "pipelines_source_branches", text: fmt.Sprintf(
@@ -541,6 +546,14 @@ func (m branchRestrictionModel) problems() []restrictionProblem {
 	}
 
 	return problems
+}
+
+// exceptingProblem is the refusal of attribute, users or groups, on a kind that excepts nobody.
+func exceptingProblem(attribute, kind string) restrictionProblem {
+	return restrictionProblem{
+		attribute: attribute,
+		text:      fmt.Sprintf("Bitbucket takes %s only on %s, not on %s.", attribute, strings.Join(exceptingKinds, " and "), kind),
+	}
 }
 
 // matchProblems returns what Bitbucket would refuse of how the restriction matches branches.
@@ -656,6 +669,16 @@ func answeredUsers(restriction *models.BranchRestriction) []string {
 	return sorted(users)
 }
 
+// answeredGroups returns the slugs of the groups a restriction excepts, sorted.
+func answeredGroups(restriction *models.BranchRestriction) []string {
+	groups := make([]string, 0, len(restriction.Groups))
+	for _, group := range restriction.Groups {
+		groups = append(groups, group.Slug)
+	}
+
+	return sorted(groups)
+}
+
 // sorted returns a sorted copy of values.
 func sorted(values []string) []string {
 	return slices.Sorted(slices.Values(values))
@@ -697,14 +720,15 @@ func nullIfEmpty(value string) types.String {
 }
 
 // branchRestrictionConversion converts DrFaust92's bitbucket_branch_restriction: owner becomes
-// workspace and the id a number; a restriction that excepts groups is refused, as an update would
-// remove them.
+// workspace, the id a number, and each groups block its slug, as Bitbucket ignores a group's owner.
 func branchRestrictionConversion() drfaust92Conversion[branchRestrictionModel] {
 	return drfaust92Conversion[branchRestrictionModel]{
 		typeName:     branchRestrictionType,
 		identifiedBy: []string{"workspace", "repository", "id"},
 		convert: func(ctx context.Context, old drfaust92State) (branchRestrictionModel, diag.Diagnostics) {
 			users, diags := old.StringSetAt("users")
+			groups, groupDiags := old.BlockStringSetAt("groups", "slug")
+			diags.Append(groupDiags...)
 
 			// DrFaust92 writes 0 for a kind that takes no value.
 			value := old.Int64At("value")
@@ -712,7 +736,7 @@ func branchRestrictionConversion() drfaust92Conversion[branchRestrictionModel] {
 				value = types.Int64Null()
 			}
 
-			model := branchRestrictionModel{
+			return branchRestrictionModel{
 				Workspace:               old.WorkspaceAt("owner"),
 				Repository:              old.StringAt("repository"),
 				Kind:                    old.StringAt("kind"),
@@ -721,21 +745,11 @@ func branchRestrictionConversion() drfaust92Conversion[branchRestrictionModel] {
 				BranchType:              old.StringAt("branch_type"),
 				Value:                   value,
 				Users:                   users,
+				Groups:                  groups,
 				PipelinesSourceBranches: types.SetNull(types.StringType),
 				ID:                      old.NumberAt("id"),
 				resourceSettings:        noSettings(ctx),
-			}
-			if groups, _ := old["groups"].([]any); len(groups) > 0 {
-				diags.AddError("Cannot move a branch restriction that excepts groups", fmt.Sprintf(
-					"%s, %s in repository %s/%s, excepts groups, which this provider does not manage yet: keep it on "+
-						"the provider that made it.",
-					old.entry(), model.describe(), model.Workspace.ValueString(), model.Repository.ValueString(),
-				))
-
-				return branchRestrictionModel{}, diags
-			}
-
-			return model, diags
+			}, diags
 		},
 	}
 }

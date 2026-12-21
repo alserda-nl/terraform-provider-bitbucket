@@ -2,7 +2,6 @@ package testacc
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -190,27 +189,57 @@ func TestBranchRestriction_MatchesABranchTypeAndWarnsOfOneTheModelSwitchedOff(t 
 	}
 }
 
-func TestBranchRestriction_RefusesToUpdateARestrictionThatExceptsGroups(t *testing.T) {
+func TestBranchRestriction_ExceptsAGroupThatMayWriteAndLosesItWithThePermission(t *testing.T) {
 	t.Parallel()
-	b := newFake(t)
+	b := newBackend(t)
 	p := b.parents(t)
-	held := b.fake.SeedBranchRestriction(p.seeded, fakebitbucket.NewBranchRestriction(
-		fakebitbucket.BranchRestriction.WithGroups(json.RawMessage(`{"slug": "developers"}`)),
-	))
+	group := b.testGroup(t)
+	own := p
+	own.repository = "tfacc-restriction-groups"
+	// Taken from the permission, the slug makes Terraform grant it before Bitbucket checks it.
+	excepted := "groups = [bitbucket_repository_group_permission.test.group_slug]"
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: factories(t),
 		Steps: []resource.TestStep{
 			{
-				Config:             b.restrictionConfig(p, `kind = "push"`, `pattern = "main"`),
-				ResourceName:       restrictionAddress,
-				ImportState:        true,
-				ImportStateId:      fmt.Sprintf("%s/%s/%d", b.workspace, p.repository, held.ID),
-				ImportStatePersist: true,
+				Config: b.groupRestrictionConfig(own, group, true, excepted),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckTypeSetElemAttr(restrictionAddress, "groups.*", group),
+					b.restrictionHolds(t, own, exceptsGroups(group)),
+				),
 			},
 			{
-				Config:      b.restrictionConfig(p, `kind = "push"`, `pattern = "release"`),
-				ExpectError: regexp.MustCompile(`It\s+excepts\s+groups,\s+which\s+this\s+provider\s+does\s+not\s+manage\s+yet`),
+				// Bitbucket takes the group out with its permission, which the next plan shows.
+				Config:             b.groupRestrictionConfig(own, group, false, fmt.Sprintf("groups = [%q]", group)),
+				ExpectNonEmptyPlan: true,
+				Check:              b.restrictionHolds(t, own, exceptsGroups()),
+			},
+			{
+				Config: b.groupRestrictionConfig(own, group, true, excepted),
+				Check:  b.restrictionHolds(t, own, exceptsGroups(group)),
+			},
+			{
+				// Left out, the groups are emptied: every write sends the whole restriction.
+				Config: b.groupRestrictionConfig(own, group, true),
+				Check:  b.restrictionHolds(t, own, exceptsGroups()),
+			},
+		},
+	})
+}
+
+func TestBranchRestriction_PassesOnBitbucketsRefusalOfAGroupThatMayNotWrite(t *testing.T) {
+	t.Parallel()
+	b := newBackend(t)
+	p := b.parents(t)
+	group := b.testGroup(t)
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(t),
+		Steps: []resource.TestStep{
+			{
+				Config:      b.restrictionConfig(p, `kind = "push"`, fmt.Sprintf("pattern = %q", testBranch(t)), fmt.Sprintf("groups = [%q]", group)),
+				ExpectError: regexp.MustCompile(`needs\s+to\s+have\s+write\s+or\s+admin\s+access\s+to\s+the\s+repository`),
 			},
 		},
 	})
@@ -360,6 +389,11 @@ func TestBranchRestriction_RefusesAtPlanTimeWhatBitbucketWouldRefuse(t *testing.
 			expected:  `only\s+on\s+push\s+and\s+restrict_merges`,
 		},
 		{
+			name:      "groups on a kind that excepts nobody",
+			arguments: []string{`kind = "delete"`, `pattern = "main"`, `groups = ["developers"]`},
+			expected:  `groups\s+only\s+on\s+push\s+and\s+restrict_merges`,
+		},
+		{
 			name:      "pipelines on a kind other than push",
 			arguments: []string{`kind = "restrict_merges"`, `pattern = "main"`, `pipelines_source_branches = ["main"]`},
 			expected:  `only\s+on\s+push,`,
@@ -421,6 +455,40 @@ func TestBranchRestriction_RefusesAtPlanTimeWhatBitbucketWouldRefuse(t *testing.
 				},
 			})
 		})
+	}
+}
+
+// groupRestrictionConfig is the parents' repository as a repository of the test's own, the test group's
+// write permission on it when granted, and a restrict_merges restriction on main with arguments.
+func (b *backend) groupRestrictionConfig(p parents, group string, granted bool, arguments ...string) string {
+	config := b.ownRepositoryConfig(p, p.repository)
+	if granted {
+		config += resourceBlock("bitbucket_repository_group_permission",
+			fmt.Sprintf("workspace = %q", b.workspace),
+			"repository = bitbucket_repository.test.slug",
+			fmt.Sprintf("group_slug = %q", group),
+			`permission = "write"`,
+		)
+	}
+
+	return config + resourceBlock("bitbucket_branch_restriction", slices.Concat([]string{
+		fmt.Sprintf("workspace = %q", b.workspace),
+		"repository = bitbucket_repository.test.slug",
+		`kind = "restrict_merges"`,
+		`pattern = "main"`,
+	}, arguments)...)
+}
+
+// exceptsGroups checks that a restriction excepts the groups with slugs, and no other.
+func exceptsGroups(slugs ...string) func(*models.BranchRestriction) error {
+	return func(restriction *models.BranchRestriction) error {
+		held := make([]string, 0, len(restriction.Groups))
+		for _, group := range restriction.Groups {
+			held = append(held, group.Slug)
+		}
+		slices.Sort(held)
+
+		return expect(slices.Equal(held, slices.Sorted(slices.Values(slugs))), fmt.Sprintf("the groups %v, not %v", slugs, held))
 	}
 }
 

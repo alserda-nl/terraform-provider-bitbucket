@@ -47,6 +47,7 @@ func TestProject_IsCreatedRenamedImportedAndDestroyed(t *testing.T) {
 					resource.TestCheckResourceAttr(projectAddress, "description", "first"),
 					resource.TestCheckResourceAttr(projectAddress, "is_private", "true"),
 					resource.TestCheckResourceAttr(projectAddress, "has_publicly_visible_repos", "false"),
+					resource.TestCheckResourceAttr(projectAddress, "enforced_signed_commits", "false"),
 					resource.TestMatchResourceAttr(projectAddress, "uuid", regexp.MustCompile(`^\{[0-9a-f-]{36}\}$`)),
 					b.projectHolds(t, key, nameOf(key), "first", true),
 					keptIn(projectAddress, "uuid", &uuid),
