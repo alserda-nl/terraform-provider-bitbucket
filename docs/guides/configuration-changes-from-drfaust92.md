@@ -96,6 +96,11 @@ What a configuration written for DrFaust92/bitbucket 2.57.1 changes to run with 
 - `bitbucket_repository_default_reviewers` and `bitbucket_project_default_reviewers` take the reviewers' UUIDs in braces.
 - `bitbucket_repository_user_permission` and `bitbucket_project_user_permission` take `user_id` as a UUID in braces, and no `permission = "none"`: removing the resource removes the permission.
 
+### `bitbucket_group` and `bitbucket_group_membership`
+
+- `bitbucket_group` has no `permission` or `auto_add`, as Bitbucket refuses every permission and `auto_add = true`: delete both, also from a `lifecycle` block's `ignore_changes`.
+- `bitbucket_group_membership` takes `uuid` as a UUID in braces, in lowercase.
+
 ### `bitbucket_deploy_key`, `bitbucket_pipeline_ssh_key_pair` and `bitbucket_user_ssh_key`
 
 - `bitbucket_deploy_key` and `bitbucket_user_ssh_key` require `key`. A deploy key's `key_id` is a number.

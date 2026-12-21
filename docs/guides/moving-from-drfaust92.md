@@ -12,7 +12,7 @@ Two more guides go with this one: **Configuration changes from DrFaust92/bitbuck
 
 ## What moves
 
-17 resource types keep their name: `bitbucket_branch_restriction`, `bitbucket_commit_file`, `bitbucket_deploy_key`, `bitbucket_deployment_variable`, `bitbucket_forked_repository`, `bitbucket_pipeline_schedule`, `bitbucket_pipeline_ssh_known_host`, `bitbucket_project`, `bitbucket_project_branching_model`, `bitbucket_project_default_reviewers`, `bitbucket_project_group_permission`, `bitbucket_project_user_permission`, `bitbucket_repository`, `bitbucket_repository_group_permission`, `bitbucket_repository_user_permission`, `bitbucket_repository_variable` and `bitbucket_workspace_variable`.
+19 resource types keep their name: `bitbucket_branch_restriction`, `bitbucket_commit_file`, `bitbucket_deploy_key`, `bitbucket_deployment_variable`, `bitbucket_forked_repository`, `bitbucket_group`, `bitbucket_group_membership`, `bitbucket_pipeline_schedule`, `bitbucket_pipeline_ssh_known_host`, `bitbucket_project`, `bitbucket_project_branching_model`, `bitbucket_project_default_reviewers`, `bitbucket_project_group_permission`, `bitbucket_project_user_permission`, `bitbucket_repository`, `bitbucket_repository_group_permission`, `bitbucket_repository_user_permission`, `bitbucket_repository_variable` and `bitbucket_workspace_variable`.
 
 7 have a new name, after the object's name in Bitbucket's API, and move with a `moved` block:
 
@@ -28,7 +28,7 @@ Two more guides go with this one: **Configuration changes from DrFaust92/bitbuck
 
 These do not move yet:
 
-- **`bitbucket_group`, `bitbucket_group_membership` and `bitbucket_gpg_key`**: this provider has no such type yet. They stay with DrFaust92/bitbucket, which runs next to this provider.
+- **`bitbucket_gpg_key`**: this provider has no such type yet. It stays with DrFaust92/bitbucket, which runs next to this provider.
 - **A `bitbucket_branch_restriction` that excepts groups**: this provider does not manage a restriction's groups yet, so it refuses to convert one that has them, and the entry stays with DrFaust92/bitbucket.
 - **`bitbucket_pipeline_runner`** has no conversion. `bitbucket_workspace_runner` takes a workspace runner by import only, as its page explains, and has no repository runners. Take a workspace runner out of DrFaust92/bitbucket's state without deleting it, and import it:
 
@@ -97,7 +97,7 @@ resource "bitbucket_deployment_environment" "production" {
 }
 ```
 
-A resource that stays with DrFaust92/bitbucket, such as a group, sets `provider = drfaust92`.
+A resource that stays with DrFaust92/bitbucket, such as a GPG key, sets `provider = drfaust92`.
 
 ### One resource at a time
 
