@@ -207,24 +207,26 @@ func (r *groupResource) Update(ctx context.Context, req resource.UpdateRequest, 
 		return
 	}
 
-	if !only {
-		ctx, cancel, diags := withTimeout(ctx, "update", plan.Timeouts.Update)
-		defer cancel()
-		resp.Diagnostics.Append(diags...)
-		if resp.Diagnostics.HasError() {
-			return
-		}
-
-		updated, err := r.data.client.Groups.Update(ctx, plan.Workspace.ValueString(), state.Slug.ValueString(), plan.request())
-		if err != nil {
-			resp.Diagnostics.Append(callError(fmt.Sprintf("Cannot update %s", state.name()), err, r.data.credential))
-			return
-		}
-
-		plan.Slug = types.StringValue(updated.Slug)
-		resp.Diagnostics.Append(r.readBack(ctx, plan, updated)...)
+	if only {
+		resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
+		return
 	}
 
+	ctx, cancel, diags := withTimeout(ctx, "update", plan.Timeouts.Update)
+	defer cancel()
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	updated, err := r.data.client.Groups.Update(ctx, plan.Workspace.ValueString(), state.Slug.ValueString(), plan.request())
+	if err != nil {
+		resp.Diagnostics.Append(callError(fmt.Sprintf("Cannot update %s", state.name()), err, r.data.credential))
+		return
+	}
+
+	plan.Slug = types.StringValue(updated.Slug)
+	resp.Diagnostics.Append(r.readBack(ctx, plan, updated)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
 }
 
