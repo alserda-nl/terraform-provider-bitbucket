@@ -12,9 +12,9 @@ Two more guides go with this one: **Configuration changes from DrFaust92/bitbuck
 
 ## What moves
 
-19 resource types keep their name: `bitbucket_branch_restriction`, `bitbucket_commit_file`, `bitbucket_deploy_key`, `bitbucket_deployment_variable`, `bitbucket_forked_repository`, `bitbucket_group`, `bitbucket_group_membership`, `bitbucket_pipeline_schedule`, `bitbucket_pipeline_ssh_known_host`, `bitbucket_project`, `bitbucket_project_branching_model`, `bitbucket_project_default_reviewers`, `bitbucket_project_group_permission`, `bitbucket_project_user_permission`, `bitbucket_repository`, `bitbucket_repository_group_permission`, `bitbucket_repository_user_permission`, `bitbucket_repository_variable` and `bitbucket_workspace_variable`.
+These resource types keep their name: `bitbucket_branch_restriction`, `bitbucket_commit_file`, `bitbucket_deploy_key`, `bitbucket_deployment_variable`, `bitbucket_forked_repository`, `bitbucket_group`, `bitbucket_group_membership`, `bitbucket_pipeline_schedule`, `bitbucket_pipeline_ssh_known_host`, `bitbucket_project`, `bitbucket_project_branching_model`, `bitbucket_project_default_reviewers`, `bitbucket_project_group_permission`, `bitbucket_project_user_permission`, `bitbucket_repository`, `bitbucket_repository_group_permission`, `bitbucket_repository_user_permission`, `bitbucket_repository_variable` and `bitbucket_workspace_variable`.
 
-7 have a new name, after the object's name in Bitbucket's API, and move with a `moved` block:
+These have a new name, after the object's name in Bitbucket's API, and move with a `moved` block:
 
 | DrFaust92/bitbucket | This provider |
 |---|---|
@@ -25,6 +25,8 @@ Two more guides go with this one: **Configuration changes from DrFaust92/bitbuck
 | `bitbucket_pipeline_ssh_key` | `bitbucket_pipeline_ssh_key_pair` |
 | `bitbucket_ssh_key` | `bitbucket_user_ssh_key` |
 | `bitbucket_workspace_hook` | `bitbucket_workspace_webhook` |
+
+Groups and memberships move from any workspace, but a workspace administered at admin.atlassian.com, whose groups are managed in Atlassian Administration, refuses every change to them from either provider.
 
 These do not move yet:
 

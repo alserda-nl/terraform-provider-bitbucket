@@ -39,7 +39,13 @@ The credential needs the scopes that each tested resource's and data source's pa
 
 The migration tests run the `terraform` binary themselves, from `TF_ACC_TERRAFORM_PATH` or the `PATH`, and need the Terraform Registry on a machine's first run, also against the fake: `terraform init` installs the community provider DrFaust92/bitbucket, which users move from, for a state that names it. They keep each release in the user's cache folder and install it from there later, without the network. Against the test workspace they first make variables with that provider, logged in with the same API token; with `BITBUCKET_DRFAUST92_STATE` set to a folder, they keep there the state it wrote. Against the fake they start from `testacc/testdata`, such state with every name and ID made up.
 
-The group tests write to the workspace `BITBUCKET_GROUP_TEST_WORKSPACE` names, as Bitbucket refuses every change to the groups of a workspace administered at admin.atlassian.com; against the test workspace they skip, but for one that expects that refusal. In the group workspace they make groups whose names start with `tfacc-`, add only the credential's own account to them, and delete them, and a test fails when one of its groups is there before it or after it. The credential needs the scopes `bitbucket_group`'s page names, and `read:workspace:bitbucket` to find its own account among the workspace's members. The moves of groups first make their group and member with DrFaust92/bitbucket, and check that its state holds what they write themselves for the fake; they keep no copy.
+Bitbucket refuses every group change in a workspace administered at admin.atlassian.com, whose groups are managed in Atlassian Administration instead of the workspace's settings in Bitbucket. A new workspace is such a workspace, so against the test workspace the group tests skip, but for one that expects that refusal. They run against Bitbucket only in the workspace `BITBUCKET_GROUP_TEST_WORKSPACE` names, one whose groups are managed in its settings in Bitbucket:
+
+```sh
+BITBUCKET_GROUP_TEST_WORKSPACE=my-group-workspace make test
+```
+
+There they make groups whose names start with `tfacc-`, add only the credential's own account to them, and delete them. A test fails when one of its groups is there before it starts or after it ends, so a group a stopped run left behind, or a second run at the same time, fails it. The credential needs the scopes `bitbucket_group`'s page names, and `read:workspace:bitbucket` to find its own account among the workspace's members. The moves of groups first make their group and member with DrFaust92/bitbucket, and check that its state holds what they write themselves for the fake; they keep no copy.
 
 ## Development
 
