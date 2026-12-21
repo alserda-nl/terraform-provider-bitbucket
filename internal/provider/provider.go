@@ -201,6 +201,8 @@ func (p *bitbucketProvider) Resources(context.Context) []func() resource.Resourc
 		newDeployKeyResource,
 		newDeploymentEnvironmentResource,
 		newDeploymentVariableResource,
+		newGroupMembershipResource,
+		newGroupResource,
 		newPipelineScheduleResource,
 		newPipelineSSHKeyPairResource,
 		newProjectBranchingModelResource,
@@ -325,13 +327,16 @@ func clientOptions(api, token string) []client.Option {
 }
 
 // callError is the error of a call to Bitbucket that summary names, such as "Cannot read workspace
-// \"acme\"". When Bitbucket refused the credential it also says which one the provider took from where,
-// as providerData's credential describes it, which only the log shows otherwise.
+// \"acme\"". A refused credential adds which one the provider took from where, which only the log shows
+// otherwise; a group write refused as read-only adds what to do instead.
 func callError(summary string, err error, credential string) diag.Diagnostic {
 	detail := err.Error()
 	var apiErr *client.APIError
-	if errors.Is(err, client.ErrLogin) || (errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusUnauthorized) {
+	switch {
+	case errors.Is(err, client.ErrLogin) || (errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusUnauthorized):
 		detail = fmt.Sprintf("%s\n\nThe provider logged in with %s.", detail, credential)
+	case errors.Is(err, client.ErrGroupsReadOnly):
+		detail = fmt.Sprintf("%s\n\n%s", detail, groupsReadOnlyWayOut)
 	}
 
 	return diag.NewErrorDiagnostic(summary, detail)

@@ -12,9 +12,9 @@ Two more guides go with this one: **Configuration changes from DrFaust92/bitbuck
 
 ## What moves
 
-17 resource types keep their name: `bitbucket_branch_restriction`, `bitbucket_commit_file`, `bitbucket_deploy_key`, `bitbucket_deployment_variable`, `bitbucket_forked_repository`, `bitbucket_pipeline_schedule`, `bitbucket_pipeline_ssh_known_host`, `bitbucket_project`, `bitbucket_project_branching_model`, `bitbucket_project_default_reviewers`, `bitbucket_project_group_permission`, `bitbucket_project_user_permission`, `bitbucket_repository`, `bitbucket_repository_group_permission`, `bitbucket_repository_user_permission`, `bitbucket_repository_variable` and `bitbucket_workspace_variable`.
+These resource types keep their name: `bitbucket_branch_restriction`, `bitbucket_commit_file`, `bitbucket_deploy_key`, `bitbucket_deployment_variable`, `bitbucket_forked_repository`, `bitbucket_group`, `bitbucket_group_membership`, `bitbucket_pipeline_schedule`, `bitbucket_pipeline_ssh_known_host`, `bitbucket_project`, `bitbucket_project_branching_model`, `bitbucket_project_default_reviewers`, `bitbucket_project_group_permission`, `bitbucket_project_user_permission`, `bitbucket_repository`, `bitbucket_repository_group_permission`, `bitbucket_repository_user_permission`, `bitbucket_repository_variable` and `bitbucket_workspace_variable`.
 
-8 have a new name and move with a `moved` block: 7 after the object's name in Bitbucket's API, and `bitbucket_pipeline_runner`, which splits in two by where the runner is:
+These have a new name, after the object's name in Bitbucket's API, and move with a `moved` block; `bitbucket_pipeline_runner` splits in two by where the runner is:
 
 | DrFaust92/bitbucket | This provider |
 |---|---|
@@ -30,9 +30,11 @@ Two more guides go with this one: **Configuration changes from DrFaust92/bitbuck
 
 A `moved` block into the other runner type fails and names the right one. DrFaust92/bitbucket 2.51.0 and 2.52.0 have no `bitbucket_pipeline_runner`, so the tests convert its state from 2.57.0 only.
 
+Groups and memberships move from any workspace, but a workspace administered at admin.atlassian.com, whose groups are managed in Atlassian Administration, refuses every change to them from either provider.
+
 These do not move yet:
 
-- **`bitbucket_group`, `bitbucket_group_membership` and `bitbucket_gpg_key`**: this provider has no such type yet. They stay with DrFaust92/bitbucket, which runs next to this provider.
+- **`bitbucket_gpg_key`**: this provider has no such type yet. It stays with DrFaust92/bitbucket, which runs next to this provider.
 
 Data sources hold no state: they move with the configuration's other changes. Nine of DrFaust92/bitbucket's data sources have no counterpart yet; the configuration changes name them.
 
@@ -84,7 +86,7 @@ resource "bitbucket_deployment_environment" "production" {
 }
 ```
 
-A resource that stays with DrFaust92/bitbucket, such as a group, sets `provider = drfaust92`.
+A resource that stays with DrFaust92/bitbucket, such as a GPG key, sets `provider = drfaust92`.
 
 ### One resource at a time
 

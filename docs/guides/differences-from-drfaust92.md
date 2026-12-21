@@ -73,6 +73,21 @@ What this provider does differently from DrFaust92/bitbucket 2.57.1, compared fr
 - **A repository's existing key pair is not replaced:** the create stops with the import id, where DrFaust92/bitbucket's create is the same write as its update, which replaces the pair.
 - **`public_key` may be left out**, and is checked against the private key when given.
 
+### `bitbucket_group`
+
+- **No `permission` or `auto_add`**: Bitbucket refuses every permission and `auto_add = true`, so a move drops both from the state.
+- **`email_forwarding_disabled` is set in the apply that creates the group**, by an update after the create, which takes only the name; DrFaust92/bitbucket's create sends only the name.
+- **A rename keeps the group in the state**, at the new slug the update answers, and a group deleted outside Terraform plans to be created again, as Bitbucket answers the read of a group that is gone with 400, not 404.
+- **A create does not take over a group of the same name**: it stops with the import id.
+
+### `bitbucket_group_membership`
+
+- **A member removed outside Terraform plans to be added again.** DrFaust92/bitbucket 2.51.0 and 2.52.0 stop with an error instead.
+- **`uuid` is checked at plan time**: a UUID in braces, in lowercase, as Bitbucket answers it, without which DrFaust92/bitbucket's read finds no member.
+- **A create does not take over a member the group has**: it stops with the import id, where Bitbucket answers 409.
+- **Removing a member of a group that is gone is no error.**
+- **`slug` stays empty and is deprecated**, as DrFaust92/bitbucket never sets it.
+
 ### The permissions
 
 - **A create does not take over a permission granted outside Terraform:** it stops with the import id. DrFaust92/bitbucket's create is the same write as its update, which replaces the permission.
