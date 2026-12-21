@@ -135,7 +135,7 @@ resource "bitbucket_group_membership" "member" {
 
 // drfaust92GroupsStateOf returns the state DrFaust92's releases write for a group named slug with member
 // in it, as their reads set it: a group's permission as "", as Bitbucket answers null, and a
-// membership's slug, which they never set, as "".
+// membership's slug, which they never set, as null.
 func drfaust92GroupsStateOf(t *testing.T, workspace, slug, member string) string {
 	t.Helper()
 
@@ -173,7 +173,7 @@ func drfaust92GroupsStateOf(t *testing.T, workspace, slug, member string) string
 			entry("bitbucket_group_membership", "member", map[string]any{
 				"group_slug": slug,
 				"id":         fmt.Sprintf("%s/%s/%s", workspace, slug, member),
-				"slug":       "",
+				"slug":       nil,
 				"uuid":       member,
 				"workspace":  workspace,
 			}),
