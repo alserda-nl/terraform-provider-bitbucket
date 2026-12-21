@@ -10,7 +10,9 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
+	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 	"github.com/stretchr/testify/require"
 
@@ -29,6 +31,7 @@ const groupAddress = "bitbucket_group.test"
 func TestGroup_IsCreatedImportedChangedRenamedAndDeleted(t *testing.T) {
 	t.Parallel()
 	b := newGroupBackend(t, "tfacc-group", "tfacc-group-renamed")
+	var sent int
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: factories(t),
@@ -53,9 +56,33 @@ func TestGroup_IsCreatedImportedChangedRenamedAndDeleted(t *testing.T) {
 			{
 				Config: b.groupConfig("tfacc-group", "email_forwarding_disabled = true"),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
-					PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(groupAddress, plancheck.ResourceActionUpdate)},
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction(groupAddress, plancheck.ResourceActionUpdate),
+						plancheck.ExpectKnownValue(groupAddress, tfjsonpath.New("slug"), knownvalue.StringExact("tfacc-group")),
+					},
 				},
 				Check: b.groupHolds("tfacc-group", "tfacc-group", true),
+			},
+			{
+				// A new setting sends nothing to Bitbucket and keeps the slug.
+				PreConfig: func() { sent = b.sentUpdates() },
+				Config:    b.groupConfig("tfacc-group", "email_forwarding_disabled = true", "verify = { max_attempts = 5 }"),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction(groupAddress, plancheck.ResourceActionUpdate),
+						plancheck.ExpectKnownValue(groupAddress, tfjsonpath.New("slug"), knownvalue.StringExact("tfacc-group")),
+					},
+				},
+				Check: resource.ComposeAggregateTestCheckFunc(
+					func(*terraform.State) error {
+						if updates := b.sentUpdates() - sent; updates != 0 {
+							return fmt.Errorf("a new setting sent %d updates", updates)
+						}
+
+						return nil
+					},
+					b.groupHolds("tfacc-group", "tfacc-group", true),
+				),
 			},
 			{
 				// A new name gives the group a new slug, and the update keeps email_forwarding_disabled.
@@ -168,8 +195,8 @@ resource "bitbucket_group" "test" {
 	})
 }
 
-// newGroupBackend returns the workspace BITBUCKET_GROUP_TEST_WORKSPACE names, once none of slugs
-// names a group there, or else a fake of the test's own; against the test workspace the test skips.
+// newGroupBackend returns the workspace BITBUCKET_GROUP_TEST_WORKSPACE names, once none of slugs names
+// a group there. Without it the test runs on a fake of its own, and skips against the test workspace.
 func newGroupBackend(t *testing.T, slugs ...string) *backend {
 	t.Helper()
 

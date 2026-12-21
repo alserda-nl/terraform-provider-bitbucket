@@ -10,6 +10,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/stretchr/testify/require"
+
+	"github.com/alserda-nl/go-bitbucket-cloud/fakebitbucket"
 )
 
 // groupMembershipAddress is the test membership's address in the configuration.
@@ -83,6 +85,91 @@ func TestGroupMembership_IsAddedAgainAfterARemovalOutsideTerraform(t *testing.T)
 					PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(groupMembershipAddress, plancheck.ResourceActionCreate)},
 				},
 				Check: b.memberOf("tfacc-members-again", member),
+			},
+		},
+	})
+}
+
+func TestGroupMembership_IsAddedToItsGroupAgainAfterARename(t *testing.T) {
+	t.Parallel()
+	b := newGroupBackend(t, "tfacc-members-old-name", "tfacc-members-new-name")
+	member := b.loginAccount(t)
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(t),
+		CheckDestroy:             eventually(b.groupsGone("tfacc-members-old-name", "tfacc-members-new-name")),
+		Steps: []resource.TestStep{
+			{
+				Config: b.groupMembershipConfig("tfacc-members-old-name", member),
+				Check:  b.memberOf("tfacc-members-old-name", member),
+			},
+			{
+				// The rename's new slug replaces the membership, which Terraform removes before the rename.
+				Config: b.groupMembershipConfig("tfacc-members-new-name", member),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction(groupAddress, plancheck.ResourceActionUpdate),
+						plancheck.ExpectResourceAction(groupMembershipAddress, plancheck.ResourceActionDestroyBeforeCreate),
+					},
+				},
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(groupMembershipAddress, "group_slug", "tfacc-members-new-name"),
+					b.memberOf("tfacc-members-new-name", member),
+				),
+			},
+		},
+	})
+}
+
+func TestGroupMembership_IsAddedAgainAfterItsGroupIsDeletedOutsideTerraform(t *testing.T) {
+	t.Parallel()
+	b := newGroupBackend(t, "tfacc-members-group-gone")
+	member := b.loginAccount(t)
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(t),
+		CheckDestroy:             eventually(b.groupsGone("tfacc-members-group-gone")),
+		Steps: []resource.TestStep{
+			{
+				Config: b.groupMembershipConfig("tfacc-members-group-gone", member),
+			},
+			{
+				PreConfig: func() {
+					require.NoError(t, b.client.Groups.Delete(t.Context(), b.workspace, "tfacc-members-group-gone"))
+					untilShown(t, b.groupsGone("tfacc-members-group-gone"))
+				},
+				Config: b.groupMembershipConfig("tfacc-members-group-gone", member),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction(groupAddress, plancheck.ResourceActionCreate),
+						plancheck.ExpectResourceAction(groupMembershipAddress, plancheck.ResourceActionCreate),
+					},
+				},
+				Check: b.memberOf("tfacc-members-group-gone", member),
+			},
+		},
+	})
+}
+
+func TestGroupMembership_IsRefusedInAWorkspaceAdministeredAtAtlassian(t *testing.T) {
+	t.Parallel()
+	b := newFake(t)
+	managed := b.fake.SeedWorkspace(fakebitbucket.NewWorkspace(fakebitbucket.Workspace.WithSlug("managed")))
+	group := b.fake.SeedGroup(fakebitbucket.NewGroup(fakebitbucket.Group.WithWorkspace(managed)))
+	member := b.fake.SeedWorkspaceMember(managed, fakebitbucket.NewAccount())
+	b.fake.AdministerAtAtlassian(managed)
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(t),
+		Steps: []resource.TestStep{
+			{
+				Config: b.providerBlock() + resourceBlock("bitbucket_group_membership",
+					`workspace = "managed"`,
+					fmt.Sprintf("group_slug = %q", group.Slug),
+					fmt.Sprintf("uuid = %q", member.UUID),
+				),
+				ExpectError: regexp.MustCompile(`(?s)Cannot add member .* of group .*managed in Atlassian\s+Administration` +
+					`.*Make the change at\s+admin.atlassian.com instead`),
 			},
 		},
 	})
