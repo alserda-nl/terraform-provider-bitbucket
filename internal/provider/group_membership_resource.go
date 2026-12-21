@@ -75,9 +75,10 @@ func (r *groupMembershipResource) Metadata(_ context.Context, _ resource.Metadat
 
 func (r *groupMembershipResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: fmt.Sprintf("An account's membership of a group, which Bitbucket's 1.0 API manages. A create "+
-			"refuses an account the group has already, and names the membership's import id; a member removed outside "+
-			"Terraform shows in the next plan, which adds it again. %s %s", groupsReadOnly, groupScopes),
+		MarkdownDescription: fmt.Sprintf("An account's membership of a group, which Bitbucket's older 1.0 API manages: the "+
+			"current 2.0 API has no call for a group's members. A create refuses an account the group has already, and "+
+			"names the membership's import id; a member removed outside Terraform shows in the next plan, which adds it "+
+			"again. %s %s", groupsReadOnly, groupScopes),
 		Version: schemaVersion,
 		Attributes: withSettings(ctx, map[string]schema.Attribute{
 			"workspace": workspaceAttribute(),
@@ -94,10 +95,11 @@ func (r *groupMembershipResource) Schema(ctx context.Context, _ resource.SchemaR
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"slug": schema.StringAttribute{
-				MarkdownDescription: "Always empty: Bitbucket gives a membership no slug. It goes in a major version.",
-				DeprecationMessage:  "slug is always empty; stop reading it.",
-				Computed:            true,
-				Default:             stringdefault.StaticString(""),
+				MarkdownDescription: "Always empty, as Bitbucket gives a membership no slug. Kept for configurations written " +
+					"for DrFaust92/bitbucket, which read it; a later major version removes it.",
+				DeprecationMessage: "slug is always empty; stop reading it.",
+				Computed:           true,
+				Default:            stringdefault.StaticString(""),
 			},
 		}),
 	}
@@ -169,8 +171,8 @@ func (r *groupMembershipResource) Read(ctx context.Context, req resource.ReadReq
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
 }
 
-// Update saves the plan: every argument makes a new membership, so only the settings, which Bitbucket
-// does not hold, update in place.
+// Update saves the plan: every argument makes a new membership, so only verify and timeouts, which
+// Bitbucket does not hold, change in place.
 func (r *groupMembershipResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
 	var plan groupMembershipModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
@@ -181,8 +183,8 @@ func (r *groupMembershipResource) Update(ctx context.Context, req resource.Updat
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
 }
 
-// Delete removes the member; Bitbucket answers a member someone already removed as it answers one it
-// removes, and a group that is gone with 404, which counts as removed.
+// Delete removes the member. Removing an account that is no member succeeds, and a group that is gone
+// answers 404, which counts as removed.
 func (r *groupMembershipResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
 	var state groupMembershipModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)

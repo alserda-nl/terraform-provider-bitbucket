@@ -3,12 +3,12 @@
 page_title: "bitbucket_group_membership Resource - bitbucket"
 subcategory: ""
 description: |-
-  An account's membership of a group, which Bitbucket's 1.0 API manages. A create refuses an account the group has already, and names the membership's import id; a member removed outside Terraform shows in the next plan, which adds it again. In a workspace administered at admin.atlassian.com, Bitbucket's 1.0 API refuses every change to its groups, which are managed there. An API token with the scopes admin:workspace:bitbucket, read:permission:bitbucket, write:permission:bitbucket and delete:permission:bitbucket manages groups; admin:workspace:bitbucket alone is not enough for a create or a delete.
+  An account's membership of a group, which Bitbucket's older 1.0 API manages: the current 2.0 API has no call for a group's members. A create refuses an account the group has already, and names the membership's import id; a member removed outside Terraform shows in the next plan, which adds it again. A workspace administered at admin.atlassian.com has its groups managed in Atlassian Administration instead of the workspace's settings in Bitbucket, and the 1.0 API refuses every change to them. An API token with the scopes admin:workspace:bitbucket, read:permission:bitbucket, write:permission:bitbucket and delete:permission:bitbucket manages groups; admin:workspace:bitbucket alone is not enough for a create or a delete.
 ---
 
 # bitbucket_group_membership (Resource)
 
-An account's membership of a group, which Bitbucket's 1.0 API manages. A create refuses an account the group has already, and names the membership's import id; a member removed outside Terraform shows in the next plan, which adds it again. In a workspace administered at admin.atlassian.com, Bitbucket's 1.0 API refuses every change to its groups, which are managed there. An API token with the scopes `admin:workspace:bitbucket`, `read:permission:bitbucket`, `write:permission:bitbucket` and `delete:permission:bitbucket` manages groups; `admin:workspace:bitbucket` alone is not enough for a create or a delete.
+An account's membership of a group, which Bitbucket's older 1.0 API manages: the current 2.0 API has no call for a group's members. A create refuses an account the group has already, and names the membership's import id; a member removed outside Terraform shows in the next plan, which adds it again. A workspace administered at admin.atlassian.com has its groups managed in Atlassian Administration instead of the workspace's settings in Bitbucket, and the 1.0 API refuses every change to them. An API token with the scopes `admin:workspace:bitbucket`, `read:permission:bitbucket`, `write:permission:bitbucket` and `delete:permission:bitbucket` manages groups; `admin:workspace:bitbucket` alone is not enough for a create or a delete.
 
 ## Example Usage
 
@@ -37,7 +37,7 @@ resource "bitbucket_group_membership" "jane" {
 
 ### Read-Only
 
-- `slug` (String, Deprecated) Always empty: Bitbucket gives a membership no slug. It goes in a major version.
+- `slug` (String, Deprecated) Always empty, as Bitbucket gives a membership no slug. Kept for configurations written for DrFaust92/bitbucket, which read it; a later major version removes it.
 
 <a id="nestedatt--timeouts"></a>
 ### Nested Schema for `timeouts`

@@ -33,8 +33,8 @@ const groupScopes = "An API token with the scopes `admin:workspace:bitbucket`, `
 	"is not enough for a create or a delete."
 
 // groupsReadOnly says why a workspace administered at admin.atlassian.com takes no group write.
-const groupsReadOnly = "In a workspace administered at admin.atlassian.com, Bitbucket's 1.0 API refuses every change to " +
-	"its groups, which are managed there."
+const groupsReadOnly = "A workspace administered at admin.atlassian.com has its groups managed in Atlassian Administration " +
+	"instead of the workspace's settings in Bitbucket, and the 1.0 API refuses every change to them."
 
 // createdButNotSet says what happens to a group whose create succeeded and whose setting did not.
 const createdButNotSet = "Bitbucket created the group. Terraform keeps it in the state as tainted, so the next apply " +
@@ -95,9 +95,9 @@ func (r *groupResource) Metadata(_ context.Context, _ resource.MetadataRequest, 
 
 func (r *groupResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: fmt.Sprintf("A group of a workspace, which Bitbucket's 1.0 API manages: no 2.0 call creates, changes "+
-			"or deletes one. A create refuses a name the workspace has already, and names the group's import id. %s %s",
-			groupsReadOnly, groupScopes),
+		MarkdownDescription: fmt.Sprintf("A group of a workspace. Bitbucket's older 1.0 API manages it, as the current 2.0 API "+
+			"has no call that creates, changes or deletes a group. A create refuses a name the workspace has already, and "+
+			"names the group's import id. %s %s", groupsReadOnly, groupScopes),
 		Version: schemaVersion,
 		Attributes: withSettings(ctx, map[string]schema.Attribute{
 			"workspace": workspaceAttribute(),
@@ -113,8 +113,9 @@ func (r *groupResource) Schema(ctx context.Context, _ resource.SchemaRequest, re
 				Default:             booldefault.StaticBool(false),
 			},
 			"slug": schema.StringAttribute{
-				MarkdownDescription: "The group's slug, which names it in Bitbucket's API and in its import id. In a workspace " +
-					"administered at admin.atlassian.com, it is the group's UUID without braces.",
+				MarkdownDescription: "The group's slug, which names it in Bitbucket's API and in its import id. A group in a " +
+					"workspace administered at admin.atlassian.com, which only an import or a move brings into Terraform, has " +
+					"its UUID without braces as its slug.",
 				Computed:      true,
 				PlanModifiers: []planmodifier.String{slugOfTheSameName{}},
 			},

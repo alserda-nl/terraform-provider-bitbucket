@@ -3,12 +3,12 @@
 page_title: "bitbucket_group Resource - bitbucket"
 subcategory: ""
 description: |-
-  A group of a workspace, which Bitbucket's 1.0 API manages: no 2.0 call creates, changes or deletes one. A create refuses a name the workspace has already, and names the group's import id. In a workspace administered at admin.atlassian.com, Bitbucket's 1.0 API refuses every change to its groups, which are managed there. An API token with the scopes admin:workspace:bitbucket, read:permission:bitbucket, write:permission:bitbucket and delete:permission:bitbucket manages groups; admin:workspace:bitbucket alone is not enough for a create or a delete.
+  A group of a workspace. Bitbucket's older 1.0 API manages it, as the current 2.0 API has no call that creates, changes or deletes a group. A create refuses a name the workspace has already, and names the group's import id. A workspace administered at admin.atlassian.com has its groups managed in Atlassian Administration instead of the workspace's settings in Bitbucket, and the 1.0 API refuses every change to them. An API token with the scopes admin:workspace:bitbucket, read:permission:bitbucket, write:permission:bitbucket and delete:permission:bitbucket manages groups; admin:workspace:bitbucket alone is not enough for a create or a delete.
 ---
 
 # bitbucket_group (Resource)
 
-A group of a workspace, which Bitbucket's 1.0 API manages: no 2.0 call creates, changes or deletes one. A create refuses a name the workspace has already, and names the group's import id. In a workspace administered at admin.atlassian.com, Bitbucket's 1.0 API refuses every change to its groups, which are managed there. An API token with the scopes `admin:workspace:bitbucket`, `read:permission:bitbucket`, `write:permission:bitbucket` and `delete:permission:bitbucket` manages groups; `admin:workspace:bitbucket` alone is not enough for a create or a delete.
+A group of a workspace. Bitbucket's older 1.0 API manages it, as the current 2.0 API has no call that creates, changes or deletes a group. A create refuses a name the workspace has already, and names the group's import id. A workspace administered at admin.atlassian.com has its groups managed in Atlassian Administration instead of the workspace's settings in Bitbucket, and the 1.0 API refuses every change to them. An API token with the scopes `admin:workspace:bitbucket`, `read:permission:bitbucket`, `write:permission:bitbucket` and `delete:permission:bitbucket` manages groups; `admin:workspace:bitbucket` alone is not enough for a create or a delete.
 
 ## Example Usage
 
@@ -37,7 +37,7 @@ resource "bitbucket_group" "developers" {
 
 ### Read-Only
 
-- `slug` (String) The group's slug, which names it in Bitbucket's API and in its import id. In a workspace administered at admin.atlassian.com, it is the group's UUID without braces.
+- `slug` (String) The group's slug, which names it in Bitbucket's API and in its import id. A group in a workspace administered at admin.atlassian.com, which only an import or a move brings into Terraform, has its UUID without braces as its slug.
 
 <a id="nestedatt--timeouts"></a>
 ### Nested Schema for `timeouts`
