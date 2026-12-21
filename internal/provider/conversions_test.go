@@ -17,6 +17,7 @@ const (
 	repositoryUUID  = "{0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}"
 	environmentUUID = "{4f9c2a71-3d8e-4b6a-9c0d-2e7f1a5b8c3d}"
 	webhookUUID     = "{8a3c5e7f-2b4d-4f6a-8c1e-3d5f7a9b1c2e}"
+	memberUUID      = "{2c4e6a8b-1d3f-4b5a-9c7e-0f1a2b3c4d5e}"
 )
 
 func TestProjectConversion_ConvertsDrFaust92sProject(t *testing.T) {
@@ -505,6 +506,63 @@ func TestDeployKeyConversion_ConvertsDrFaust92sDeployKey(t *testing.T) {
 			assert.Equal(t, testCase.expected, actual)
 		})
 	}
+}
+
+func TestGroupConversion_ConvertsDrFaust92sGroup(t *testing.T) {
+	cases := []struct {
+		name     string
+		entry    string
+		expected groupModel
+	}{
+		{
+			name: "a group with email forwarding turned off, and the permission and auto_add Bitbucket refuses",
+			entry: `{"auto_add": true, "email_forwarding_disabled": true, "id": "acme/developers", "name": "Developers",
+				"permission": "write", "slug": "developers", "workspace": "Acme"}`,
+			expected: groupModel{
+				Workspace:               types.StringValue("acme"),
+				Name:                    types.StringValue("Developers"),
+				EmailForwardingDisabled: types.BoolValue(true),
+				Slug:                    types.StringValue("developers"),
+				resourceSettings:        noSettings(t.Context()),
+			},
+		},
+		{
+			name:  "a group without the setting, which is then false",
+			entry: `{"id": "acme/developers", "name": "Developers", "permission": "", "slug": "developers", "workspace": "acme"}`,
+			expected: groupModel{
+				Workspace:               types.StringValue("acme"),
+				Name:                    types.StringValue("Developers"),
+				EmailForwardingDisabled: types.BoolValue(false),
+				Slug:                    types.StringValue("developers"),
+				resourceSettings:        noSettings(t.Context()),
+			},
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			actual, diags := groupConversion().convert(t.Context(), drfaust92StateOf(t, testCase.entry))
+
+			require.Empty(t, diags)
+			assert.Equal(t, testCase.expected, actual)
+		})
+	}
+}
+
+func TestGroupMembershipConversion_ConvertsDrFaust92sMembership(t *testing.T) {
+	entry := fmt.Sprintf(`{"group_slug": "developers", "id": "acme/developers/%[1]s", "slug": "", "uuid": %[1]q,
+		"workspace": "Acme"}`, memberUUID)
+
+	actual, diags := groupMembershipConversion().convert(t.Context(), drfaust92StateOf(t, entry))
+
+	require.Empty(t, diags)
+	assert.Equal(t, groupMembershipModel{
+		Workspace:        types.StringValue("acme"),
+		GroupSlug:        types.StringValue("developers"),
+		UUID:             types.StringValue(memberUUID),
+		Slug:             types.StringValue(""),
+		resourceSettings: noSettings(t.Context()),
+	}, actual)
 }
 
 func TestWebhookConversion_ConvertsDrFaust92sWebhook(t *testing.T) {
