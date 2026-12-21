@@ -44,6 +44,8 @@ type workspaceModel struct {
 	IsPrivacyEnforced types.Bool `tfsdk:"is_privacy_enforced"`
 	// IsPersonal is true for a workspace that belongs to one user.
 	IsPersonal types.Bool `tfsdk:"is_personal"`
+	// EnforcedSignedCommits is true when the workspace enforces signed commits, which only Premium turns on.
+	EnforcedSignedCommits types.Bool `tfsdk:"enforced_signed_commits"`
 }
 
 func newWorkspaceDataSource() datasource.DataSource {
@@ -92,6 +94,10 @@ func (d *workspaceDataSource) Schema(_ context.Context, _ datasource.SchemaReque
 				MarkdownDescription: "Whether the workspace belongs to one user.",
 				Computed:            true,
 			},
+			"enforced_signed_commits": schema.BoolAttribute{
+				MarkdownDescription: "Whether the workspace enforces signed commits, a setting only a Premium plan can turn on.",
+				Computed:            true,
+			},
 		},
 	}
 }
@@ -123,5 +129,6 @@ func (d *workspaceDataSource) Read(ctx context.Context, req datasource.ReadReque
 	config.ForkingMode = types.StringValue(workspace.ForkingMode)
 	config.IsPrivacyEnforced = types.BoolValue(workspace.IsPrivacyEnforced)
 	config.IsPersonal = types.BoolValue(workspace.IsPersonal)
+	config.EnforcedSignedCommits = types.BoolValue(workspace.EnforcedSignedCommits)
 	resp.Diagnostics.Append(resp.State.Set(ctx, config)...)
 }

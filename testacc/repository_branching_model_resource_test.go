@@ -367,7 +367,7 @@ func (b *backend) modelConfig(p parents, slug, model string) string {
 		resourceBlock("bitbucket_commit_file",
 			fmt.Sprintf("workspace = %q", b.workspace),
 			"repository = bitbucket_repository.test.slug",
-			`branch = "master"`,
+			`branch = "main"`,
 			`path = "README.md"`,
 			`content = "# Model\n"`,
 		) +

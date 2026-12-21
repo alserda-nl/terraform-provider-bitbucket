@@ -49,7 +49,6 @@ What a configuration written for DrFaust92/bitbucket 2.57.1 changes to run with 
 ### `bitbucket_project` and `bitbucket_repository`
 
 - `link { avatar { href = "..." } }` becomes `avatar = "..."`.
-- `enforced_signed_commits` is not read.
 - `bitbucket_repository` has no `mainbranch`. Its `has_issues` and `has_wiki` are accepted, do nothing and warn, as Bitbucket keeps neither, and `scm` takes `git` only.
 
 ### `bitbucket_forked_repository`
@@ -117,6 +116,5 @@ What a configuration written for DrFaust92/bitbucket 2.57.1 changes to run with 
 - `data.bitbucket_webhook_events`, DrFaust92/bitbucket's `data.bitbucket_hook_types`, lists the events as `events`, not `hook_types`.
 - `data.bitbucket_user` requires `uuid`, and has no `username`. Its `display_name` is read-only, and setting it warns.
 - `data.bitbucket_workspace_members`' members carry `uuid`, `account_id`, `display_name`, `nickname` and `email`, and no `username`.
-- `data.bitbucket_workspace` has no `enforced_signed_commits`.
 - `data.bitbucket_pipeline_oidc_config_keys`' `keys` are not sensitive, as anyone can read them; an output marked `sensitive` keeps working.
 - No counterpart yet: `data.bitbucket_deployment`, `data.bitbucket_deployments`, `data.bitbucket_file`, `data.bitbucket_group`, `data.bitbucket_group_members`, `data.bitbucket_groups`, `data.bitbucket_ip_ranges`, `data.bitbucket_project` and `data.bitbucket_repository`.
