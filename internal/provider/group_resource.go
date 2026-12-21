@@ -36,6 +36,15 @@ const groupScopes = "An API token with the scopes `admin:workspace:bitbucket`, `
 const groupsReadOnly = "In a workspace administered at admin.atlassian.com, Bitbucket's 1.0 API refuses every change to " +
 	"its groups, which are managed there."
 
+// createdButNotSet says what happens to a group whose create succeeded and whose setting did not.
+const createdButNotSet = "Bitbucket created the group. Terraform keeps it in the state as tainted, so the next apply " +
+	"deletes it and creates it again."
+
+// groupsReadOnlyWayOut says what to do once such a workspace refused a group write.
+const groupsReadOnlyWayOut = "Make the change at admin.atlassian.com instead, and import a group or membership that is " +
+	"there. To stop managing one without deleting it, take it out of the state with `terraform state rm` or a " +
+	"`removed` block with `destroy = false`."
+
 // groupModel is bitbucket_group's arguments and attributes.
 type groupModel struct {
 	// Workspace is the workspace the group is in.
@@ -118,7 +127,7 @@ func (r *groupResource) Configure(_ context.Context, req resource.ConfigureReque
 }
 
 // Create makes the group, and then sets email_forwarding_disabled, as Bitbucket's create takes only the
-// name. A failed setting leaves the group in the state, which Terraform then marks tainted.
+// name. A failed setting leaves the group in the state, tainted, so the next apply replaces it.
 func (r *groupResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	var plan groupModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
@@ -149,7 +158,8 @@ func (r *groupResource) Create(ctx context.Context, req resource.CreateRequest, 
 	if plan.EmailForwardingDisabled.ValueBool() {
 		written, err = r.data.client.Groups.Update(ctx, workspace, created.Slug, plan.request())
 		if err != nil {
-			resp.Diagnostics.Append(callError(fmt.Sprintf("Cannot set email_forwarding_disabled of %s", plan.name()), err, r.data.credential))
+			failed := callError(fmt.Sprintf("Cannot set email_forwarding_disabled of %s", plan.name()), err, r.data.credential)
+			resp.Diagnostics.AddError(failed.Summary(), fmt.Sprintf("%s\n\n%s", failed.Detail(), createdButNotSet))
 			resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
 			return
 		}

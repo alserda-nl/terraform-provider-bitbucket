@@ -161,7 +161,8 @@ resource "bitbucket_group" "test" {
   name      = "tfacc-group-refused"
 }
 `, workspace),
-				ExpectError: regexp.MustCompile(`(?s)Cannot create group tfacc-group-refused.*managed in Atlassian\s+Administration`),
+				ExpectError: regexp.MustCompile(`(?s)Cannot create group tfacc-group-refused.*managed in Atlassian\s+Administration` +
+					`.*Make the change at\s+admin.atlassian.com instead`),
 			},
 		},
 	})
