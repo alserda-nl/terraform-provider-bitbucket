@@ -95,6 +95,21 @@ func TestDefaultWorkspace_RefusesToChangeUnderAnObjectThatTakesIt(t *testing.T) 
 	})
 }
 
+func TestDefaultWorkspace_RefusesCapitals(t *testing.T) {
+	t.Parallel()
+	b := newFake(t)
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(t),
+		Steps: []resource.TestStep{
+			{
+				Config:      b.defaultWorkspaceBlock("Acme") + "data \"bitbucket_workspace\" \"test\" {}\n",
+				ExpectError: wrappedMessage(`workspace is "Acme"; a workspace's slug and UUID are lowercase, such as "acme".`),
+			},
+		},
+	})
+}
+
 func TestDefaultWorkspace_RefusesAForkWhoseNameMakesItsParentsSlugInIt(t *testing.T) {
 	t.Parallel()
 	b := newFake(t)

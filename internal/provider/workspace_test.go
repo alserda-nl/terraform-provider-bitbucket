@@ -149,6 +149,7 @@ func TestEveryDataSource_ReadsTheProvidersWorkspaceWhereItLeavesItOut(t *testing
 				require.NoError(t, err)
 
 				if testCase.expectedError != "" {
+					require.Len(t, resp.Diagnostics, 1, "nothing is read without a workspace")
 					assert.Equal(t, []string{testCase.expectedError}, workspaceErrors(resp.Diagnostics))
 					return
 				}
@@ -157,6 +158,34 @@ func TestEveryDataSource_ReadsTheProvidersWorkspaceWhereItLeavesItOut(t *testing
 				assert.Equal(t, workspaceValue(testCase.expected), workspaceOf(t, resp.State, objectType))
 			})
 		}
+	}
+}
+
+func TestRunners_NameTheProvidersWorkspaceInTheImportTheyAskFor(t *testing.T) {
+	server, schemas := configuredServer(t, "https://api.bitbucket.org", "acme")
+	cases := []struct {
+		typeName string
+		expected string
+	}{
+		{
+			typeName: workspacePipelineRunnerType,
+			expected: "terraform import 'bitbucket_workspace_pipeline_runner.<name>' 'acme/{<runner UUID>}'",
+		},
+		{
+			typeName: repositoryPipelineRunnerType,
+			expected: "terraform import 'bitbucket_repository_pipeline_runner.<name>' 'acme/<repository>/{<runner UUID>}'",
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.typeName, func(t *testing.T) {
+			objectType := schemas.ResourceSchemas[testCase.typeName].ValueType().(tftypes.Object)
+
+			resp := planWithWorkspace(t, server, testCase.typeName, objectType, nil, nil)
+
+			require.Len(t, resp.Diagnostics, 1)
+			assert.Contains(t, resp.Diagnostics[0].Detail, testCase.expected)
+		})
 	}
 }
 
