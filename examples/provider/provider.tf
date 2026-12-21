@@ -12,6 +12,9 @@ provider "bitbucket" {
   email     = "someone@example.com"
   api_token = var.bitbucket_api_token
 
+  # Optional: the workspace of every resource and data source that leaves its own out.
+  workspace = "acme"
+
   # Optional: how the provider reads an object back after a write.
   verify = {
     interval     = "3s"

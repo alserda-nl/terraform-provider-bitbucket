@@ -85,6 +85,7 @@ type variableKind struct {
 // The framework finds each of these interfaces by a type assertion, so this checks them at build time.
 var _ interface {
 	resource.ResourceWithConfigure
+	resource.ResourceWithModifyPlan
 	resource.ResourceWithConfigValidators
 	resource.ResourceWithImportState
 	resource.ResourceWithMoveState
@@ -128,6 +129,11 @@ func (r *variableResource[M, P]) ConfigValidators(context.Context) []resource.Co
 
 func (r *variableResource[M, P]) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
 	r.data = withCredential(req.ProviderData, &resp.Diagnostics)
+}
+
+// ModifyPlan plans the provider's workspace where the configuration leaves it out.
+func (r *variableResource[M, P]) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	planWorkspace(ctx, r.data, req, resp)
 }
 
 func (r *variableResource[M, P]) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {

@@ -126,7 +126,7 @@ func TestWorkspaceDataSource_ReadNamesTheWorkspaceItCannotRead(t *testing.T) {
 func readWorkspace(t *testing.T, fake *fakebitbucket.Server, workspace string) *datasource.ReadResponse {
 	t.Helper()
 
-	source := &workspaceDataSource{workspaces: fakeClient(t, fake).Workspaces}
+	source := &workspaceDataSource{data: &providerData{client: fakeClient(t, fake)}}
 
 	return readDataSource(t, source, map[string]tftypes.Value{"workspace": tftypes.NewValue(tftypes.String, workspace)})
 }

@@ -65,7 +65,6 @@ resource "bitbucket_branch_restriction" "production_force" {
 
 - `kind` (String) What the restriction restricts: `allow_auto_merge_when_builds_pass`, `delete`, `enforce_merge_checks`, `force`, `push`, `require_all_comments_resolved`, `require_all_dependencies_merged`, `require_approvals_to_merge`, `require_commits_behind`, `require_default_reviewer_approvals_to_merge`, `require_no_changes_requested`, `require_passing_builds_to_merge`, `require_review_group_approvals_to_merge`, `require_tasks_to_be_completed`, `reset_pullrequest_approvals_on_change`, `reset_pullrequest_changes_requested_on_change`, `restrict_merges` or `smart_reset_pullrequest_approvals`. Changing it replaces the restriction, as Bitbucket refuses to change a kind; add `lifecycle { create_before_destroy = true }` to keep the branches protected during the replace. On the Free plan Bitbucket refuses `enforce_merge_checks`, `reset_pullrequest_approvals_on_change` and `smart_reset_pullrequest_approvals`.
 - `repository` (String) The repository's slug, as in bitbucket.org/acme/website. Changing it makes a new object.
-- `workspace` (String) The workspace's slug, as in bitbucket.org/acme, or its UUID in braces. Changing it makes a new object.
 
 ### Optional
 
@@ -78,6 +77,7 @@ resource "bitbucket_branch_restriction" "production_force" {
 - `users` (Set of String) The UUIDs, in braces and lowercase, of the accounts a `push` or `restrict_merges` restriction excepts. Bitbucket ignores an account ID, so a restriction would except nobody. A configuration written for DrFaust92/bitbucket must name its accounts by UUID too.
 - `value` (Number) The count the kind takes: from 1 to 1000 approvals or passing builds for `require_approvals_to_merge`, `require_default_reviewer_approvals_to_merge` or `require_passing_builds_to_merge`, from 0 to 250 commits for `require_commits_behind`; no other kind takes one.
 - `verify` (Attributes) How the provider waits for Bitbucket to show a write. It reads an object back after creating or updating it until it answers as configured, every `interval`, at most `max_attempts` times, and paces its other waits the same way, such as a create sent again while Bitbucket answers 404 for a parent made moments before. Bitbucket can answer with an old version, or not at all, for a while after a write. When the reads run out the provider warns and keeps the configured values in the state. It overrides the provider's `verify`; what it leaves out keeps the provider's. (see [below for nested schema](#nestedatt--verify))
+- `workspace` (String) The workspace's slug, as in bitbucket.org/acme, or its UUID in braces. Left out, it is the provider's `workspace`. Changing it makes a new object.
 
 ### Read-Only
 

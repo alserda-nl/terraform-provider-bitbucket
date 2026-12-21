@@ -25,6 +25,12 @@ The provider block decides the kind of credential: when it sets an argument of o
 
 Without a credential every resource and data source refuses to run. Bitbucket answers a read without a credential as it answers anyone, so a private project would read as missing.
 
+## The workspace
+
+The provider block's `workspace` is the workspace of every resource and data source that leaves its own `workspace` out, so a configuration for one workspace names it once. One that sets its own keeps it, and a fork's `parent` always names its workspace. The plan shows the workspace of each, and fails for one that has it from neither.
+
+Changing the provider block's `workspace` moves nothing: the plan fails for every resource that takes it and is in another workspace, with an error that says what to set. A workspace's slug and its UUID count as two workspaces here, so keep the form the state holds.
+
 ## The log
 
 `TF_LOG_PROVIDER=DEBUG` shows the provider's log. Each attempt of a request to Bitbucket, a token request included, writes a line with its method, path, status, attempt and duration, but never its query, a header or a body; an attempt that got no answer names its error instead of a status. An attempt without an answer, a 429, or a 5xx other than 501 shows at `WARN`, any other at `DEBUG`. One line at `INFO`, `bitbucket client configured`, says which endpoint and OAuth token address the provider calls, and which credential it took from where, never a value.

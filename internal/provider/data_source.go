@@ -8,11 +8,13 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
-// workspaceDataAttribute is the workspace a data source reads in, by its lowercase slug or braced UUID.
+// workspaceDataAttribute is the workspace a data source reads in, by its lowercase slug or braced UUID,
+// which its Read takes from workspaceOr.
 func workspaceDataAttribute() schema.Attribute {
 	return schema.StringAttribute{
-		MarkdownDescription: "The workspace's slug, as in bitbucket.org/acme, or its UUID in braces.",
-		Required:            true,
+		MarkdownDescription: workspaceDescription,
+		Optional:            true,
+		Computed:            true,
 		Validators:          []validator.String{lowercaseSlug{}},
 	}
 }

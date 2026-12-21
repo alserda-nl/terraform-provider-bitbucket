@@ -61,6 +61,7 @@ type branchModel struct {
 // The framework finds each of these interfaces by a type assertion, so this checks them at build time.
 var _ interface {
 	resource.ResourceWithConfigure
+	resource.ResourceWithModifyPlan
 	resource.ResourceWithImportState
 } = (*branchResource)(nil)
 
@@ -149,6 +150,11 @@ func (r *branchResource) Schema(ctx context.Context, _ resource.SchemaRequest, r
 
 func (r *branchResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
 	r.data = withCredential(req.ProviderData, &resp.Diagnostics)
+}
+
+// ModifyPlan plans the provider's workspace where the configuration leaves it out.
+func (r *branchResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	planWorkspace(ctx, r.data, req, resp)
 }
 
 func (r *branchResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {

@@ -2,10 +2,13 @@ package provider
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
 	"github.com/alserda-nl/go-bitbucket-cloud/client"
@@ -45,8 +48,12 @@ func newRepositoryPipelineRunnerResource() resource.Resource {
 					"create them in Bitbucket again and import them.",
 			),
 			parentAttributes: map[string]schema.Attribute{
-				"workspace":  runnerParentAttribute("The workspace's slug, as in bitbucket.org/acme, or its UUID in braces.", lowercaseSlug{}),
-				"repository": runnerParentAttribute("The repository's slug, as in bitbucket.org/acme/website."),
+				"workspace": workspaceAttributeWith(runnerMoveNote),
+				"repository": schema.StringAttribute{
+					MarkdownDescription: fmt.Sprintf("The repository's slug, as in bitbucket.org/acme/website. %s", runnerMoveNote),
+					Required:            true,
+					PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
+				},
 			},
 			importID: importID{
 				resourceType: repositoryPipelineRunnerType,

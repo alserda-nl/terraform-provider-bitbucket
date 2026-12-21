@@ -27,6 +27,9 @@ provider "bitbucket" {
   email     = "someone@example.com"
   api_token = var.bitbucket_api_token
 
+  # Optional: the workspace of every resource and data source that leaves its own out.
+  workspace = "acme"
+
   # Optional: how the provider reads an object back after a write.
   verify = {
     interval     = "3s"
@@ -53,6 +56,12 @@ The provider block decides the kind of credential: when it sets an argument of o
 
 Without a credential every resource and data source refuses to run. Bitbucket answers a read without a credential as it answers anyone, so a private project would read as missing.
 
+## The workspace
+
+The provider block's `workspace` is the workspace of every resource and data source that leaves its own `workspace` out, so a configuration for one workspace names it once. One that sets its own keeps it, and a fork's `parent` always names its workspace. The plan shows the workspace of each, and fails for one that has it from neither.
+
+Changing the provider block's `workspace` moves nothing: the plan fails for every resource that takes it and is in another workspace, with an error that says what to set. A workspace's slug and its UUID count as two workspaces here, so keep the form the state holds.
+
 ## The log
 
 `TF_LOG_PROVIDER=DEBUG` shows the provider's log. Each attempt of a request to Bitbucket, a token request included, writes a line with its method, path, status, attempt and duration, but never its query, a header or a body; an attempt that got no answer names its error instead of a status. An attempt without an answer, a 429, or a 5xx other than 501 shows at `WARN`, any other at `DEBUG`. One line at `INFO`, `bitbucket client configured`, says which endpoint and OAuth token address the provider calls, and which credential it took from where, never a value.
@@ -72,6 +81,7 @@ Bitbucket can answer with an object's old version, or not at all, for a while af
 - `oauth_client_id` (String) An OAuth consumer's key, to log in with instead of an API token. Read from `BITBUCKET_OAUTH_CLIENT_ID` when not set.
 - `oauth_client_secret` (String, Sensitive) The OAuth consumer's secret. Read from `BITBUCKET_OAUTH_CLIENT_SECRET` when not set.
 - `verify` (Attributes) How the provider waits for Bitbucket to show a write. It reads an object back after creating or updating it until it answers as configured, every `interval`, at most `max_attempts` times, and paces its other waits the same way, such as a create sent again while Bitbucket answers 404 for a parent made moments before. Bitbucket can answer with an old version, or not at all, for a while after a write. When the reads run out the provider warns and keeps the configured values in the state. A resource's own `verify` overrides it. (see [below for nested schema](#nestedatt--verify))
+- `workspace` (String) The workspace of every resource and data source that leaves its own `workspace` out: its slug, as in bitbucket.org/acme, or its UUID in braces. Changing it moves nothing: a plan fails for every resource that takes it and is in another workspace.
 
 <a id="nestedatt--verify"></a>
 ### Nested Schema for `verify`

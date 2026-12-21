@@ -62,6 +62,7 @@ type groupModel struct {
 // The framework finds each of these interfaces by a type assertion, so this checks them at build time.
 var _ interface {
 	resource.ResourceWithConfigure
+	resource.ResourceWithModifyPlan
 	resource.ResourceWithImportState
 	resource.ResourceWithMoveState
 	resource.ResourceWithUpgradeState
@@ -125,6 +126,11 @@ func (r *groupResource) Schema(ctx context.Context, _ resource.SchemaRequest, re
 
 func (r *groupResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
 	r.data = withCredential(req.ProviderData, &resp.Diagnostics)
+}
+
+// ModifyPlan plans the provider's workspace where the configuration leaves it out.
+func (r *groupResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	planWorkspace(ctx, r.data, req, resp)
 }
 
 // Create makes the group, and then sets email_forwarding_disabled, as Bitbucket's create takes only the

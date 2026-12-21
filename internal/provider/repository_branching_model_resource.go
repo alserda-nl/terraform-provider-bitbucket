@@ -112,13 +112,14 @@ func (r *repositoryBranchingModelResource) ValidateConfig(ctx context.Context, r
 // branch Bitbucket did not find at the last read: it refuses a model naming one, unless the apply makes
 // the branch first.
 func (r *repositoryBranchingModelResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	planWorkspace(ctx, r.data, req, resp)
 	if req.Plan.Raw.IsNull() {
 		return
 	}
 
 	var config, plan repositoryBranchingModelModel
 	resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
-	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	resp.Diagnostics.Append(resp.Plan.Get(ctx, &plan)...)
 	state, diags := stateOf[repositoryBranchingModelModel](ctx, req.State)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {

@@ -161,6 +161,7 @@ func (r *pipelineSSHKeyPairResource) Configure(_ context.Context, req resource.C
 // ModifyPlan plans a public key the configuration leaves out: derived from a plain private key, unknown
 // until apply when a write-only key goes, as an ephemeral key differs at apply, and otherwise state's.
 func (r *pipelineSSHKeyPairResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	planWorkspace(ctx, r.data, req, resp)
 	if req.Plan.Raw.IsNull() {
 		return
 	}

@@ -101,13 +101,14 @@ func (r *projectBranchingModelResource) ValidateConfig(ctx context.Context, req 
 
 // ModifyPlan plans what the configuration leaves out at Bitbucket's defaults.
 func (r *projectBranchingModelResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	planWorkspace(ctx, r.data, req, resp)
 	if req.Plan.Raw.IsNull() {
 		return
 	}
 
 	var config, plan projectBranchingModelModel
 	resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
-	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	resp.Diagnostics.Append(resp.Plan.Get(ctx, &plan)...)
 	state, diags := stateOf[projectBranchingModelModel](ctx, req.State)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {

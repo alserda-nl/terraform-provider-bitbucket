@@ -19,6 +19,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/provider"
 	"github.com/hashicorp/terraform-plugin-framework/provider/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 
@@ -69,6 +70,8 @@ type providerModel struct {
 	OAuthClientSecret types.String `tfsdk:"oauth_client_secret"`
 	// Endpoint is the address of Bitbucket's API, which tests point at the fake Bitbucket.
 	Endpoint types.String `tfsdk:"endpoint"`
+	// Workspace is the workspace of every type whose own is left out.
+	Workspace types.String `tfsdk:"workspace"`
 	// Verify is the default of every resource's reads after a create or an update: a verifyModel,
 	// held as an object since Terraform may not know it yet when it configures the provider.
 	Verify types.Object `tfsdk:"verify"`
@@ -82,6 +85,8 @@ type providerData struct {
 	hasCredential bool
 	// credential says which credential the provider took from where, never a value.
 	credential string
+	// workspace is the provider block's, "" without one: the default of every type's own.
+	workspace string
 	// verify is the provider's default for the reads after a create or an update.
 	verify verifySettings
 	// commits lets one commit at a time go to each branch.
@@ -135,6 +140,13 @@ func (p *bitbucketProvider) Schema(_ context.Context, _ provider.SchemaRequest, 
 				),
 				Optional: true,
 			},
+			"workspace": schema.StringAttribute{
+				MarkdownDescription: "The workspace of every resource and data source that leaves its own `workspace` out: its slug, as " +
+					"in bitbucket.org/acme, or its UUID in braces. Changing it moves nothing: a plan fails for every resource that " +
+					"takes it and is in another workspace.",
+				Optional:   true,
+				Validators: []validator.String{lowercaseSlug{}},
+			},
 			"verify": providerVerifyAttribute(),
 		},
 	}
@@ -157,7 +169,8 @@ func (p *bitbucketProvider) Configure(ctx context.Context, req provider.Configur
 		env:   envEndpoint,
 	}
 	refuseUnknown(&resp.Diagnostics, endpoint)
-	refuseUnknownVerify(&resp.Diagnostics, config.Verify)
+	refuseUnknownSetting(&resp.Diagnostics, "workspace", config.Workspace.IsUnknown())
+	refuseUnknownSetting(&resp.Diagnostics, "verify", unknownVerify(config.Verify))
 
 	verify, diags := defaultVerify().overriddenBy(ctx, config.Verify)
 	resp.Diagnostics.Append(diags...)
@@ -187,6 +200,7 @@ func (p *bitbucketProvider) Configure(ctx context.Context, req provider.Configur
 		client:        apiClient,
 		hasCredential: credential != nil,
 		credential:    description,
+		workspace:     config.Workspace.ValueString(),
 		verify:        verify,
 	}
 	resp.DataSourceData = data

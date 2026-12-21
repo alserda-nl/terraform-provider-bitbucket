@@ -38,7 +38,7 @@ func newWorkspacePipelineRunnerResource() resource.Resource {
 			typeName:    workspacePipelineRunnerType,
 			description: runnerDescription("A workspace's self-hosted runner", ""),
 			parentAttributes: map[string]schema.Attribute{
-				"workspace": runnerParentAttribute("The workspace's slug, as in bitbucket.org/acme, or its UUID in braces.", lowercaseSlug{}),
+				"workspace": workspaceAttributeWith(runnerMoveNote),
 			},
 			importID: importID{
 				resourceType: workspacePipelineRunnerType,

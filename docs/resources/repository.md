@@ -38,7 +38,6 @@ resource "bitbucket_repository" "docs" {
 ### Required
 
 - `name` (String) The repository's name. Bitbucket refuses a name that equals another repository's name when case is ignored and a space counts as a dash, such as `Web Site` next to `web-site`. Changing it renames the repository, which Bitbucket moves to the slug its new name makes.
-- `workspace` (String) The workspace's slug, as in bitbucket.org/acme, or its UUID in braces. Changing it makes a new object.
 
 ### Optional
 
@@ -58,6 +57,7 @@ resource "bitbucket_repository" "docs" {
 - `timeouts` (Attributes) (see [below for nested schema](#nestedatt--timeouts))
 - `verify` (Attributes) How the provider waits for Bitbucket to show a write. It reads an object back after creating or updating it until it answers as configured, every `interval`, at most `max_attempts` times, and paces its other waits the same way, such as a create sent again while Bitbucket answers 404 for a parent made moments before. Bitbucket can answer with an old version, or not at all, for a while after a write. When the reads run out the provider warns and keeps the configured values in the state. It overrides the provider's `verify`; what it leaves out keeps the provider's. (see [below for nested schema](#nestedatt--verify))
 - `website` (String) The repository's website, empty by default.
+- `workspace` (String) The workspace's slug, as in bitbucket.org/acme, or its UUID in braces. Left out, it is the provider's `workspace`. Changing it makes a new object.
 
 ### Read-Only
 

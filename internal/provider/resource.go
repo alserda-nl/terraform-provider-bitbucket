@@ -131,11 +131,21 @@ func timeoutsAttribute(ctx context.Context, create bool) schema.Attribute {
 
 // workspaceAttribute is the workspace a resource is in, which a change of replaces the object.
 func workspaceAttribute() schema.Attribute {
+	return workspaceAttributeWith("Changing it makes a new object.")
+}
+
+// workspaceAttributeWith is workspaceAttribute with what a change does described by note. planWorkspace
+// plans it where the configuration leaves it out.
+func workspaceAttributeWith(note string) schema.Attribute {
 	return schema.StringAttribute{
-		MarkdownDescription: "The workspace's slug, as in bitbucket.org/acme, or its UUID in braces. Changing it makes a new object.",
-		Required:            true,
+		MarkdownDescription: fmt.Sprintf("%s %s", workspaceDescription, note),
+		Optional:            true,
+		Computed:            true,
 		Validators:          []validator.String{lowercaseSlug{}},
-		PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
+		PlanModifiers: []planmodifier.String{
+			stringplanmodifier.UseStateForUnknown(),
+			stringplanmodifier.RequiresReplace(),
+		},
 	}
 }
 

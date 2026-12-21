@@ -197,6 +197,7 @@ func (r *pipelineSSHKnownHostResource) Configure(_ context.Context, req resource
 
 // ModifyPlan plans the fingerprints of a new key as unknown, as Bitbucket answers them.
 func (r *pipelineSSHKnownHostResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	planWorkspace(ctx, r.data, req, resp)
 	if req.Plan.Raw.IsNull() || req.State.Raw.IsNull() {
 		return
 	}
