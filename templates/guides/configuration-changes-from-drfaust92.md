@@ -6,7 +6,7 @@ description: |-
 
 # Configuration changes from DrFaust92/bitbucket
 
-What a configuration written for DrFaust92/bitbucket 2.57.1 changes to run with this provider, compared from both providers' schemas. Most of it keeps working: the changes follow the names Bitbucket's API gives an object or a field. **Moving from DrFaust92/bitbucket** says how the state moves, and each resource's and data source's page has the details.
+What a configuration written for DrFaust92/bitbucket 2.57.1 changes to run with this provider, compared from both providers' schemas. Most of it keeps working: the changes follow the names Bitbucket's API gives an object or a field. **Migrating from DrFaust92/bitbucket** says how the state moves, and each resource's and data source's page has the details.
 
 ## The provider block
 

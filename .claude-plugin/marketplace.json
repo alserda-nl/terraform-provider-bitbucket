@@ -1,0 +1,14 @@
+{
+  "name": "alserda-nl",
+  "description": "Claude Code plugins for the Terraform provider alserda-nl/bitbucket",
+  "owner": {
+    "name": "alserda-nl"
+  },
+  "plugins": [
+    {
+      "name": "bitbucket",
+      "source": "./",
+      "description": "Migrates a Terraform configuration from DrFaust92/bitbucket to alserda-nl/bitbucket"
+    }
+  ]
+}

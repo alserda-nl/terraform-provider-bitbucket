@@ -1,14 +1,23 @@
 ---
-page_title: "Moving from DrFaust92/bitbucket"
+page_title: "Migrating from DrFaust92/bitbucket"
 description: |-
   How a configuration moves from the DrFaust92/bitbucket provider to this one without making anything again in Bitbucket.
 ---
 
-# Moving from DrFaust92/bitbucket
+# Migrating from DrFaust92/bitbucket
 
 This provider takes over the state of the community provider `DrFaust92/bitbucket`, so a configuration moves to it without making anything again in Bitbucket. Terraform hands each resource's state entry to this provider, which converts it. The tests convert state written by DrFaust92/bitbucket 2.51.0, 2.52.0 and 2.57.0, each of the three ways below.
 
 Two more guides go with this one: **Configuration changes from DrFaust92/bitbucket** lists what a configuration rewrites, type by type, and **Differences from DrFaust92/bitbucket** what behaves differently once it has moved.
+
+## With Claude Code
+
+This provider's repository holds a skill for [Claude Code](https://code.claude.com/docs) that follows these guides. It rewrites the configuration a step at a time, runs `terraform plan` and checks what the plan shows. It never applies, and never changes the state: that stays with you. In Claude Code 2.1.275 or later, in the configuration's folder:
+
+```text
+/plugin install bitbucket --marketplace alserda-nl/terraform-provider-bitbucket
+/bitbucket:migrate-from-drfaust92
+```
 
 ## What moves
 
@@ -48,7 +57,7 @@ Data sources hold no state: they move with the configuration's other changes. Ni
 
 Terraform stores each resource in the state with its provider's address. Once the configuration gives a resource this provider, Terraform hands DrFaust92/bitbucket's entry to this provider, which converts it, in any of these three ways:
 
-- **A provider switch**: the resource keeps its address and gets this provider. For a type that keeps its name nothing else is needed: DrFaust92/bitbucket writes every entry at schema version 0, and this provider converts it as an upgrade to its own version.
+- **A provider switch**: the resource keeps its address and gets this provider. For a type that keeps its name nothing else is needed: DrFaust92/bitbucket writes every entry at schema version 0, and this provider converts it as an upgrade to its own version. The plan shows no change for it; apply it all the same, as only an apply writes this provider into the state.
 - **A `moved` block** from DrFaust92/bitbucket's address to the new one. A renamed type moves this way only, as a switch keeps the type's name. For a type that keeps its name a `moved` block is optional, needs a new address, and shows each move in the plan.
 - **`terraform state replace-provider registry.terraform.io/drfaust92/bitbucket registry.terraform.io/alserda-nl/bitbucket`** gives every entry in the state this provider before the plan converts them. Use it only when the whole state moves: it also hands over the types this provider does not have.
 
@@ -115,7 +124,11 @@ resource "bitbucket_repository" "web" {
 }
 ```
 
-A renamed type sets `provider` too, with its `moved` block. When the last resource has moved, `bitbucket` gets this provider's source, and the second local name, the `provider` arguments and DrFaust92/bitbucket go. The state stores a provider by its address, not by its local name, so that plans no change.
+A renamed type sets `provider` too, with its `moved` block. Each module with a resource that moves names this provider in its own `required_providers` too, and a `moved` block inside a module moves the resource in every instance of that module.
+
+Move a resource together with the resources that read its `id`, such as a deployment environment and its variables: this provider's types have no `id`.
+
+When the last resource has moved, `bitbucket` gets this provider's source, and the second local name, the `provider` arguments and DrFaust92/bitbucket go. The state stores a provider by its address, not by its local name, so that plans no change.
 
 ## Check the plan
 
@@ -123,10 +136,11 @@ The plan of a move shows 0 to add and 0 to destroy. A resource to add or to repl
 
 An entry this provider cannot convert stops the plan with an error that names it, and the state keeps the entry as it was.
 
-Two changes are expected in the first plan:
+Three changes are expected in the first plan:
 
 - **A `bitbucket_webhook` or `bitbucket_workspace_webhook` without `skip_cert_verification`** plans an update that turns its certificate checks on: DrFaust92/bitbucket's default is `true`, this provider's `false`. Set `skip_cert_verification = true` to keep them off.
 - **A `bitbucket_pipeline_schedule` with `enabled = false`** plans an update that disables it. DrFaust92/bitbucket never sends `enabled = false`, so such a schedule runs, and its own plans show the same change.
+- **A `bitbucket_repository` or `bitbucket_forked_repository` with `website`**, in a state of a DrFaust92/bitbucket release before 2.54.0, plans an update that sets it, as those releases never send it.
 
 ## Import ids
 
