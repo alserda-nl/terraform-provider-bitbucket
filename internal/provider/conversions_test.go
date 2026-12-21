@@ -1,12 +1,18 @@
 package provider
 
 import (
+	"context"
 	"fmt"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/path"
+	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -17,6 +23,7 @@ const (
 	repositoryUUID  = "{0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f}"
 	environmentUUID = "{4f9c2a71-3d8e-4b6a-9c0d-2e7f1a5b8c3d}"
 	webhookUUID     = "{8a3c5e7f-2b4d-4f6a-8c1e-3d5f7a9b1c2e}"
+	runnerUUID      = "{2c7e9a14-5b3d-5f8e-a6c1-9d0b3e5f7a2c}"
 )
 
 func TestProjectConversion_ConvertsDrFaust92sProject(t *testing.T) {
@@ -811,6 +818,133 @@ func TestBranchRestrictionConversion_RefusesARestrictionThatExceptsGroups(t *tes
 	)
 }
 
+func TestWorkspacePipelineRunnerConversion_ConvertsDrFaust92sWorkspaceRunner(t *testing.T) {
+	cases := []struct {
+		name  string
+		entry string
+	}{
+		{
+			name:  "an entry without a repository",
+			entry: runnerEntry(`"id": "Acme/` + runnerUUID + `", "workspace": "Acme"`),
+		},
+		{
+			name:  "an entry with an empty repository",
+			entry: runnerEntry(`"id": "acme/` + runnerUUID + `", "workspace": "acme", "repository": ""`),
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			actual, diags := workspacePipelineRunnerConversion().convert(t.Context(), drfaust92StateOf(t, testCase.entry))
+
+			require.Empty(t, diags)
+			assert.Equal(t, workspacePipelineRunnerModel{Workspace: types.StringValue("acme"), runnerFields: convertedRunner(t)}, actual)
+		})
+	}
+}
+
+func TestRepositoryPipelineRunnerConversion_ConvertsDrFaust92sRepositoryRunner(t *testing.T) {
+	entry := runnerEntry(`"id": "Acme/website/` + runnerUUID + `", "workspace": "Acme", "repository": "website"`)
+
+	actual, diags := repositoryPipelineRunnerConversion().convert(t.Context(), drfaust92StateOf(t, entry))
+
+	require.Empty(t, diags)
+	assert.Equal(
+		t,
+		repositoryPipelineRunnerModel{
+			Workspace:    types.StringValue("acme"),
+			Repository:   types.StringValue("website"),
+			runnerFields: convertedRunner(t),
+		},
+		actual,
+	)
+}
+
+func TestRunnerConversions_RefuseTheOtherKindsRunner(t *testing.T) {
+	cases := []struct {
+		name            string
+		convert         func(context.Context, drfaust92State) diag.Diagnostics
+		entry           string
+		expectedSummary string
+		expectedDetail  string
+	}{
+		{
+			name: "a repository's runner moved into bitbucket_workspace_pipeline_runner",
+			convert: func(ctx context.Context, old drfaust92State) diag.Diagnostics {
+				_, diags := workspacePipelineRunnerConversion().convert(ctx, old)
+				return diags
+			},
+			entry:           runnerEntry(`"id": "acme/website/` + runnerUUID + `", "workspace": "acme", "repository": "website"`),
+			expectedSummary: "Cannot move a repository's runner into bitbucket_workspace_pipeline_runner",
+			expectedDetail: fmt.Sprintf(
+				"DrFaust92's entry acme/website/%s is a repository's runner, which moves into bitbucket_repository_pipeline_runner.",
+				runnerUUID,
+			),
+		},
+		{
+			name: "a workspace's runner moved into bitbucket_repository_pipeline_runner",
+			convert: func(ctx context.Context, old drfaust92State) diag.Diagnostics {
+				_, diags := repositoryPipelineRunnerConversion().convert(ctx, old)
+				return diags
+			},
+			entry:           runnerEntry(`"id": "acme/` + runnerUUID + `", "workspace": "acme", "repository": ""`),
+			expectedSummary: "Cannot move a workspace's runner into bitbucket_repository_pipeline_runner",
+			expectedDetail:  fmt.Sprintf("DrFaust92's entry acme/%s is a workspace's runner, which moves into bitbucket_workspace_pipeline_runner.", runnerUUID),
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			diags := testCase.convert(t.Context(), drfaust92StateOf(t, testCase.entry))
+
+			require.True(t, diags.HasError())
+			assert.Equal(t, testCase.expectedSummary, diags[0].Summary())
+			assert.Equal(t, testCase.expectedDetail, diags[0].Detail())
+		})
+	}
+}
+
+func TestRunnerMoveState_WritesTheEntryInTheRunnersSchema(t *testing.T) {
+	cases := []struct {
+		name    string
+		runners resource.Resource
+		entry   string
+	}{
+		{
+			name:    "a workspace's runner",
+			runners: newWorkspacePipelineRunnerResource(),
+			entry:   runnerEntry(`"id": "acme/` + runnerUUID + `", "workspace": "acme", "repository": ""`),
+		},
+		{
+			name:    "a repository's runner",
+			runners: newRepositoryPipelineRunnerResource(),
+			entry:   runnerEntry(`"id": "acme/website/` + runnerUUID + `", "workspace": "acme", "repository": "website"`),
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			runnerSchema := schemaOf(t, testCase.runners)
+			movers := testCase.runners.(resource.ResourceWithMoveState).MoveState(t.Context())
+			require.Len(t, movers, 1)
+			req := resource.MoveStateRequest{
+				SourceProviderAddress: "registry.terraform.io/DrFaust92/bitbucket",
+				SourceTypeName:        drfaust92RunnerType,
+				SourceRawState:        &tfprotov6.RawState{JSON: []byte(testCase.entry)},
+			}
+			noRunner := tftypes.NewValue(runnerSchema.Type().TerraformType(t.Context()), nil)
+			resp := resource.MoveStateResponse{TargetState: tfsdk.State{Schema: runnerSchema, Raw: noRunner}}
+
+			movers[0].StateMover(t.Context(), req, &resp)
+
+			require.Empty(t, resp.Diagnostics)
+			var uuid types.String
+			require.Empty(t, resp.TargetState.GetAttribute(t.Context(), path.Root("uuid"), &uuid))
+			assert.Equal(t, runnerUUID, uuid.ValueString())
+		})
+	}
+}
+
 func TestVariableConversion_CarriesAWriteOnlyValuesVersionOver(t *testing.T) {
 	cases := []struct {
 		name            string
@@ -856,6 +990,27 @@ func drfaust92StateOf(t *testing.T, entry string) drfaust92State {
 	require.NoError(t, err)
 
 	return state
+}
+
+// runnerEntry is DrFaust92's entry of a runner, with the attributes that place it added; the OAuth
+// client's secret, status and token endpoint do not move.
+func runnerEntry(placing string) string {
+	return `{"cordoned": false, "labels": ["self.hosted", "linux"], "name": "build-1", "oauth_audience": "api.atlassian.com",
+		"oauth_client_id": "client-id", "oauth_client_secret": "", "oauth_token_endpoint": "https://auth.atlassian.com/oauth/token",
+		"status": "UNREGISTERED", "uuid": "` + runnerUUID + `", ` + placing + `}`
+}
+
+// convertedRunner is runnerEntry's runner converted.
+func convertedRunner(t *testing.T) runnerFields {
+	t.Helper()
+
+	return runnerFields{
+		Name:             types.StringValue("build-1"),
+		Labels:           stringSet(t, "self.hosted", "linux"),
+		UUID:             types.StringValue(runnerUUID),
+		OAuthClientID:    types.StringValue("client-id"),
+		resourceSettings: noRunnerSettings(t.Context()),
+	}
 }
 
 // repositoryEntry is DrFaust92's entry of a repository, with the arguments that vary added.

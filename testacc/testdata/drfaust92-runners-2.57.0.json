@@ -1,0 +1,85 @@
+{
+  "version": 4,
+  "terraform_version": "1.16.1",
+  "serial": 3,
+  "lineage": "00000000-0000-4000-8000-000000000001",
+  "outputs": {},
+  "resources": [
+    {
+      "mode": "managed",
+      "type": "bitbucket_pipeline_runner",
+      "name": "repository",
+      "provider": "provider[\"registry.terraform.io/drfaust92/bitbucket\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "cordoned": false,
+            "id": "acme/tfacc-runners-2-57-0/{00000000-0000-4000-8000-000000000002}",
+            "labels": [
+              "linux",
+              "self.hosted"
+            ],
+            "name": "tfacc moved",
+            "oauth_audience": "api.atlassian.com",
+            "oauth_client_id": "client-id-1",
+            "oauth_client_secret": "made-up runner secret",
+            "oauth_token_endpoint": "https://auth.atlassian.com/oauth/token",
+            "repository": "tfacc-runners-2-57-0",
+            "status": "UNREGISTERED",
+            "uuid": "{00000000-0000-4000-8000-000000000002}",
+            "workspace": "acme"
+          },
+          "sensitive_attributes": [
+            [
+              {
+                "type": "get_attr",
+                "value": "oauth_client_secret"
+              }
+            ]
+          ],
+          "identity_schema_version": 0
+        }
+      ]
+    },
+    {
+      "mode": "managed",
+      "type": "bitbucket_pipeline_runner",
+      "name": "workspace",
+      "provider": "provider[\"registry.terraform.io/drfaust92/bitbucket\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "cordoned": false,
+            "id": "acme/{00000000-0000-4000-8000-000000000003}",
+            "labels": [
+              "linux",
+              "self.hosted",
+              "tfacc.moved"
+            ],
+            "name": "tfacc moved",
+            "oauth_audience": "api.atlassian.com",
+            "oauth_client_id": "client-id-2",
+            "oauth_client_secret": "made-up runner secret",
+            "oauth_token_endpoint": "https://auth.atlassian.com/oauth/token",
+            "repository": "",
+            "status": "UNREGISTERED",
+            "uuid": "{00000000-0000-4000-8000-000000000003}",
+            "workspace": "acme"
+          },
+          "sensitive_attributes": [
+            [
+              {
+                "type": "get_attr",
+                "value": "oauth_client_secret"
+              }
+            ]
+          ],
+          "identity_schema_version": 0
+        }
+      ]
+    }
+  ],
+  "check_results": null
+}

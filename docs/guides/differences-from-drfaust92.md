@@ -17,7 +17,6 @@ What this provider does differently from DrFaust92/bitbucket 2.57.1, compared fr
 ## Types DrFaust92/bitbucket does not have
 
 - `bitbucket_branch` makes a branch, from a commit or another branch.
-- `bitbucket_workspace_runner` manages a workspace runner made in Bitbucket and imported. DrFaust92/bitbucket's `bitbucket_pipeline_runner` makes runners, and its state keeps a runner's secret.
 
 ## Type by type
 
@@ -77,6 +76,13 @@ What this provider does differently from DrFaust92/bitbucket 2.57.1, compared fr
 ### The permissions
 
 - **A create does not take over a permission granted outside Terraform:** it stops with the import id. DrFaust92/bitbucket's create is the same write as its update, which replaces the permission.
+
+### `bitbucket_workspace_pipeline_runner` and `bitbucket_repository_pipeline_runner`
+
+- **A runner is imported, never created**, as Bitbucket gives a runner's OAuth client secret only in the create's answer and the provider keeps no secret in state. DrFaust92/bitbucket's `bitbucket_pipeline_runner` creates runners and keeps the secret in its state.
+- **A runner deleted outside Terraform, or with its repository, is not made again:** the plan fails and says how to import one made in Bitbucket. DrFaust92/bitbucket makes a new runner, with a new OAuth client.
+- **Labels are checked at plan time:** the set needs `self.hosted` and one platform label, as Bitbucket adds them, and a custom label Bitbucket refuses fails there. DrFaust92/bitbucket sends the labels as given, and a set without Bitbucket's own shows a change on every plan.
+- **A changed `workspace` or `repository` fails at plan time**, as it takes a new runner; DrFaust92/bitbucket replaces the runner.
 
 ### `bitbucket_pipeline_ssh_known_host`
 
