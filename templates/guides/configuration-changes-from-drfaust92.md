@@ -37,7 +37,7 @@ What a configuration written for DrFaust92/bitbucket 2.57.1 changes to run with 
 
 ## On every resource
 
-- **`workspace` names the workspace**, by its slug or its UUID in braces, and can be left out where the provider block sets it. DrFaust92/bitbucket calls it `owner` on `bitbucket_branch_restriction`, `bitbucket_branching_model`, `bitbucket_default_reviewers`, `bitbucket_forked_repository`, `bitbucket_hook`, `bitbucket_project` and `bitbucket_repository`.
+- **`workspace` names the workspace**, by its slug or its UUID in braces, in lowercase: capitals are an error. It can be left out where the provider block sets it. DrFaust92/bitbucket calls it `owner` on `bitbucket_branch_restriction`, `bitbucket_branching_model`, `bitbucket_default_reviewers`, `bitbucket_forked_repository`, `bitbucket_hook`, `bitbucket_project` and `bitbucket_repository`.
 - **`repository` is the repository's slug.** DrFaust92/bitbucket calls it `repo_slug` on `bitbucket_commit_file`, `bitbucket_repository_group_permission` and `bitbucket_repository_user_permission`, and its `bitbucket_deployment` and `bitbucket_repository_variable` take one `workspace/slug` string as `repository`, which here is `workspace` and `repository`.
 - **`project_key` is the project's key**, where DrFaust92/bitbucket's `bitbucket_project_branching_model` and `bitbucket_project_default_reviewers` have `project`.
 - **No `id`**, but on `bitbucket_branch_restriction`, where it is a number, and `data.bitbucket_workspace`. An expression that read another `id` reads the attribute that holds what it held:
