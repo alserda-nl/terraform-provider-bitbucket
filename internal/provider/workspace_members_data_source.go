@@ -115,6 +115,11 @@ func (d *workspaceMembersDataSource) Read(ctx context.Context, req datasource.Re
 		return
 	}
 
+	config.Workspace = d.data.workspaceOr(config.Workspace, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	memberships, err := d.memberships(ctx, config)
 	if err != nil {
 		resp.Diagnostics.Append(callError(fmt.Sprintf("Cannot read the members of workspace %s", config.Workspace.ValueString()), err, d.data.credential))

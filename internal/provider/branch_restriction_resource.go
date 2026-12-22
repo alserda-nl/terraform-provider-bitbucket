@@ -112,6 +112,7 @@ type branchRestrictionModel struct {
 // The framework finds each of these interfaces by a type assertion, so this checks them at build time.
 var _ interface {
 	resource.ResourceWithConfigure
+	resource.ResourceWithModifyPlan
 	resource.ResourceWithValidateConfig
 	resource.ResourceWithImportState
 	resource.ResourceWithMoveState
@@ -243,6 +244,11 @@ func restrictionRuleAttributes() map[string]schema.Attribute {
 
 func (r *branchRestrictionResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
 	r.data = withCredential(req.ProviderData, &resp.Diagnostics)
+}
+
+// ModifyPlan plans the provider's workspace where the configuration leaves it out.
+func (r *branchRestrictionResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	planWorkspace(ctx, r.data, req, resp)
 }
 
 // ValidateConfig refuses at plan time what Bitbucket refuses at apply.

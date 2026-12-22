@@ -157,8 +157,7 @@ func forkParentAttribute() schema.Attribute {
 	}
 }
 
-// ValidateConfig refuses what Bitbucket refuses of a repository, and a fork in its parent's workspace
-// whose name makes the parent's slug, which Bitbucket refuses as a name the workspace has.
+// ValidateConfig refuses what Bitbucket refuses of a repository.
 func (r *forkedRepositoryResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
 	var config forkedRepositoryModel
 	resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
@@ -167,18 +166,23 @@ func (r *forkedRepositoryResource) ValidateConfig(ctx context.Context, req resou
 	}
 
 	checkForkPolicy(config.repositoryModel, &resp.Diagnostics)
+	checkForkName(config, &resp.Diagnostics)
+}
 
-	parent, known := forkParentOf(config.Parent)
-	if !known || config.Workspace.IsUnknown() || config.Name.IsUnknown() || config.Workspace.ValueString() != parent.workspace {
+// checkForkName refuses a fork in its parent's workspace whose name makes the parent's slug, which Bitbucket
+// refuses as a name the workspace has. A fork that takes the provider's workspace has one in the plan only.
+func checkForkName(fork forkedRepositoryModel, diags *diag.Diagnostics) {
+	parent, known := forkParentOf(fork.Parent)
+	if !known || fork.Workspace.IsUnknown() || fork.Name.IsUnknown() || fork.Workspace.ValueString() != parent.workspace {
 		return
 	}
 
-	slug := models.RepositorySlug(config.Name.ValueString())
+	slug := models.RepositorySlug(fork.Name.ValueString())
 	if slug == parent.repository {
-		resp.Diagnostics.AddAttributeError(path.Root("name"), "Invalid fork name", fmt.Sprintf(
+		diags.AddAttributeError(path.Root("name"), "Invalid fork name", fmt.Sprintf(
 			"name %q makes the slug %s, its parent's, which Bitbucket refuses for a fork in its parent's workspace. Give the fork "+
 				"another name.",
-			config.Name.ValueString(), slug,
+			fork.Name.ValueString(), slug,
 		))
 	}
 }
@@ -188,14 +192,22 @@ func (r *forkedRepositoryResource) Configure(_ context.Context, req resource.Con
 }
 
 // ModifyPlan plans an update's slug as planRename does, and replaces the fork when its parent becomes
-// another repository; a create's slug stays unknown, as Bitbucket makes it.
+// another repository; a create's slug stays unknown, as Bitbucket makes it. It checks the name here, as
+// only the plan holds a workspace taken from the provider.
 func (r *forkedRepositoryResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
-	if req.Plan.Raw.IsNull() || req.State.Raw.IsNull() {
+	planWorkspace(ctx, r.data, req, resp)
+	if req.Plan.Raw.IsNull() || resp.Diagnostics.HasError() {
 		return
 	}
 
-	var plan, config, state forkedRepositoryModel
-	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	var plan forkedRepositoryModel
+	resp.Diagnostics.Append(resp.Plan.Get(ctx, &plan)...)
+	checkForkName(plan, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() || req.State.Raw.IsNull() {
+		return
+	}
+
+	var config, state forkedRepositoryModel
 	resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {

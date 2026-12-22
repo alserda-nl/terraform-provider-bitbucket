@@ -40,13 +40,13 @@ resource "bitbucket_deployment_environment" "production" {
 - `environment_type` (String) The environment's type: `Test`, `Staging` or `Production`. Changing it makes a new environment, as Bitbucket changes only an environment's name and restrictions.
 - `name` (String) The environment's name: letters, digits, spaces, dashes and underscores. Bitbucket makes the slug from it, in lower case with each space a dash, and refuses a name whose slug another environment of the repository has, such as `test` next to `Test`. Changing it renames the environment.
 - `repository` (String) The repository's slug, as in bitbucket.org/acme/website. Changing it makes a new object.
-- `workspace` (String) The workspace's slug, as in bitbucket.org/acme, or its UUID in braces. Changing it makes a new object.
 
 ### Optional
 
 - `restrictions` (Attributes) Who may deploy to the environment. (see [below for nested schema](#nestedatt--restrictions))
 - `timeouts` (Attributes) (see [below for nested schema](#nestedatt--timeouts))
 - `verify` (Attributes) How the provider waits for Bitbucket to show a write. It reads an object back after creating or updating it until it answers as configured, every `interval`, at most `max_attempts` times, and paces its other waits the same way, such as a create sent again while Bitbucket answers 404 for a parent made moments before. Bitbucket can answer with an old version, or not at all, for a while after a write. When the reads run out the provider warns and keeps the configured values in the state. It overrides the provider's `verify`; what it leaves out keeps the provider's. (see [below for nested schema](#nestedatt--verify))
+- `workspace` (String) The workspace's slug, as in bitbucket.org/acme, or its UUID in braces. Left out, it is the provider's `workspace`. Changing it makes a new object.
 
 ### Read-Only
 

@@ -33,12 +33,12 @@ resource "bitbucket_workspace_pipeline_runner" "build" {
 
 - `labels` (Set of String) The runner's whole set of labels: `self.hosted`, one platform label of `linux`, `linux.shell`, `linux.arm64`, `windows` or `macos`, and at most 10 custom labels of lowercase letters, digits and dots. Bitbucket adds `self.hosted` to a runner without it, and `linux` to one without a platform label, so the set names both.
 - `name` (String) The runner's name, 1 to 50 characters as Bitbucket counts them: in UTF-16 code units, so a character beyond U+FFFF, as most emoji are, counts as two.
-- `workspace` (String) The workspace's slug, as in bitbucket.org/acme, or its UUID in braces. A change asks for a new runner, which this provider cannot create.
 
 ### Optional
 
 - `timeouts` (Attributes) (see [below for nested schema](#nestedatt--timeouts))
 - `verify` (Attributes) How the provider waits for Bitbucket to show a write. It reads an object back after creating or updating it until it answers as configured, every `interval`, at most `max_attempts` times, and paces its other waits the same way, such as a create sent again while Bitbucket answers 404 for a parent made moments before. Bitbucket can answer with an old version, or not at all, for a while after a write. When the reads run out the provider warns and keeps the configured values in the state. It overrides the provider's `verify`; what it leaves out keeps the provider's. (see [below for nested schema](#nestedatt--verify))
+- `workspace` (String) The workspace's slug, as in bitbucket.org/acme, or its UUID in braces. Left out, it is the provider's `workspace`. A change asks for a new runner, which this provider cannot create.
 
 ### Read-Only
 

@@ -149,6 +149,8 @@ func (r *commitFileResource) Schema(ctx context.Context, _ resource.SchemaReques
 
 // ModifyPlan plans commit_sha as unknown when the content changes, which commits it again.
 func (r *commitFileResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	planWorkspace(ctx, r.data, req, resp)
+
 	// A create or a destroy has no content change to plan.
 	if req.Plan.Raw.IsNull() || req.State.Raw.IsNull() {
 		return

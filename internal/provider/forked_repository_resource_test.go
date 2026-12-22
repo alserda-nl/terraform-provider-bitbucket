@@ -4,10 +4,65 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+func TestForkedRepositoryResource_ValidateConfigRefusesItsParentsSlugInTheParentsWorkspace(t *testing.T) {
+	cases := []struct {
+		name      string
+		workspace any
+		expected  bool
+	}{
+		{
+			name:      "in the parent's workspace",
+			workspace: "acme",
+			expected:  true,
+		},
+		{
+			name:      "in another workspace",
+			workspace: "other",
+			expected:  false,
+		},
+		{
+			// Only the plan knows the provider's workspace, and checks the name again.
+			name:      "without a workspace",
+			workspace: nil,
+			expected:  false,
+		},
+	}
+
+	fork := &forkedRepositoryResource{}
+	schemaResp := &resource.SchemaResponse{}
+	fork.Schema(t.Context(), resource.SchemaRequest{}, schemaResp)
+	objectType := schemaResp.Schema.Type().TerraformType(t.Context()).(tftypes.Object)
+	parent := nullsBut(objectType.AttributeTypes["parent"].(tftypes.Object), map[string]tftypes.Value{
+		"workspace":  workspaceValue("acme"),
+		"repository": tftypes.NewValue(tftypes.String, "website"),
+	})
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			config := tfsdk.Config{
+				Schema: schemaResp.Schema,
+				Raw: nullsBut(objectType, map[string]tftypes.Value{
+					"workspace": workspaceValue(testCase.workspace),
+					"name":      tftypes.NewValue(tftypes.String, "Website"),
+					"parent":    parent,
+				}),
+			}
+			resp := &resource.ValidateConfigResponse{}
+
+			fork.ValidateConfig(t.Context(), resource.ValidateConfigRequest{Config: config}, resp)
+
+			assert.Equal(t, testCase.expected, resp.Diagnostics.HasError())
+		})
+	}
+}
 
 func TestForkedRepositoryConversion_ConvertsDrFaust92sFork(t *testing.T) {
 	// DrFaust92 keeps the fork's name as its slug, and false for has_issues and has_wiki never set.

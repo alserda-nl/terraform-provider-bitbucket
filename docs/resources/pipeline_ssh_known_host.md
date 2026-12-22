@@ -35,12 +35,12 @@ resource "bitbucket_pipeline_ssh_known_host" "build" {
 - `hostname` (String) The host's name, as a known_hosts file holds it, such as `git.example.com` or `[git.example.com]:2222`. Not `bitbucket.org` or `github.com`, in any case and with or without a dot at the end, which Bitbucket configures itself. Changing it changes the known host in place.
 - `public_key` (Attributes) The host's public key. Changing it changes the known host in place. Bitbucket refuses its own keys and GitHub's. (see [below for nested schema](#nestedatt--public_key))
 - `repository` (String) The repository's slug, as in bitbucket.org/acme/website. Changing it makes a new object.
-- `workspace` (String) The workspace's slug, as in bitbucket.org/acme, or its UUID in braces. Changing it makes a new object.
 
 ### Optional
 
 - `timeouts` (Attributes) (see [below for nested schema](#nestedatt--timeouts))
 - `verify` (Attributes) How the provider waits for Bitbucket to show a write. It reads an object back after creating or updating it until it answers as configured, every `interval`, at most `max_attempts` times, and paces its other waits the same way, such as a create sent again while Bitbucket answers 404 for a parent made moments before. Bitbucket can answer with an old version, or not at all, for a while after a write. When the reads run out the provider warns and keeps the configured values in the state. It overrides the provider's `verify`; what it leaves out keeps the provider's. (see [below for nested schema](#nestedatt--verify))
+- `workspace` (String) The workspace's slug, as in bitbucket.org/acme, or its UUID in braces. Left out, it is the provider's `workspace`. Changing it makes a new object.
 
 ### Read-Only
 

@@ -12,6 +12,9 @@ provider "bitbucket" {
   email     = "someone@example.com"
   api_token = var.bitbucket_api_token
 
+  # Optional: the workspace of every resource and data source that leaves its own out.
+  workspace = "acme"
+
   # Optional: how many requests the provider sends Bitbucket in a second at most.
   requests_per_second = 8
 

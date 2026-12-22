@@ -47,13 +47,13 @@ resource "bitbucket_branch" "release" {
 
 - `name` (String) The branch's name, at most 244 characters, with each part between slashes at most 255 bytes and the last at most 250, by git's rules for a branch's name: no space, control character or `@{` and none of `~ ^ : ? * [ \`, no two dots in a row, no part that starts with a dot or ends in `.lock`, no leading dash, no leading, trailing or doubled slash, no trailing dot, and not `HEAD`. A leading `refs/heads/` is part of the name. Changing it makes a new branch.
 - `repository` (String) The repository's slug, as in bitbucket.org/acme/website. Changing it makes a new object.
-- `workspace` (String) The workspace's slug, as in bitbucket.org/acme, or its UUID in braces. Changing it makes a new object.
 
 ### Optional
 
 - `target` (String) What the create makes the branch at: a branch's name, a ref such as `refs/heads/main`, or a commit's hash. Left out, the create makes the branch at the main branch. It is used only by the create and never compared, as the branch moves on with every commit; a change of it changes nothing in Bitbucket.
 - `timeouts` (Attributes) (see [below for nested schema](#nestedatt--timeouts))
 - `verify` (Attributes) How the provider waits for Bitbucket to show a write. It reads an object back after creating or updating it until it answers as configured, every `interval`, at most `max_attempts` times, and paces its other waits the same way, such as a create sent again while Bitbucket answers 404 for a parent made moments before. Bitbucket can answer with an old version, or not at all, for a while after a write. When the reads run out the provider warns and keeps the configured values in the state. It overrides the provider's `verify`; what it leaves out keeps the provider's. (see [below for nested schema](#nestedatt--verify))
+- `workspace` (String) The workspace's slug, as in bitbucket.org/acme, or its UUID in braces. Left out, it is the provider's `workspace`. Changing it makes a new object.
 
 ### Read-Only
 

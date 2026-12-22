@@ -53,6 +53,7 @@ Data sources hold no state: they move with the configuration's other changes. Ni
 - Plan with DrFaust92/bitbucket first and apply what it shows, so the plan of the move shows only what the move does. A change that is back after every apply, such as `has_wiki = true` or a schedule's `enabled = false`, is one DrFaust92/bitbucket never settles: note it and go on.
 - Rewrite the provider block and each resource as **Configuration changes from DrFaust92/bitbucket** says. `username` and `password` become `email` and `api_token`, or `BITBUCKET_EMAIL` and `BITBUCKET_API_TOKEN`; an OAuth consumer keeps its arguments and environment variables.
 - The API token DrFaust92/bitbucket logs in with works here too, when it has the scopes each resource's page names.
+- Set `workspace` in this provider's block if you like, in the form the `owner` and `workspace` lines have it, slug or UUID: a resource or data source in that workspace then needs none of its own, and those lines can go.
 
 ## Three ways to hand a resource over
 

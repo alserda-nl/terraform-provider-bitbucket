@@ -78,6 +78,8 @@ type providerModel struct {
 	OAuthClientSecret types.String `tfsdk:"oauth_client_secret"`
 	// Endpoint is the address of Bitbucket's API, which tests point at the fake Bitbucket.
 	Endpoint types.String `tfsdk:"endpoint"`
+	// Workspace is the workspace of every type whose own is left out.
+	Workspace types.String `tfsdk:"workspace"`
 	// RequestsPerSecond is how many requests the provider sends a second at most, 0 for no limit.
 	RequestsPerSecond types.Int64 `tfsdk:"requests_per_second"`
 	// Verify is the default of every resource's reads after a create or an update: a verifyModel,
@@ -93,6 +95,8 @@ type providerData struct {
 	hasCredential bool
 	// credential says which credential the provider took from where, never a value.
 	credential string
+	// workspace is the provider block's, "" without one: the default of every type's own.
+	workspace string
 	// verify is the provider's default for the reads after a create or an update.
 	verify verifySettings
 	// commits lets one commit at a time go to each branch.
@@ -146,6 +150,13 @@ func (p *bitbucketProvider) Schema(_ context.Context, _ provider.SchemaRequest, 
 				),
 				Optional: true,
 			},
+			"workspace": schema.StringAttribute{
+				MarkdownDescription: "The workspace of every resource and data source that leaves its own `workspace` out: its slug, as " +
+					"in bitbucket.org/acme, or its UUID in braces. A plan fails for every resource that takes it and is in " +
+					"another workspace.",
+				Optional:   true,
+				Validators: []validator.String{lowercaseSlug{}},
+			},
 			"requests_per_second": schema.Int64Attribute{
 				MarkdownDescription: fmt.Sprintf(
 					"How many requests the provider sends Bitbucket in a second at most, evenly spaced: a whole number, `%d` when not "+
@@ -180,6 +191,7 @@ func (p *bitbucketProvider) Configure(ctx context.Context, req provider.Configur
 		env:   envEndpoint,
 	}
 	refuseUnknown(&resp.Diagnostics, endpoint)
+	refuseUnknownSetting(&resp.Diagnostics, "workspace", config.Workspace.IsUnknown())
 	refuseUnknownSetting(&resp.Diagnostics, "requests_per_second", config.RequestsPerSecond.IsUnknown())
 	refuseUnknownSetting(&resp.Diagnostics, "verify", unknownVerify(config.Verify))
 
@@ -214,6 +226,7 @@ func (p *bitbucketProvider) Configure(ctx context.Context, req provider.Configur
 		client:        apiClient,
 		hasCredential: credential != nil,
 		credential:    description,
+		workspace:     config.Workspace.ValueString(),
 		verify:        verify,
 	}
 	resp.DataSourceData = data
