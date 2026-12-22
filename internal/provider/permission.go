@@ -152,7 +152,7 @@ func (r *permissionResource[M, P]) Create(ctx context.Context, req resource.Crea
 	fields := model.permission()
 	settings, diags := r.data.verify.overriddenBy(ctx, fields.Verify)
 	resp.Diagnostics.Append(diags...)
-	ctx, cancel, diags := withTimeout(ctx, "create", fields.Timeouts.Create)
+	ctx, cancel, diags := r.data.withTimeout(ctx, "create", fields.Timeouts.Create)
 	defer cancel()
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
@@ -248,7 +248,7 @@ func (r *permissionResource[M, P]) Update(ctx context.Context, req resource.Upda
 
 	model := P(&plan)
 	fields := model.permission()
-	ctx, cancel, diags := withTimeout(ctx, "update", fields.Timeouts.Update)
+	ctx, cancel, diags := r.data.withTimeout(ctx, "update", fields.Timeouts.Update)
 	defer cancel()
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {

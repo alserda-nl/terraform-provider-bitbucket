@@ -142,7 +142,7 @@ func (r *groupResource) Create(ctx context.Context, req resource.CreateRequest, 
 		return
 	}
 
-	ctx, cancel, diags := withTimeout(ctx, "create", plan.Timeouts.Create)
+	ctx, cancel, diags := r.data.withTimeout(ctx, "create", plan.Timeouts.Create)
 	defer cancel()
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
@@ -219,7 +219,7 @@ func (r *groupResource) Update(ctx context.Context, req resource.UpdateRequest, 
 		return
 	}
 
-	ctx, cancel, diags := withTimeout(ctx, "update", plan.Timeouts.Update)
+	ctx, cancel, diags := r.data.withTimeout(ctx, "update", plan.Timeouts.Update)
 	defer cancel()
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {

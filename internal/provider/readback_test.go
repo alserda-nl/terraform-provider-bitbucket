@@ -358,7 +358,7 @@ func TestVerifyWrite_WarnsThatTheObjectDoesNotShowWhenALaterReadFails(t *testing
 
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
-			ctx, cancel, timeoutDiags := withTimeout(t.Context(), "create", fixedTimeout(100*time.Millisecond))
+			ctx, cancel, timeoutDiags := new(providerData).withTimeout(t.Context(), "create", fixedTimeout(100*time.Millisecond))
 			defer cancel()
 			require.Empty(t, timeoutDiags)
 			reads := 0
@@ -388,7 +388,7 @@ func TestVerifyWrite_WarnsThatTheObjectDoesNotShowWhenALaterReadFails(t *testing
 }
 
 func TestVerifyWrite_EndsWithTheOperationsTimeout(t *testing.T) {
-	ctx, cancel, timeoutDiags := withTimeout(t.Context(), "create", func(context.Context, time.Duration) (time.Duration, diag.Diagnostics) {
+	ctx, cancel, timeoutDiags := new(providerData).withTimeout(t.Context(), "create", func(context.Context, time.Duration) (time.Duration, diag.Diagnostics) {
 		return 20 * time.Millisecond, nil
 	})
 	defer cancel()

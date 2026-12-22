@@ -277,7 +277,7 @@ func (r *runnerResource[M, P]) Update(ctx context.Context, req resource.UpdateRe
 
 	model := P(&plan)
 	fields := model.runner()
-	ctx, cancel, diags := withTimeout(ctx, "update", fields.Timeouts.Update)
+	ctx, cancel, diags := r.data.withTimeout(ctx, "update", fields.Timeouts.Update)
 	defer cancel()
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {

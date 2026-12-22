@@ -253,6 +253,48 @@ func TestProvider_RefusesARequestRateBelowZero(t *testing.T) {
 	})
 }
 
+func TestProvider_RefusesARateLimitTimeoutBelowZero(t *testing.T) {
+	t.Parallel()
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(t),
+		Steps: []resource.TestStep{
+			{
+				Config:      "provider \"bitbucket\" {\n  rate_limit_timeout = \"-1m\"\n}\n" + workspaceConfig,
+				ExpectError: wrappedMessage(`"-1m" is not a duration of 0 or more, such as 3s or 500ms.`),
+			},
+		},
+	})
+}
+
+func TestProvider_GivesUpOnA429OnceTheRateLimitTimeoutIsOver(t *testing.T) {
+	t.Parallel()
+	b := newFake(t)
+	p := b.parents(t)
+	variable := resourceBlock("bitbucket_repository_variable",
+		fmt.Sprintf("workspace = %q", b.workspace),
+		fmt.Sprintf("repository = %q", p.repository),
+		`key = "LIMITED"`,
+		`value = "x"`,
+	)
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(t),
+		Steps: []resource.TestStep{
+			{
+				// The first try after a 429 comes after about 1 second, the second one when the 2 are over.
+				PreConfig:   func() { b.fake.FailNext(http.StatusTooManyRequests, 3) },
+				Config:      b.providerBlock(noWaits, `rate_limit_timeout = "2s"`) + variable,
+				ExpectError: wrappedMessage("(after 3 attempts) The provider keeps trying after a 429 for as long as rate_limit_timeout sets."),
+			},
+			{
+				Config: b.providerBlock(noWaits, `rate_limit_timeout = "2s"`) + variable,
+				Check:  resource.TestCheckResourceAttr("bitbucket_repository_variable.test", "key", "LIMITED"),
+			},
+		},
+	})
+}
+
 func TestProvider_AWaitAfterA429EndsWithTheResourcesTimeout(t *testing.T) {
 	t.Parallel()
 	b := newFake(t)

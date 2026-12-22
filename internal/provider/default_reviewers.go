@@ -135,7 +135,7 @@ func (r *defaultReviewersResource[M, P]) Create(ctx context.Context, req resourc
 	fields := model.defaultReviewers()
 	settings, diags := r.data.verify.overriddenBy(ctx, fields.Verify)
 	resp.Diagnostics.Append(diags...)
-	ctx, cancel, diags := withTimeout(ctx, "create", fields.Timeouts.Create)
+	ctx, cancel, diags := r.data.withTimeout(ctx, "create", fields.Timeouts.Create)
 	defer cancel()
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
@@ -232,7 +232,7 @@ func (r *defaultReviewersResource[M, P]) Update(ctx context.Context, req resourc
 
 	model := P(&plan)
 	fields := model.defaultReviewers()
-	ctx, cancel, diags := withTimeout(ctx, "update", fields.Timeouts.Update)
+	ctx, cancel, diags := r.data.withTimeout(ctx, "update", fields.Timeouts.Update)
 	defer cancel()
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {

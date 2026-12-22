@@ -366,7 +366,7 @@ func (r *objectResource) Delete(ctx context.Context, req resource.DeleteRequest,
 		return
 	}
 
-	ctx, cancel, diags := withTimeout(ctx, "delete", state.Timeouts.Delete)
+	ctx, cancel, diags := r.data.withTimeout(ctx, "delete", state.Timeouts.Delete)
 	defer cancel()
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
@@ -382,7 +382,7 @@ func (r *objectResource) Delete(ctx context.Context, req resource.DeleteRequest,
 // takes the UUID from the store's answer, and the url, when a create plans it, from the last read that
 // answered. It reports whether the store holds the object, so the state is saved even when reads warn.
 func (r *objectResource) write(ctx context.Context, plan *objectModel, setting string, timeout timeoutOf, diags *diag.Diagnostics) bool {
-	ctx, cancel, timeoutDiags := withTimeout(ctx, setting, timeout)
+	ctx, cancel, timeoutDiags := r.data.withTimeout(ctx, setting, timeout)
 	defer cancel()
 	diags.Append(timeoutDiags...)
 	if diags.HasError() {

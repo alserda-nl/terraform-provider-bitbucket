@@ -285,6 +285,105 @@ func TestProvider_ConfigureRefusesARequestRateTerraformDoesNotKnowYet(t *testing
 	assert.Equal(t, path.Root("requests_per_second"), pathOf(resp.Diagnostics[0]))
 }
 
+func TestProvider_ConfigureTakesTheRateLimitTimeout(t *testing.T) {
+	cases := []struct {
+		name        string
+		block       map[string]tftypes.Value
+		environment string
+		expected    string
+	}{
+		{
+			name:     "set nowhere",
+			expected: "5m0s",
+		},
+		{
+			name:        "in the provider block, over an environment it cannot use",
+			block:       map[string]tftypes.Value{"rate_limit_timeout": tftypes.NewValue(tftypes.String, "10m")},
+			environment: "ten",
+			expected:    "10m0s",
+		},
+		{
+			name:        "in the environment",
+			environment: "90s",
+			expected:    "1m30s",
+		},
+		{
+			name:        "none in the provider block, over the environment",
+			block:       map[string]tftypes.Value{"rate_limit_timeout": tftypes.NewValue(tftypes.String, "0s")},
+			environment: "90s",
+			expected:    "0s",
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			clearEnvironment(t)
+			t.Setenv("BITBUCKET_RATE_LIMIT_TIMEOUT", testCase.environment)
+
+			var output bytes.Buffer
+			resp := configure(tflogtest.RootLogger(t.Context(), &output), t, testCase.block)
+
+			require.Empty(t, resp.Diagnostics)
+
+			lines, err := tflogtest.MultilineJSONDecode(&output)
+			require.NoError(t, err)
+			require.Len(t, lines, 1)
+			assert.Equal(t, testCase.expected, lines[0]["rate_limit_timeout"])
+			assert.Equal(t, testCase.expected, resp.ResourceData.(*providerData).rateLimitTimeout.String())
+		})
+	}
+}
+
+func TestProvider_ConfigureTriesA429AgainForTheRateLimitTimeout(t *testing.T) {
+	clearEnvironment(t)
+	fake := fakebitbucket.New(t)
+	fake.SeedWorkspace(fakebitbucket.NewWorkspace(fakebitbucket.Workspace.WithSlug("acme")))
+	resp := configure(t.Context(), t, map[string]tftypes.Value{
+		"endpoint":           tftypes.NewValue(tftypes.String, fake.URL),
+		"email":              tftypes.NewValue(tftypes.String, fakebitbucket.Email),
+		"api_token":          tftypes.NewValue(tftypes.String, fakebitbucket.APIToken),
+		"rate_limit_timeout": tftypes.NewValue(tftypes.String, "0s"),
+	})
+	require.Empty(t, resp.Diagnostics)
+	fake.FailNext(http.StatusTooManyRequests, 1)
+
+	_, err := resp.ResourceData.(*providerData).client.Workspaces.Get(t.Context(), "acme")
+
+	var refused *client.APIError
+	require.ErrorAs(t, err, &refused, "without time to wait the first 429 should come back")
+	assert.Equal(t, http.StatusTooManyRequests, refused.StatusCode)
+}
+
+func TestProvider_ConfigureRefusesARateLimitTimeoutItCannotUse(t *testing.T) {
+	for _, value := range []string{"-1m", "5", "five"} {
+		t.Run(value, func(t *testing.T) {
+			clearEnvironment(t)
+			t.Setenv("BITBUCKET_RATE_LIMIT_TIMEOUT", value)
+
+			resp := configure(t.Context(), t, nil)
+
+			require.Len(t, resp.Diagnostics, 1)
+			assert.Equal(t, "Invalid rate_limit_timeout", resp.Diagnostics[0].Summary())
+			assert.Equal(t, fmt.Sprintf(
+				"rate_limit_timeout comes from BITBUCKET_RATE_LIMIT_TIMEOUT, which is %q; it takes a duration of 0 or more, such as 10m.", value,
+			), resp.Diagnostics[0].Detail())
+			assert.Nil(t, resp.ResourceData)
+		})
+	}
+}
+
+func TestProvider_ConfigureRefusesARateLimitTimeoutTerraformDoesNotKnowYet(t *testing.T) {
+	clearEnvironment(t)
+
+	resp := configure(t.Context(), t, map[string]tftypes.Value{
+		"rate_limit_timeout": tftypes.NewValue(tftypes.String, tftypes.UnknownValue),
+	})
+
+	require.Len(t, resp.Diagnostics, 1)
+	assert.Equal(t, "Unknown rate_limit_timeout", resp.Diagnostics[0].Summary())
+	assert.Equal(t, path.Root("rate_limit_timeout"), pathOf(resp.Diagnostics[0]))
+}
+
 func TestProvider_ConfigureRefusesAVerifyTerraformDoesNotKnowYet(t *testing.T) {
 	verifyType := providerVerifyAttribute().GetType().TerraformType(t.Context()).(tftypes.Object)
 	unknownString := tftypes.NewValue(tftypes.String, tftypes.UnknownValue)
@@ -588,7 +687,7 @@ func clientWithAnswer(t *testing.T, fake *fakebitbucket.Server, answers func(*ht
 func clearEnvironment(t *testing.T) {
 	t.Helper()
 
-	for _, name := range []string{envEmail, envAPIToken, envOAuthClientID, envOAuthClientSecret, envEndpoint, envRequestsPerSecond} {
+	for _, name := range []string{envEmail, envAPIToken, envOAuthClientID, envOAuthClientSecret, envEndpoint, envRequestsPerSecond, envRateLimitTimeout} {
 		t.Setenv(name, "")
 	}
 }

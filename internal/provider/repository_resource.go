@@ -403,7 +403,7 @@ func (r *repositoryResource) Create(ctx context.Context, req resource.CreateRequ
 
 	settings, diags := r.data.verify.overriddenBy(ctx, plan.Verify)
 	resp.Diagnostics.Append(diags...)
-	ctx, cancel, diags := withTimeout(ctx, "create", plan.Timeouts.Create)
+	ctx, cancel, diags := r.data.withTimeout(ctx, "create", plan.Timeouts.Create)
 	defer cancel()
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
@@ -518,7 +518,7 @@ func (c repositoryCalls) update(ctx context.Context, req resource.UpdateRequest,
 
 	settings, settingsDiags := c.data.verify.overriddenBy(ctx, plan.Verify)
 	diags.Append(settingsDiags...)
-	ctx, cancel, timeoutDiags := withTimeout(ctx, "update", plan.Timeouts.Update)
+	ctx, cancel, timeoutDiags := c.data.withTimeout(ctx, "update", plan.Timeouts.Update)
 	defer cancel()
 	diags.Append(timeoutDiags...)
 	if diags.HasError() {
@@ -547,7 +547,7 @@ func (r *repositoryResource) Delete(ctx context.Context, req resource.DeleteRequ
 
 // remove deletes the repository; one Bitbucket no longer has is gone already.
 func (c repositoryCalls) remove(ctx context.Context, state repositoryModel, diags *diag.Diagnostics) {
-	ctx, cancel, timeoutDiags := withTimeout(ctx, "delete", state.Timeouts.Delete)
+	ctx, cancel, timeoutDiags := c.data.withTimeout(ctx, "delete", state.Timeouts.Delete)
 	defer cancel()
 	diags.Append(timeoutDiags...)
 	if diags.HasError() {

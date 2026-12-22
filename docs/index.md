@@ -33,6 +33,9 @@ provider "bitbucket" {
   # Optional: how many requests the provider sends Bitbucket in a second at most.
   requests_per_second = 8
 
+  # Optional: how long the provider keeps trying while Bitbucket answers nothing but 429.
+  rate_limit_timeout = "5m"
+
   # Optional: how the provider reads an object back after a write.
   verify = {
     interval     = "3s"
@@ -77,7 +80,7 @@ Bitbucket answers 429 to a burst of requests, above about 600 a minute, and once
 - **That costs a small plan time**: 360 requests take at least 45 seconds. Where a plan makes no more than a few hundred, a higher `requests_per_second`, or `0`, is faster, and the provider still waits out a 429.
 - **Where Bitbucket allows you more**, set a higher `requests_per_second`, or `0` for no limit. A larger hourly allowance needs no setting: the provider waits only once Bitbucket answers 429.
 - **It waits a 429 out.** The provider tries the refused request again until Bitbucket answers it: after about 1 second, then after about twice as long each time, up to about a minute. Its other requests wait meanwhile. A plan that needs more of the allowance than is left slows down to the rate at which it refills, about 17 requests a minute at 1,000 an hour. Refreshing a resource takes one request or a few.
-- **It gives up after about 5 minutes in which Bitbucket answers nothing but 429**, and the plan or apply fails with Bitbucket's message. A create, update or delete can end sooner: its `timeouts`, 5 minutes by default, count these waits too, and the error then says so, as in `timeouts.create of 5m0s ran out`.
+- **It gives up after 5 minutes in which Bitbucket answers nothing but 429**, and the plan or apply fails with Bitbucket's message. `rate_limit_timeout` sets another time, such as `30m` for a run that should wait rather than fail. A create, update or delete can end sooner: its `timeouts` count these waits too, and the error then says so, as in `timeouts.create of 5m0s ran out`. Left out, they are 5 minutes, or `rate_limit_timeout` when that is longer.
 
 A plan or apply that seems to hang may be waiting. With `TF_LOG_PROVIDER=WARN` set before the run, each wait shows as a line with its length and the limit that answered:
 
@@ -86,7 +89,7 @@ A plan or apply that seems to hang may be waiting. With `TF_LOG_PROVIDER=WARN` s
 
 ## The log
 
-`TF_LOG_PROVIDER=DEBUG` shows the provider's log. Each attempt of a request to Bitbucket, a token request included, writes a line with its method, path, status, attempt and duration, but never its query, a header or a body; an attempt that got no answer names its error instead of a status. An attempt without an answer, a 429, or a 5xx other than 501 shows at `WARN`, any other at `DEBUG`. One line at `INFO`, `bitbucket client configured`, says which endpoint and OAuth token address the provider calls, how many requests it sends a second at most, and which credential it took from where, never a value.
+`TF_LOG_PROVIDER=DEBUG` shows the provider's log. Each attempt of a request to Bitbucket, a token request included, writes a line with its method, path, status, attempt and duration, but never its query, a header or a body; an attempt that got no answer names its error instead of a status. An attempt without an answer, a 429, or a 5xx other than 501 shows at `WARN`, any other at `DEBUG`. One line at `INFO`, `bitbucket client configured`, says which endpoint and OAuth token address the provider calls, how many requests it sends a second at most, how long it waits a 429 out, and which credential it took from where, never a value.
 
 ## Reads after a write
 
@@ -102,6 +105,7 @@ Bitbucket can answer with an object's old version, or not at all, for a while af
 - `endpoint` (String) The address of Bitbucket's API without `/2.0`, `https://api.bitbucket.org` when not set. When it is on this machine, as a test server's is, the OAuth consumer gets its access token there too; otherwise from https://bitbucket.org. Read from `BITBUCKET_ENDPOINT` when not set.
 - `oauth_client_id` (String) An OAuth consumer's key, to log in with instead of an API token. Read from `BITBUCKET_OAUTH_CLIENT_ID` when not set.
 - `oauth_client_secret` (String, Sensitive) The OAuth consumer's secret. Read from `BITBUCKET_OAUTH_CLIENT_SECRET` when not set.
+- `rate_limit_timeout` (String) How long the provider keeps trying while Bitbucket answers nothing but 429, a duration such as `90s` or `1h`: `5m` when not set, and `0s` to fail at the first 429. When it is longer than 5 minutes, it is also the default of every resource's `timeouts`. Read from `BITBUCKET_RATE_LIMIT_TIMEOUT` when not set.
 - `requests_per_second` (Number) How many requests the provider sends Bitbucket in a second at most, evenly spaced: a whole number, `8` when not set, and `0` for no limit. Read from `BITBUCKET_REQUESTS_PER_SECOND` when not set.
 - `verify` (Attributes) How the provider waits for Bitbucket to show a write. It reads an object back after creating or updating it until it answers as configured, every `interval`, at most `max_attempts` times, and paces its other waits the same way, such as a create sent again while Bitbucket answers 404 for a parent made moments before. Bitbucket can answer with an old version, or not at all, for a while after a write. When the reads run out the provider warns and keeps the configured values in the state. A resource's own `verify` overrides it. (see [below for nested schema](#nestedatt--verify))
 - `workspace` (String) The workspace of every resource and data source that leaves its own `workspace` out: its slug, as in bitbucket.org/acme, or its UUID in braces. A plan fails for every resource that takes it and is in another workspace.

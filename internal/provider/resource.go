@@ -109,7 +109,11 @@ func resourceVerifyAttribute() schema.Attribute {
 // timeoutsAttribute is a resource's `timeouts = { create, update, delete }`, each more than 0, without
 // create for a resource that creates nothing.
 func timeoutsAttribute(ctx context.Context, create bool) schema.Attribute {
-	byDefault := fmt.Sprintf("%g minutes by default. %s", defaultTimeout.Minutes(), timeoutFormat)
+	byDefault := fmt.Sprintf(
+		"%g minutes by default, or the provider's `rate_limit_timeout` when that is longer. %s",
+		defaultTimeout.Minutes(),
+		timeoutFormat,
+	)
 	attribute := timeouts.Attributes(ctx, timeouts.Opts{
 		Create:            create,
 		Update:            true,
@@ -212,7 +216,7 @@ func stateOf[T any](ctx context.Context, state tfsdk.State) (*T, diag.Diagnostic
 // deleteObject runs remove within the delete's timeout and reports its error under summary, but a
 // 404: the object is gone either way.
 func (d *providerData) deleteObject(ctx context.Context, timeout timeoutOf, summary string, remove func(context.Context) error) diag.Diagnostics {
-	ctx, cancel, diags := withTimeout(ctx, "delete", timeout)
+	ctx, cancel, diags := d.withTimeout(ctx, "delete", timeout)
 	defer cancel()
 	if diags.HasError() {
 		return diags

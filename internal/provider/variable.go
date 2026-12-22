@@ -147,7 +147,7 @@ func (r *variableResource[M, P]) Create(ctx context.Context, req resource.Create
 
 	settings, diags := r.data.verify.overriddenBy(ctx, model.variable().Verify)
 	resp.Diagnostics.Append(diags...)
-	ctx, cancel, diags := withTimeout(ctx, "create", model.variable().Timeouts.Create)
+	ctx, cancel, diags := r.data.withTimeout(ctx, "create", model.variable().Timeouts.Create)
 	defer cancel()
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
@@ -219,7 +219,7 @@ func (r *variableResource[M, P]) Update(ctx context.Context, req resource.Update
 		model := P(&plan)
 		fields := model.variable()
 		value := sentValue(ctx, req.Config, fields, &resp.Diagnostics)
-		ctx, cancel, diags := withTimeout(ctx, "update", fields.Timeouts.Update)
+		ctx, cancel, diags := r.data.withTimeout(ctx, "update", fields.Timeouts.Update)
 		defer cancel()
 		resp.Diagnostics.Append(diags...)
 		if resp.Diagnostics.HasError() {
@@ -247,7 +247,7 @@ func (r *variableResource[M, P]) Delete(ctx context.Context, req resource.Delete
 
 	model := P(&state)
 	fields := model.variable()
-	ctx, cancel, diags := withTimeout(ctx, "delete", fields.Timeouts.Delete)
+	ctx, cancel, diags := r.data.withTimeout(ctx, "delete", fields.Timeouts.Delete)
 	defer cancel()
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {

@@ -23,27 +23,36 @@ func fixedTimeout(configured time.Duration) timeoutOf {
 	}
 }
 
-func TestWithTimeout_BoundsTheContextByTheSettingOr5Minutes(t *testing.T) {
+func TestWithTimeout_BoundsTheContextByTheSettingOrTheDefault(t *testing.T) {
 	cases := []struct {
-		name       string
-		configured time.Duration
-		expected   time.Duration
+		name             string
+		configured       time.Duration
+		rateLimitTimeout time.Duration
+		expected         time.Duration
 	}{
 		{
-			name:       "left out",
-			configured: 0,
-			expected:   5 * time.Minute,
+			name:             "left out",
+			rateLimitTimeout: time.Minute,
+			expected:         5 * time.Minute,
 		},
 		{
-			name:       "set",
-			configured: 30 * time.Second,
-			expected:   30 * time.Second,
+			name:             "left out, with a longer rate_limit_timeout",
+			rateLimitTimeout: 30 * time.Minute,
+			expected:         30 * time.Minute,
+		},
+		{
+			name:             "set, with a longer rate_limit_timeout",
+			configured:       30 * time.Second,
+			rateLimitTimeout: 30 * time.Minute,
+			expected:         30 * time.Second,
 		},
 	}
 
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
-			ctx, cancel, diags := withTimeout(t.Context(), "create", fixedTimeout(testCase.configured))
+			data := &providerData{rateLimitTimeout: testCase.rateLimitTimeout}
+
+			ctx, cancel, diags := data.withTimeout(t.Context(), "create", fixedTimeout(testCase.configured))
 			defer cancel()
 
 			assert.Empty(t, diags)
@@ -99,7 +108,7 @@ func TestPositiveTimeout_DescribesWhatItAccepts(t *testing.T) {
 }
 
 func TestWithTimeout_NamesTheSettingThatRanOut(t *testing.T) {
-	ctx, cancel, diags := withTimeout(t.Context(), "delete", fixedTimeout(time.Millisecond))
+	ctx, cancel, diags := new(providerData).withTimeout(t.Context(), "delete", fixedTimeout(time.Millisecond))
 	defer cancel()
 	require.Empty(t, diags)
 

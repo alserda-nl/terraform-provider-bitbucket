@@ -165,7 +165,7 @@ func (r *projectResource) Create(ctx context.Context, req resource.CreateRequest
 		return
 	}
 
-	ctx, cancel, diags := withTimeout(ctx, "create", plan.Timeouts.Create)
+	ctx, cancel, diags := r.data.withTimeout(ctx, "create", plan.Timeouts.Create)
 	defer cancel()
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
@@ -234,7 +234,7 @@ func (r *projectResource) Update(ctx context.Context, req resource.UpdateRequest
 	}
 
 	if !only {
-		ctx, cancel, diags := withTimeout(ctx, "update", plan.Timeouts.Update)
+		ctx, cancel, diags := r.data.withTimeout(ctx, "update", plan.Timeouts.Update)
 		defer cancel()
 		resp.Diagnostics.Append(diags...)
 		if resp.Diagnostics.HasError() {
@@ -261,7 +261,7 @@ func (r *projectResource) Delete(ctx context.Context, req resource.DeleteRequest
 
 	settings, diags := r.data.verify.overriddenBy(ctx, state.Verify)
 	resp.Diagnostics.Append(diags...)
-	ctx, cancel, diags := withTimeout(ctx, "delete", state.Timeouts.Delete)
+	ctx, cancel, diags := r.data.withTimeout(ctx, "delete", state.Timeouts.Delete)
 	defer cancel()
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {

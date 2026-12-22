@@ -18,6 +18,9 @@ provider "bitbucket" {
   # Optional: how many requests the provider sends Bitbucket in a second at most.
   requests_per_second = 8
 
+  # Optional: how long the provider keeps trying while Bitbucket answers nothing but 429.
+  rate_limit_timeout = "5m"
+
   # Optional: how the provider reads an object back after a write.
   verify = {
     interval     = "3s"
