@@ -203,10 +203,14 @@ func TestRunnerCreate_RefusesAndSaysHowToImportTheRunner(t *testing.T) {
 				Schema: runnerSchema,
 				Raw:    nullsBut(runnerSchema.Type().TerraformType(t.Context()).(tftypes.Object), testCase.parents),
 			}
-			noRunner := tfsdk.State{Schema: runnerSchema, Raw: tftypes.NewValue(plan.Raw.Type(), nil)}
+			req := resource.ModifyPlanRequest{
+				Config: tfsdk.Config{Schema: runnerSchema, Raw: plan.Raw},
+				Plan:   plan,
+				State:  tfsdk.State{Schema: runnerSchema, Raw: tftypes.NewValue(plan.Raw.Type(), nil)},
+			}
 
-			var planned resource.ModifyPlanResponse
-			testCase.runners.(resource.ResourceWithModifyPlan).ModifyPlan(t.Context(), resource.ModifyPlanRequest{Plan: plan, State: noRunner}, &planned)
+			planned := resource.ModifyPlanResponse{Plan: plan}
+			testCase.runners.(resource.ResourceWithModifyPlan).ModifyPlan(t.Context(), req, &planned)
 
 			var created resource.CreateResponse
 			testCase.runners.Create(t.Context(), resource.CreateRequest{Plan: plan}, &created)
@@ -296,12 +300,14 @@ func TestRunnerModifyPlan_RefusesAPlanThatTakesANewRunner(t *testing.T) {
 		t.Run(testCase.name, func(t *testing.T) {
 			runnerSchema := schemaOf(t, testCase.runners)
 			objectType := runnerSchema.Type().TerraformType(t.Context()).(tftypes.Object)
+			plan := tfsdk.Plan{Schema: runnerSchema, Raw: nullsBut(objectType, testCase.plan)}
 			req := resource.ModifyPlanRequest{
-				Plan:  tfsdk.Plan{Schema: runnerSchema, Raw: nullsBut(objectType, testCase.plan)},
-				State: tfsdk.State{Schema: runnerSchema, Raw: nullsBut(objectType, testCase.state)},
+				Config: tfsdk.Config{Schema: runnerSchema, Raw: plan.Raw},
+				Plan:   plan,
+				State:  tfsdk.State{Schema: runnerSchema, Raw: nullsBut(objectType, testCase.state)},
 			}
 
-			var resp resource.ModifyPlanResponse
+			resp := resource.ModifyPlanResponse{Plan: plan}
 			testCase.runners.(resource.ResourceWithModifyPlan).ModifyPlan(t.Context(), req, &resp)
 
 			assert.Equal(t, testCase.expected, errorSummaries(resp.Diagnostics))

@@ -7,23 +7,14 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/types"
-
-	"github.com/alserda-nl/go-bitbucket-cloud/models"
 )
 
 var _ datasource.DataSourceWithConfigure = (*workspaceDataSource)(nil)
 
-// workspaceReader holds the client calls bitbucket_workspace makes.
-type workspaceReader interface {
-	Get(ctx context.Context, workspace string) (*models.Workspace, error)
-}
-
 // workspaceDataSource is bitbucket_workspace: a workspace's details, read by its slug or its UUID.
 type workspaceDataSource struct {
-	// workspaces reads the workspace, set once the provider is configured.
-	workspaces workspaceReader
-	// credential says which credential the provider took, for an error that Bitbucket refused it.
-	credential string
+	// data is the provider's data, for the client and the default workspace.
+	data *providerData
 }
 
 // workspaceModel is bitbucket_workspace's argument and attributes, with DrFaust92's names.
@@ -62,8 +53,9 @@ func (d *workspaceDataSource) Schema(_ context.Context, _ datasource.SchemaReque
 			"An API token needs the scope `read:workspace:bitbucket`.",
 		Attributes: map[string]schema.Attribute{
 			"workspace": schema.StringAttribute{
-				MarkdownDescription: "The workspace to read: its slug, such as `acme`, or its UUID in braces.",
-				Required:            true,
+				MarkdownDescription: workspaceDescription,
+				Optional:            true,
+				Computed:            true,
 			},
 			"id": schema.StringAttribute{
 				MarkdownDescription: "The workspace's UUID, in braces.",
@@ -103,10 +95,7 @@ func (d *workspaceDataSource) Schema(_ context.Context, _ datasource.SchemaReque
 }
 
 func (d *workspaceDataSource) Configure(_ context.Context, req datasource.ConfigureRequest, resp *datasource.ConfigureResponse) {
-	if data := withCredential(req.ProviderData, &resp.Diagnostics); data != nil {
-		d.workspaces = data.client.Workspaces
-		d.credential = data.credential
-	}
+	d.data = withCredential(req.ProviderData, &resp.Diagnostics)
 }
 
 func (d *workspaceDataSource) Read(ctx context.Context, req datasource.ReadRequest, resp *datasource.ReadResponse) {
@@ -116,9 +105,14 @@ func (d *workspaceDataSource) Read(ctx context.Context, req datasource.ReadReque
 		return
 	}
 
-	workspace, err := d.workspaces.Get(ctx, config.Workspace.ValueString())
+	config.Workspace = d.data.workspaceOr(config.Workspace, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	workspace, err := d.data.client.Workspaces.Get(ctx, config.Workspace.ValueString())
 	if err != nil {
-		resp.Diagnostics.Append(callError(fmt.Sprintf("Cannot read workspace %q", config.Workspace.ValueString()), err, d.credential))
+		resp.Diagnostics.Append(callError(fmt.Sprintf("Cannot read workspace %q", config.Workspace.ValueString()), err, d.data.credential))
 		return
 	}
 

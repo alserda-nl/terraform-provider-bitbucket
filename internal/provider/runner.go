@@ -134,16 +134,8 @@ func runnerDescription(what, more string) string {
 		what, runnerImportOnly, more)
 }
 
-// runnerParentAttribute is a runner's workspace or repository, described by what, whose change the
-// provider refuses, as it would take a new runner.
-func runnerParentAttribute(what string, validators ...validator.String) schema.Attribute {
-	return schema.StringAttribute{
-		MarkdownDescription: fmt.Sprintf("%s A change asks for a new runner, which this provider cannot create.", what),
-		Required:            true,
-		Validators:          validators,
-		PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
-	}
-}
+// runnerMoveNote says what a change of a runner's workspace or repository does, which ModifyPlan refuses.
+const runnerMoveNote = "A change asks for a new runner, which this provider cannot create."
 
 // runnerAttributes are the runner's own attributes, without its parents and the settings every
 // resource has.
@@ -189,7 +181,8 @@ func (r *runnerResource[M, P]) ModifyPlan(ctx context.Context, req resource.Modi
 		return
 	}
 
-	planned, diags := r.kind.parentValues(ctx, req.Plan.GetAttribute)
+	planWorkspace(ctx, r.data, req, resp)
+	planned, diags := r.kind.parentValues(ctx, resp.Plan.GetAttribute)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return

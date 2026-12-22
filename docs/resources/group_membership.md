@@ -28,12 +28,12 @@ resource "bitbucket_group_membership" "jane" {
 
 - `group_slug` (String) The group's slug, as `bitbucket_group` gives it. Changing it makes a new membership.
 - `uuid` (String) The member's account UUID in braces, in lowercase, as Bitbucket answers it. Changing it makes a new membership.
-- `workspace` (String) The workspace's slug, as in bitbucket.org/acme, or its UUID in braces. Changing it makes a new object.
 
 ### Optional
 
 - `timeouts` (Attributes) (see [below for nested schema](#nestedatt--timeouts))
 - `verify` (Attributes) How the provider waits for Bitbucket to show a write. It reads an object back after creating or updating it until it answers as configured, every `interval`, at most `max_attempts` times, and paces its other waits the same way, such as a create sent again while Bitbucket answers 404 for a parent made moments before. Bitbucket can answer with an old version, or not at all, for a while after a write. When the reads run out the provider warns and keeps the configured values in the state. It overrides the provider's `verify`; what it leaves out keeps the provider's. (see [below for nested schema](#nestedatt--verify))
+- `workspace` (String) The workspace's slug, as in bitbucket.org/acme, or its UUID in braces. Left out, it is the provider's `workspace`. Changing it makes a new object.
 
 ### Read-Only
 

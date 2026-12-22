@@ -124,6 +124,11 @@ func (d *pipelineOIDCConfigDataSource) Read(ctx context.Context, req datasource.
 		return
 	}
 
+	config.Workspace = d.data.workspaceOr(config.Workspace, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	workspace := config.Workspace.ValueString()
 	configuration, err := d.data.client.Pipelines.GetOIDCConfiguration(ctx, workspace)
 	if err != nil {
@@ -140,6 +145,11 @@ func (d *pipelineOIDCConfigDataSource) Read(ctx context.Context, req datasource.
 func (d *pipelineOIDCKeysDataSource) Read(ctx context.Context, req datasource.ReadRequest, resp *datasource.ReadResponse) {
 	var config pipelineOIDCKeysModel
 	resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	config.Workspace = d.data.workspaceOr(config.Workspace, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}

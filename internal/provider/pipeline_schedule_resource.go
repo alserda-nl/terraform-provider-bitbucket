@@ -65,6 +65,7 @@ type pipelineScheduleModel struct {
 // The framework finds each of these interfaces by a type assertion, so this checks them at build time.
 var _ interface {
 	resource.ResourceWithConfigure
+	resource.ResourceWithModifyPlan
 	resource.ResourceWithImportState
 	resource.ResourceWithMoveState
 	resource.ResourceWithUpgradeState
@@ -167,6 +168,11 @@ func targetAttribute() schema.Attribute {
 
 func (r *pipelineScheduleResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
 	r.data = withCredential(req.ProviderData, &resp.Diagnostics)
+}
+
+// ModifyPlan plans the provider's workspace where the configuration leaves it out.
+func (r *pipelineScheduleResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	planWorkspace(ctx, r.data, req, resp)
 }
 
 func (r *pipelineScheduleResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {

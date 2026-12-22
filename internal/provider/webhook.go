@@ -157,6 +157,7 @@ func (r *webhookResource[M, P]) Configure(_ context.Context, req resource.Config
 // ModifyPlan plans secret_set: true when the write sends a secret, false when it removes one, and
 // otherwise what Bitbucket answered, which a new webhook starts at false.
 func (r *webhookResource[M, P]) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	planWorkspace(ctx, r.data, req, resp)
 	if req.Plan.Raw.IsNull() {
 		return
 	}

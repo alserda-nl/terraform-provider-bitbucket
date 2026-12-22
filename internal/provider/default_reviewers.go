@@ -71,6 +71,7 @@ type defaultReviewersKind struct {
 // The framework finds each of these interfaces by a type assertion, so this checks them at build time.
 var _ interface {
 	resource.ResourceWithConfigure
+	resource.ResourceWithModifyPlan
 	resource.ResourceWithImportState
 	resource.ResourceWithMoveState
 } = (*defaultReviewersResource[repositoryDefaultReviewersModel, *repositoryDefaultReviewersModel])(nil)
@@ -114,6 +115,11 @@ func (r *defaultReviewersResource[M, P]) Schema(ctx context.Context, _ resource.
 
 func (r *defaultReviewersResource[M, P]) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
 	r.data = withCredential(req.ProviderData, &resp.Diagnostics)
+}
+
+// ModifyPlan plans the provider's workspace where the configuration leaves it out.
+func (r *defaultReviewersResource[M, P]) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	planWorkspace(ctx, r.data, req, resp)
 }
 
 // Create adds every reviewer to a list it finds empty. What it added before a failed add stays in the

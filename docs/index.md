@@ -27,6 +27,9 @@ provider "bitbucket" {
   email     = "someone@example.com"
   api_token = var.bitbucket_api_token
 
+  # Optional: the workspace of every resource and data source that leaves its own out.
+  workspace = "acme"
+
   # Optional: how many requests the provider sends Bitbucket in a second at most.
   requests_per_second = 8
 
@@ -55,6 +58,16 @@ The provider logs in with one credential:
 The provider block decides the kind of credential: when it sets an argument of one kind, the environment fills in only an argument of that kind the block leaves out, and the other kind's variables are ignored. A block that sets no credential argument takes one whole credential from the environment.
 
 Without a credential every resource and data source refuses to run. Bitbucket answers a read without a credential as it answers anyone, so a private project would read as missing.
+
+## The workspace
+
+The provider block's `workspace` is the workspace of every resource and data source that leaves its own `workspace` out, so a configuration for one workspace names it once. One that sets its own keeps it, and a fork's `parent` always names its workspace.
+
+A change of the provider block's `workspace` moves no resource that leaves its own out: the plan fails for each one that is in another workspace, with an error that says what to set. A workspace's slug and its UUID count as two workspaces here, so keep the form the state holds.
+
+**Give no resource its `workspace` from a data source that leaves its own out.** The plan replaces such a resource, which deletes the object in Bitbucket, once the provider block's `workspace` changes, or when Terraform reads the data source only during the apply, as with a `depends_on` on something that changes. Leave `workspace` out of both instead.
+
+For two workspaces, write two provider blocks, one of them with an `alias`. A resource or data source chooses that one with `provider = bitbucket.other`, and a module with `providers = { bitbucket = bitbucket.other }`. One that chooses none takes the block without an alias, and its new objects are made in that block's workspace.
 
 ## Bitbucket's rate limits
 
@@ -91,6 +104,7 @@ Bitbucket can answer with an object's old version, or not at all, for a while af
 - `oauth_client_secret` (String, Sensitive) The OAuth consumer's secret. Read from `BITBUCKET_OAUTH_CLIENT_SECRET` when not set.
 - `requests_per_second` (Number) How many requests the provider sends Bitbucket in a second at most, evenly spaced: a whole number, `8` when not set, and `0` for no limit. Read from `BITBUCKET_REQUESTS_PER_SECOND` when not set.
 - `verify` (Attributes) How the provider waits for Bitbucket to show a write. It reads an object back after creating or updating it until it answers as configured, every `interval`, at most `max_attempts` times, and paces its other waits the same way, such as a create sent again while Bitbucket answers 404 for a parent made moments before. Bitbucket can answer with an old version, or not at all, for a while after a write. When the reads run out the provider warns and keeps the configured values in the state. A resource's own `verify` overrides it. (see [below for nested schema](#nestedatt--verify))
+- `workspace` (String) The workspace of every resource and data source that leaves its own `workspace` out: its slug, as in bitbucket.org/acme, or its UUID in braces. A plan fails for every resource that takes it and is in another workspace.
 
 <a id="nestedatt--verify"></a>
 ### Nested Schema for `verify`

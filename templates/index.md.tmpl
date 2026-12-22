@@ -25,6 +25,16 @@ The provider block decides the kind of credential: when it sets an argument of o
 
 Without a credential every resource and data source refuses to run. Bitbucket answers a read without a credential as it answers anyone, so a private project would read as missing.
 
+## The workspace
+
+The provider block's `workspace` is the workspace of every resource and data source that leaves its own `workspace` out, so a configuration for one workspace names it once. One that sets its own keeps it, and a fork's `parent` always names its workspace.
+
+A change of the provider block's `workspace` moves no resource that leaves its own out: the plan fails for each one that is in another workspace, with an error that says what to set. A workspace's slug and its UUID count as two workspaces here, so keep the form the state holds.
+
+**Give no resource its `workspace` from a data source that leaves its own out.** The plan replaces such a resource, which deletes the object in Bitbucket, once the provider block's `workspace` changes, or when Terraform reads the data source only during the apply, as with a `depends_on` on something that changes. Leave `workspace` out of both instead.
+
+For two workspaces, write two provider blocks, one of them with an `alias`. A resource or data source chooses that one with `provider = bitbucket.other`, and a module with `providers = { bitbucket = bitbucket.other }`. One that chooses none takes the block without an alias, and its new objects are made in that block's workspace.
+
 ## Bitbucket's rate limits
 
 Bitbucket answers 429 to a burst of requests, above about 600 a minute, and once an account has spent its hourly allowance, 1,000 to 10,000 requests for repository data ([Atlassian's request limits](https://support.atlassian.com/bitbucket-cloud/docs/api-request-limits/)). The provider deals with both, so `-parallelism` can stay at its default:

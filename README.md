@@ -25,6 +25,15 @@ data "bitbucket_workspace" "acme" {
 
 The [provider's documentation](docs/index.md) explains how it logs in and how it reads an object back after a write; each resource and data source has its own page under `docs/`.
 
+## Migrating from DrFaust92/bitbucket
+
+A configuration of the community provider DrFaust92/bitbucket moves to this one without making anything again in Bitbucket: the guide [Migrating from DrFaust92/bitbucket](docs/guides/migrating-from-drfaust92.md) says how. A skill for [Claude Code](https://code.claude.com/docs) follows that guide: it rewrites the configuration a step at a time, runs `terraform plan`, and leaves every apply to you. In Claude Code 2.1.275 or later:
+
+```text
+/plugin install bitbucket --marketplace alserda-nl/terraform-provider-bitbucket
+/bitbucket:migrate-from-drfaust92
+```
+
 ## Testing
 
 `make test` runs the unit tests, and Terraform against the fake Bitbucket that go-bitbucket-cloud ships: no credential, no network but for the migration tests' first run (below), and each test has a fake of its own, so the tests run in parallel. `testacc/` holds each resource's and data source's Terraform tests; `internal/provider`'s own tests drive the code every resource shares through `bitbucket_test_object`, a resource only they have. With `BITBUCKET_TEST_WORKSPACE` and a credential in the environment, the tests in `testacc/` run against that workspace instead, and those only the fake can run skip:

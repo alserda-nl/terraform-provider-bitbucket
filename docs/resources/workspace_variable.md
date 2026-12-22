@@ -40,7 +40,6 @@ resource "bitbucket_workspace_variable" "registry_password" {
 ### Required
 
 - `key` (String) The variable's name in a build, which the provider takes in ASCII letters, digits and underscores, not starting with a digit. Keys are case-sensitive, so `TOKEN` and `token` are two variables. Changing it renames the variable.
-- `workspace` (String) The workspace's slug, as in bitbucket.org/acme, or its UUID in braces. Changing it makes a new object.
 
 ### Optional
 
@@ -52,6 +51,7 @@ resource "bitbucket_workspace_variable" "registry_password" {
 - `value_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) The variable's value as a write-only argument, which Terraform keeps out of the plan and the state, so it takes an ephemeral value such as one from Vault; it needs Terraform 1.11 or later. Set this or `value`. The provider sends it with the create and with every update, which a change of `value_wo_version` makes, and compares it with Bitbucket's only in the reads right after a write that sends it: a change made outside Terraform does not show in a plan, and the next update overwrites it.
 - `value_wo_version` (Number) A number to change, such as raise by one, whenever `value_wo` should be sent again. Required with `value_wo`.
 - `verify` (Attributes) How the provider waits for Bitbucket to show a write. It reads an object back after creating or updating it until it answers as configured, every `interval`, at most `max_attempts` times, and paces its other waits the same way, such as a create sent again while Bitbucket answers 404 for a parent made moments before. Bitbucket can answer with an old version, or not at all, for a while after a write. When the reads run out the provider warns and keeps the configured values in the state. It overrides the provider's `verify`; what it leaves out keeps the provider's. (see [below for nested schema](#nestedatt--verify))
+- `workspace` (String) The workspace's slug, as in bitbucket.org/acme, or its UUID in braces. Left out, it is the provider's `workspace`. Changing it makes a new object.
 
 ### Read-Only
 

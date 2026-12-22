@@ -91,6 +91,7 @@ type permissionKind struct {
 // The framework finds each of these interfaces by a type assertion, so this checks them at build time.
 var _ interface {
 	resource.ResourceWithConfigure
+	resource.ResourceWithModifyPlan
 	resource.ResourceWithImportState
 	resource.ResourceWithMoveState
 	resource.ResourceWithUpgradeState
@@ -131,6 +132,11 @@ func (r *permissionResource[M, P]) Schema(ctx context.Context, _ resource.Schema
 
 func (r *permissionResource[M, P]) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
 	r.data = withCredential(req.ProviderData, &resp.Diagnostics)
+}
+
+// ModifyPlan plans the provider's workspace where the configuration leaves it out.
+func (r *permissionResource[M, P]) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	planWorkspace(ctx, r.data, req, resp)
 }
 
 // Create grants the permission to a user or group Bitbucket answers none for, and refuses one that holds

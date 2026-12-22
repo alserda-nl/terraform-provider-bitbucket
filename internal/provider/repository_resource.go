@@ -300,6 +300,7 @@ func checkForkPolicy(config repositoryModel, diags *diag.Diagnostics) {
 // ModifyPlan plans the slug: a create's slug is the configured one or else the one Bitbucket makes from
 // the name, and an update's as planRename plans it.
 func (r *repositoryResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	planWorkspace(ctx, r.data, req, resp)
 	if req.Plan.Raw.IsNull() {
 		return
 	}

@@ -43,7 +43,6 @@ resource "bitbucket_workspace_webhook" "signed" {
 
 - `events` (Set of String) The events Bitbucket sends a request for, at least one, such as `repo:push`, or one only a workspace's webhooks take: `project:updated`, `repo:created`, `repo:deleted`, `repo:imported` and `repo:transfer`. Bitbucket refuses an event it does not know.
 - `url` (String) Where Bitbucket sends the requests, over `https` or `http`. Bitbucket refuses an address that is not publicly routable, and a host without a DNS record, for an inactive webhook too: where the same configuration makes that record, add a `depends_on` on it.
-- `workspace` (String) The workspace's slug, as in bitbucket.org/acme, or its UUID in braces. Changing it makes a new object.
 
 ### Optional
 
@@ -58,6 +57,7 @@ resource "bitbucket_workspace_webhook" "signed" {
 - `skip_cert_verification` (Boolean) Whether Bitbucket sends the requests without checking the URL's certificate. False by default.
 - `timeouts` (Attributes) (see [below for nested schema](#nestedatt--timeouts))
 - `verify` (Attributes) How the provider waits for Bitbucket to show a write. It reads an object back after creating or updating it until it answers as configured, every `interval`, at most `max_attempts` times, and paces its other waits the same way, such as a create sent again while Bitbucket answers 404 for a parent made moments before. Bitbucket can answer with an old version, or not at all, for a while after a write. When the reads run out the provider warns and keeps the configured values in the state. It overrides the provider's `verify`; what it leaves out keeps the provider's. (see [below for nested schema](#nestedatt--verify))
+- `workspace` (String) The workspace's slug, as in bitbucket.org/acme, or its UUID in braces. Left out, it is the provider's `workspace`. Changing it makes a new object.
 
 ### Read-Only
 

@@ -178,6 +178,8 @@ func restrictionsAttribute() schema.Attribute {
 
 // ModifyPlan plans a rename's slug as unknown: Bitbucket moves it to the new name's.
 func (r *deploymentEnvironmentResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	planWorkspace(ctx, r.data, req, resp)
+
 	// A create or a destroy has no rename to plan.
 	if req.Plan.Raw.IsNull() || req.State.Raw.IsNull() {
 		return
