@@ -50,8 +50,9 @@ Data sources hold no state: they move with the configuration's other changes. Ni
 ## Before the move
 
 - This provider needs Terraform 1.11 or later.
-- Plan with DrFaust92/bitbucket first, and apply until its plan shows no change, so the plan of the move shows only what the move does.
-- Rewrite the provider block and each resource as **Configuration changes from DrFaust92/bitbucket** says. A configuration that logs in with `username` and `password` sets `email` and `api_token`, or `BITBUCKET_EMAIL` and `BITBUCKET_API_TOKEN`; an OAuth consumer keeps its arguments and environment variables.
+- Plan with DrFaust92/bitbucket first and apply what it shows, so the plan of the move shows only what the move does. A change that is back after every apply, such as `has_wiki = true` or a schedule's `enabled = false`, is one DrFaust92/bitbucket never settles: note it and go on.
+- Rewrite the provider block and each resource as **Configuration changes from DrFaust92/bitbucket** says. `username` and `password` become `email` and `api_token`, or `BITBUCKET_EMAIL` and `BITBUCKET_API_TOKEN`; an OAuth consumer keeps its arguments and environment variables.
+- The API token DrFaust92/bitbucket logs in with works here too, when it has the scopes each resource's page names.
 
 ## Three ways to hand a resource over
 
@@ -132,15 +133,24 @@ When the last resource has moved, `bitbucket` gets this provider's source, and t
 
 ## Check the plan
 
-The plan of a move shows 0 to add and 0 to destroy. A resource to add or to replace means its configuration differs from the state in an argument whose change makes a new object, such as `workspace` or `repository`: correct the configuration, as the apply would make the object again.
+The plan of a move shows 0 to add and 0 to destroy, but for one create: a `bitbucket_repository_branching_model` of a repository that follows its project's branching model. The plan warns about it, and the apply gives the repository a model of its own.
 
-An entry this provider cannot convert stops the plan with an error that names it, and the state keeps the entry as it was.
+- **Another resource to add** has no `moved` block that names its old address, or this provider did not find its object in Bitbucket: check that the object still exists and that the credential's account can see it.
+- **A resource to replace** differs from the state in an argument whose change makes a new object, such as `workspace` or `repository`: correct the configuration, as the apply would make the object again.
+- **An entry this provider cannot convert** stops the plan with an error that names it, and the state keeps the entry as it was.
 
-Three changes are expected in the first plan:
+These updates are expected in the first plan, and change something in Bitbucket:
 
 - **A `bitbucket_webhook` or `bitbucket_workspace_webhook` without `skip_cert_verification`** plans an update that turns its certificate checks on: DrFaust92/bitbucket's default is `true`, this provider's `false`. Set `skip_cert_verification = true` to keep them off.
 - **A `bitbucket_pipeline_schedule` with `enabled = false`** plans an update that disables it. DrFaust92/bitbucket never sends `enabled = false`, so such a schedule runs, and its own plans show the same change.
+- **A branching model with `production = { enabled = false }`** plans an update that turns production off, where it is on in Bitbucket. DrFaust92/bitbucket leaves that `false` out as well, and its own plans show the same change.
+- **A `bitbucket_commit_file` whose file was edited on its branch** plans an update that commits the configuration's `content` over those edits: this provider reads the file on its branch, DrFaust92/bitbucket at the commit it made. To keep the edits, set `content` to what the branch holds, or add `content` to the resource's `ignore_changes`.
 - **A `bitbucket_repository` or `bitbucket_forked_repository` with `website`**, in a state of a DrFaust92/bitbucket release before 2.54.0, plans an update that sets it, as those releases never send it.
+
+And these change nothing there:
+
+- **A project or repository with an `avatar`** sends the same picture once more, as DrFaust92/bitbucket's state holds Bitbucket's address of the picture.
+- **A resource that sets `has_issues`, `has_wiki` or `branch_does_not_exist`**, which do nothing, plans an update that writes them into the state. Delete them and it plans none.
 
 ## Import ids
 
