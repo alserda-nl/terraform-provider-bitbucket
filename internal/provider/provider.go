@@ -52,8 +52,8 @@ const (
 	envRateLimitTimeout  = "BITBUCKET_RATE_LIMIT_TIMEOUT"
 )
 
-// How the provider deals with Bitbucket's rate limits unless the configuration says otherwise. 8 requests
-// a second stay under the limit on bursts, about 600 requests a minute.
+// How the provider deals with Bitbucket's rate limits unless the configuration says otherwise.
+// 8 requests a second stay under the limit on bursts, about 600 requests a minute.
 const (
 	defaultRequestsPerSecond = 8
 	defaultRateLimitTimeout  = 5 * time.Minute
@@ -190,8 +190,8 @@ func rateLimitTimeoutAttribute() schema.Attribute {
 	return schema.StringAttribute{
 		MarkdownDescription: fmt.Sprintf(
 			"How long the provider keeps trying while Bitbucket answers nothing but 429, a duration such as `90s` or `1h`: "+
-				"`%gm` when not set, and `0s` to fail at the first 429. When it is longer than %g minutes, it is also the "+
-				"default of every resource's `timeouts`. Read from `BITBUCKET_RATE_LIMIT_TIMEOUT` when not set.",
+				"`%gm` when not set, and `0s` to fail at the first 429. Every resource's `timeouts` count these waits too, and "+
+				"are %g minutes plus this one by default. Read from `BITBUCKET_RATE_LIMIT_TIMEOUT` when not set.",
 			defaultRateLimitTimeout.Minutes(),
 			defaultTimeout.Minutes(),
 		),

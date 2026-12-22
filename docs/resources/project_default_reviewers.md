@@ -40,9 +40,9 @@ resource "bitbucket_project_default_reviewers" "web" {
 
 Optional:
 
-- `create` (String) How long the create may take, its reads after the write included, 5 minutes by default, or the provider's `rate_limit_timeout` when that is longer. A string that can be [parsed as a duration](https://pkg.go.dev/time#ParseDuration) consisting of numbers and unit suffixes, such as "30s" or "2h45m". Valid time units are "s" (seconds), "m" (minutes), "h" (hours).
-- `delete` (String) How long the delete may take, 5 minutes by default, or the provider's `rate_limit_timeout` when that is longer. A string that can be [parsed as a duration](https://pkg.go.dev/time#ParseDuration) consisting of numbers and unit suffixes, such as "30s" or "2h45m". Valid time units are "s" (seconds), "m" (minutes), "h" (hours). Setting a timeout for a Delete operation is only applicable if changes are saved into state before the destroy operation occurs.
-- `update` (String) How long an update may take, its reads after the write included, 5 minutes by default, or the provider's `rate_limit_timeout` when that is longer. A string that can be [parsed as a duration](https://pkg.go.dev/time#ParseDuration) consisting of numbers and unit suffixes, such as "30s" or "2h45m". Valid time units are "s" (seconds), "m" (minutes), "h" (hours).
+- `create` (String) How long the create may take, its reads after the write included, 5 minutes plus the provider's `rate_limit_timeout` by default. A string that can be [parsed as a duration](https://pkg.go.dev/time#ParseDuration) consisting of numbers and unit suffixes, such as "30s" or "2h45m". Valid time units are "s" (seconds), "m" (minutes), "h" (hours).
+- `delete` (String) How long the delete may take, 5 minutes plus the provider's `rate_limit_timeout` by default. A string that can be [parsed as a duration](https://pkg.go.dev/time#ParseDuration) consisting of numbers and unit suffixes, such as "30s" or "2h45m". Valid time units are "s" (seconds), "m" (minutes), "h" (hours). Setting a timeout for a Delete operation is only applicable if changes are saved into state before the destroy operation occurs.
+- `update` (String) How long an update may take, its reads after the write included, 5 minutes plus the provider's `rate_limit_timeout` by default. A string that can be [parsed as a duration](https://pkg.go.dev/time#ParseDuration) consisting of numbers and unit suffixes, such as "30s" or "2h45m". Valid time units are "s" (seconds), "m" (minutes), "h" (hours).
 
 
 <a id="nestedatt--verify"></a>

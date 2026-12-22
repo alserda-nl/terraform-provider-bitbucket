@@ -10,7 +10,7 @@ import (
 )
 
 // defaultTimeout bounds a create, an update or a delete, its reads included, unless timeouts sets
-// another or rate_limit_timeout is longer: normally the reads, not the timeout, end a wait.
+// another. rate_limit_timeout comes on top of it: normally the reads, not the timeout, end a wait.
 const defaultTimeout = 5 * time.Minute
 
 // timeoutOf is the method of a resource's timeouts that gives one operation's limit, such as
@@ -23,8 +23,8 @@ type timeoutOf func(context.Context, time.Duration) (time.Duration, diag.Diagnos
 //
 //	ctx, cancel, diags := r.data.withTimeout(ctx, "create", plan.Timeouts.Create)
 func (d *providerData) withTimeout(ctx context.Context, setting string, timeout timeoutOf) (context.Context, context.CancelFunc, diag.Diagnostics) {
-	// The waits after a 429 count here too, so a shorter default would end them first.
-	limit, diags := timeout(ctx, max(defaultTimeout, d.rateLimitTimeout))
+	// The waits after a 429 count here too, and the client should give up first: its error says what to do.
+	limit, diags := timeout(ctx, defaultTimeout+d.rateLimitTimeout)
 	ctx, cancel := context.WithTimeoutCause(ctx, limit, timeoutRanOut{setting: setting, limit: limit})
 
 	return ctx, cancel, diags

@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"net/http"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
@@ -10,6 +11,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/alserda-nl/go-bitbucket-cloud/fakebitbucket"
 )
 
 func TestForkedRepositoryResource_ValidateConfigRefusesItsParentsSlugInTheParentsWorkspace(t *testing.T) {
@@ -105,4 +108,25 @@ func TestForkedRepositoryConversion_ConvertsDrFaust92sFork(t *testing.T) {
 
 	require.Empty(t, diags)
 	assert.Equal(t, expected, actual)
+}
+
+func TestSameParent_SaysWhyTheParentCannotBeRead(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	answering := clientWithAnswer(t, fake, func(*http.Request) bool { return true },
+		http.StatusUnauthorized, `{"type": "error", "error": {"message": "Unauthorized"}}`)
+	resource := &forkedRepositoryResource{repositoryCalls{data: &providerData{client: answering, credential: "the fake's API token"}}}
+	planned := forkParent{workspace: "acme", repository: "website"}
+	stated := forkParent{
+		workspace:  "acme",
+		repository: "old-website",
+		uuid:       "{00000000-0000-4000-8000-000000000001}",
+	}
+
+	same, failure := resource.sameParent(t.Context(), planned, stated)
+
+	assert.False(t, same)
+	require.NotNil(t, failure)
+	assert.Equal(t, "Cannot read the parent", failure.Summary())
+	assert.Contains(t, failure.Detail(), "Reading repository acme/website tells whether it is the fork's parent")
+	assert.Contains(t, failure.Detail(), "The provider logged in with the fake's API token.")
 }

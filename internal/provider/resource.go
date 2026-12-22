@@ -110,7 +110,7 @@ func resourceVerifyAttribute() schema.Attribute {
 // create for a resource that creates nothing.
 func timeoutsAttribute(ctx context.Context, create bool) schema.Attribute {
 	byDefault := fmt.Sprintf(
-		"%g minutes by default, or the provider's `rate_limit_timeout` when that is longer. %s",
+		"%g minutes plus the provider's `rate_limit_timeout` by default. %s",
 		defaultTimeout.Minutes(),
 		timeoutFormat,
 	)

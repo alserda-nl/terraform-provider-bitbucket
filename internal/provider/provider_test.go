@@ -334,7 +334,7 @@ func TestProvider_ConfigureTakesTheRateLimitTimeout(t *testing.T) {
 	}
 }
 
-func TestProvider_ConfigureTriesA429AgainForTheRateLimitTimeout(t *testing.T) {
+func TestProvider_ConfigureGivesTheClientTheRateLimitTimeout(t *testing.T) {
 	clearEnvironment(t)
 	fake := fakebitbucket.New(t)
 	fake.SeedWorkspace(fakebitbucket.NewWorkspace(fakebitbucket.Workspace.WithSlug("acme")))
