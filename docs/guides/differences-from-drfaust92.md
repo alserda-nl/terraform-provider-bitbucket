@@ -28,6 +28,10 @@ What this provider does differently from DrFaust92/bitbucket 2.57.1, compared fr
 - **`has_issues` and `has_wiki` show no change on every plan:** Bitbucket keeps neither, and DrFaust92/bitbucket reads them back as `false`.
 - **`scm = "hg"` fails at plan time**; Bitbucket keeps no other system than git.
 
+### `bitbucket_forked_repository`
+
+- **A new fork without `fork_policy` keeps its parent's.** DrFaust92/bitbucket sends `allow_forks`, which Bitbucket refuses for a fork of a repository that has `no_public_forks`.
+
 ### `bitbucket_repository_branching_model` and `bitbucket_project_branching_model`
 
 - **`production = { enabled = false }` turns production off.** DrFaust92/bitbucket leaves `enabled` out when it is `false`, and Bitbucket keeps what a write leaves out.
