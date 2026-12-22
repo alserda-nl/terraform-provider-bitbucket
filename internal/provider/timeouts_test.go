@@ -2,14 +2,18 @@ package provider
 
 import (
 	"context"
+	"net/http"
 	"regexp"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/alserda-nl/go-bitbucket-cloud/client"
 )
 
 // fixedTimeout is a timeouts method that gives configured, or the default when configured is 0.
@@ -23,27 +27,36 @@ func fixedTimeout(configured time.Duration) timeoutOf {
 	}
 }
 
-func TestWithTimeout_BoundsTheContextByTheSettingOr5Minutes(t *testing.T) {
+func TestWithTimeout_BoundsTheContextByTheSettingOrTheDefault(t *testing.T) {
 	cases := []struct {
-		name       string
-		configured time.Duration
-		expected   time.Duration
+		name             string
+		configured       time.Duration
+		rateLimitTimeout time.Duration
+		expected         time.Duration
 	}{
 		{
-			name:       "left out",
-			configured: 0,
-			expected:   5 * time.Minute,
+			name:             "left out",
+			rateLimitTimeout: 30 * time.Minute,
+			expected:         35 * time.Minute,
 		},
 		{
-			name:       "set",
-			configured: 30 * time.Second,
-			expected:   30 * time.Second,
+			name:             "left out, without time to wait after a 429",
+			rateLimitTimeout: 0,
+			expected:         5 * time.Minute,
+		},
+		{
+			name:             "set, with a longer rate_limit_timeout",
+			configured:       30 * time.Second,
+			rateLimitTimeout: 30 * time.Minute,
+			expected:         30 * time.Second,
 		},
 	}
 
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
-			ctx, cancel, diags := withTimeout(t.Context(), "create", fixedTimeout(testCase.configured))
+			data := &providerData{rateLimitTimeout: testCase.rateLimitTimeout}
+
+			ctx, cancel, diags := data.withTimeout(t.Context(), "create", fixedTimeout(testCase.configured))
 			defer cancel()
 
 			assert.Empty(t, diags)
@@ -53,6 +66,40 @@ func TestWithTimeout_BoundsTheContextByTheSettingOr5Minutes(t *testing.T) {
 			assert.WithinDuration(t, time.Now().Add(testCase.expected), deadline, time.Second)
 		})
 	}
+}
+
+// refusingBitbucket answers every request with a 429, each after a tenth of a second.
+type refusingBitbucket struct{}
+
+func (refusingBitbucket) RoundTrip(req *http.Request) (*http.Response, error) {
+	time.Sleep(100 * time.Millisecond)
+
+	return &http.Response{
+		StatusCode: http.StatusTooManyRequests,
+		Body:       http.NoBody,
+		Request:    req,
+	}, nil
+}
+
+func TestWithTimeout_ByDefaultTheProviderGivesUpOnA429First(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		bitbucket, err := client.New(
+			nil,
+			client.WithHTTPClient(&http.Client{Transport: refusingBitbucket{}}),
+			client.WithRateLimitTimeout(defaultRateLimitTimeout),
+		)
+		require.NoError(t, err)
+		data := &providerData{rateLimitTimeout: defaultRateLimitTimeout}
+
+		ctx, cancel, diags := data.withTimeout(t.Context(), "create", fixedTimeout(0))
+		defer cancel()
+		require.Empty(t, diags)
+		_, err = bitbucket.Workspaces.Get(ctx, "acme")
+
+		var refused *client.APIError
+		require.ErrorAs(t, err, &refused, "the 429, which says what to do, should come before the end of the timeout")
+		assert.Equal(t, http.StatusTooManyRequests, refused.StatusCode)
+	})
 }
 
 func TestTimeoutsAttribute_RefusesATimeoutOfZeroOrLessBeforeTheApply(t *testing.T) {
@@ -99,7 +146,7 @@ func TestPositiveTimeout_DescribesWhatItAccepts(t *testing.T) {
 }
 
 func TestWithTimeout_NamesTheSettingThatRanOut(t *testing.T) {
-	ctx, cancel, diags := withTimeout(t.Context(), "delete", fixedTimeout(time.Millisecond))
+	ctx, cancel, diags := new(providerData).withTimeout(t.Context(), "delete", fixedTimeout(time.Millisecond))
 	defer cancel()
 	require.Empty(t, diags)
 

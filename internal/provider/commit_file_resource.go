@@ -181,7 +181,7 @@ func (r *commitFileResource) Create(ctx context.Context, req resource.CreateRequ
 
 	settings, diags := r.data.verify.overriddenBy(ctx, plan.Verify)
 	resp.Diagnostics.Append(diags...)
-	ctx, cancel, diags := withTimeout(ctx, "create", plan.Timeouts.Create)
+	ctx, cancel, diags := r.data.withTimeout(ctx, "create", plan.Timeouts.Create)
 	defer cancel()
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
@@ -254,7 +254,7 @@ func (r *commitFileResource) Update(ctx context.Context, req resource.UpdateRequ
 
 	plan.CommitSHA = state.CommitSHA
 	if !only {
-		ctx, cancel, diags := withTimeout(ctx, "update", plan.Timeouts.Update)
+		ctx, cancel, diags := r.data.withTimeout(ctx, "update", plan.Timeouts.Update)
 		defer cancel()
 		resp.Diagnostics.Append(diags...)
 		if resp.Diagnostics.HasError() {
@@ -293,18 +293,17 @@ func (r *commitFileResource) Delete(ctx context.Context, req resource.DeleteRequ
 // that is a branch of the repository; git refuses a branch a next to a/b, so at most one part can be.
 func (r *commitFileResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	form := commitFileImportID()
-	summary := fmt.Sprintf("Invalid import id for %s", commitFileType)
 
 	values, err := form.parse(req.ID)
 	if err != nil {
-		resp.Diagnostics.AddError(summary, err.Error())
+		resp.Diagnostics.Append(form.invalid(err.Error()))
 		return
 	}
 
 	workspace, repository, rest := values[0], values[1], values[2]+"/"+values[3]
-	branch, filePath, err := r.splitBranch(ctx, workspace, repository, rest)
-	if err != nil {
-		resp.Diagnostics.AddError(summary, fmt.Sprintf("%q: %v", req.ID, err))
+	branch, filePath, failure := r.splitBranch(ctx, workspace, repository, rest)
+	if failure != nil {
+		resp.Diagnostics.Append(failure)
 		return
 	}
 
@@ -328,8 +327,9 @@ func (r *commitFileResource) importForm() importID {
 	return commitFileImportID()
 }
 
-// splitBranch splits rest into the branch the repository has and the path that follows it.
-func (r *commitFileResource) splitBranch(ctx context.Context, workspace, repository, rest string) (string, string, error) {
+// splitBranch splits rest into the branch the repository has and the path that follows it. Its error
+// blames the import id only for what Bitbucket does not have.
+func (r *commitFileResource) splitBranch(ctx context.Context, workspace, repository, rest string) (string, string, diag.Diagnostic) {
 	for i := range len(rest) {
 		if rest[i] != '/' {
 			continue
@@ -342,19 +342,22 @@ func (r *commitFileResource) splitBranch(ctx context.Context, workspace, reposit
 		case err == nil:
 			return branch, filePath, nil
 		case !errors.Is(err, client.ErrNotFound):
-			return "", "", fmt.Errorf("reading branch %s: %w", branch, err)
+			return "", "", callError(fmt.Sprintf("Cannot read branch %s", branch), err, r.data.credential)
 		}
 	}
+
+	form := commitFileImportID()
+	importID := form.of(workspace, repository, rest)
 
 	_, err := r.data.client.Repositories.Get(ctx, workspace, repository)
 	switch {
 	case errors.Is(err, client.ErrNotFound):
-		return "", "", fmt.Errorf("workspace %s has no repository %s", workspace, repository)
+		return "", "", form.invalid(fmt.Sprintf("%q: workspace %s has no repository %s", importID, workspace, repository))
 	case err != nil:
-		return "", "", fmt.Errorf("reading repository %s: %w", repository, err)
+		return "", "", callError(fmt.Sprintf("Cannot read repository %s", repository), err, r.data.credential)
 	}
 
-	return "", "", fmt.Errorf("repository %s has no branch that the start of %s names", repository, rest)
+	return "", "", form.invalid(fmt.Sprintf("%q: repository %s has no branch that the start of %s names", importID, repository, rest))
 }
 
 // readFile reads the file at filePath on branch by the branch's name, sending ifNoneMatch, or at the

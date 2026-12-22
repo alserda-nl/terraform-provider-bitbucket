@@ -192,7 +192,7 @@ func (r *pipelineSSHKeyPairResource) Create(ctx context.Context, req resource.Cr
 	resp.Diagnostics.Append(diags...)
 	settings, diags := r.data.verify.overriddenBy(ctx, plan.Verify)
 	resp.Diagnostics.Append(diags...)
-	ctx, cancel, diags := withTimeout(ctx, "create", plan.Timeouts.Create)
+	ctx, cancel, diags := r.data.withTimeout(ctx, "create", plan.Timeouts.Create)
 	defer cancel()
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
@@ -281,7 +281,7 @@ func (r *pipelineSSHKeyPairResource) Update(ctx context.Context, req resource.Up
 
 	pair, diags := sentPair(ctx, req.Config, plan)
 	resp.Diagnostics.Append(diags...)
-	ctx, cancel, diags := withTimeout(ctx, "update", plan.Timeouts.Update)
+	ctx, cancel, diags := r.data.withTimeout(ctx, "update", plan.Timeouts.Update)
 	defer cancel()
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {

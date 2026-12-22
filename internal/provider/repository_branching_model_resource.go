@@ -163,7 +163,7 @@ func (r *repositoryBranchingModelResource) Create(ctx context.Context, req resou
 		return
 	}
 
-	ctx, cancel, diags := withTimeout(ctx, "create", plan.Timeouts.Create)
+	ctx, cancel, diags := r.data.withTimeout(ctx, "create", plan.Timeouts.Create)
 	defer cancel()
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
@@ -225,7 +225,7 @@ func (r *repositoryBranchingModelResource) Update(ctx context.Context, req resou
 	}
 
 	if !only {
-		ctx, cancel, diags := withTimeout(ctx, "update", plan.Timeouts.Update)
+		ctx, cancel, diags := r.data.withTimeout(ctx, "update", plan.Timeouts.Update)
 		defer cancel()
 		resp.Diagnostics.Append(diags...)
 		if resp.Diagnostics.HasError() || !r.write(ctx, &plan, &resp.Diagnostics) {
@@ -244,7 +244,7 @@ func (r *repositoryBranchingModelResource) Delete(ctx context.Context, req resou
 		return
 	}
 
-	ctx, cancel, diags := withTimeout(ctx, "delete", state.Timeouts.Delete)
+	ctx, cancel, diags := r.data.withTimeout(ctx, "delete", state.Timeouts.Delete)
 	defer cancel()
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {

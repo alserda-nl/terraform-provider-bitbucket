@@ -17,7 +17,8 @@ What a configuration written for DrFaust92/bitbucket 2.57.1 changes to run with 
 | `oauth_client_id` and `oauth_client_secret`, and their variables | the same |
 | `oauth_token`, `BITBUCKET_OAUTH_TOKEN`, `BITBUCKET_ACCESS_TOKEN` | none: an API token or an OAuth consumer logs in |
 | `api_url`, `BITBUCKET_API_URL` | `endpoint`, `BITBUCKET_ENDPOINT` |
-| `timeout` and `max_retries`, and their variables | none |
+| `max_retries`, `BITBUCKET_MAX_RETRIES` | `rate_limit_timeout`, `BITBUCKET_RATE_LIMIT_TIMEOUT`: how long to try again after a 429 instead of how often; the default, `5m`, lasts at least as long as a `max_retries` of 30 |
+| `timeout`, `BITBUCKET_TIMEOUT` | none |
 | none | `workspace`, for every resource and data source that leaves its own out |
 
 ## Renamed types

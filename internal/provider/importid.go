@@ -211,12 +211,17 @@ func hclQuoted(value string) string {
 	return strconv.Quote(strings.NewReplacer("${", "$${", "%{", "%%{").Replace(value))
 }
 
+// invalid returns the error of an import id that has problem.
+func (id importID) invalid(problem string) diag.Diagnostic {
+	return diag.NewErrorDiagnostic(fmt.Sprintf("Invalid import id for %s", id.resourceType), problem)
+}
+
 // importState sets a resource's attributes from its import id; the read that follows fills in the rest.
 // The test resource's ImportState, in importid_test.go, shows how a resource calls it.
 func (id importID) importState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	values, err := id.parse(req.ID)
 	if err != nil {
-		resp.Diagnostics.AddError(fmt.Sprintf("Invalid import id for %s", id.resourceType), err.Error())
+		resp.Diagnostics.Append(id.invalid(err.Error()))
 		return
 	}
 
@@ -224,7 +229,7 @@ func (id importID) importState(ctx context.Context, req resource.ImportStateRequ
 		if id.parts[i].number {
 			number, err := strconv.ParseInt(values[i], 10, 64)
 			if err != nil {
-				resp.Diagnostics.AddError(fmt.Sprintf("Invalid import id for %s", id.resourceType), fmt.Sprintf("Its %s, %s, is too big.", attribute, values[i]))
+				resp.Diagnostics.Append(id.invalid(fmt.Sprintf("Its %s, %s, is too big.", attribute, values[i])))
 				return
 			}
 

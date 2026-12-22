@@ -227,13 +227,9 @@ func (r *forkedRepositoryResource) ModifyPlan(ctx context.Context, req resource.
 	planned, known := forkParentOf(plan.Parent)
 	stated, _ := forkParentOf(state.Parent)
 	if known {
-		same, err := r.sameParent(ctx, planned, stated)
-		if err != nil {
-			resp.Diagnostics.AddAttributeError(path.Root("parent"), "Cannot read the parent", fmt.Sprintf(
-				"Reading repository %s/%s tells whether it is the fork's parent, written otherwise, or another repository, which "+
-					"makes a new fork: %s",
-				planned.workspace, planned.repository, err,
-			))
+		same, failure := r.sameParent(ctx, planned, stated)
+		if failure != nil {
+			resp.Diagnostics.Append(failure)
 			return
 		}
 		if same {
@@ -249,7 +245,7 @@ func (r *forkedRepositoryResource) ModifyPlan(ctx context.Context, req resource.
 
 // sameParent reports whether the planned parent is the stated one: the same text, its UUID, or a
 // repository Bitbucket answers with its UUID, such as the parent at the slug of its new name.
-func (r *forkedRepositoryResource) sameParent(ctx context.Context, planned, stated forkParent) (bool, error) {
+func (r *forkedRepositoryResource) sameParent(ctx context.Context, planned, stated forkParent) (bool, diag.Diagnostic) {
 	if planned.workspace == stated.workspace && (planned.repository == stated.repository || planned.repository == stated.uuid) {
 		return true, nil
 	}
@@ -262,7 +258,12 @@ func (r *forkedRepositoryResource) sameParent(ctx context.Context, planned, stat
 	case errors.Is(err, client.ErrNotFound):
 		return false, nil
 	case err != nil:
-		return false, err
+		failure := callError("Cannot read the parent", err, r.data.credential)
+		return false, diag.NewAttributeErrorDiagnostic(path.Root("parent"), failure.Summary(), fmt.Sprintf(
+			"Reading repository %s/%s tells whether it is the fork's parent, written otherwise, or another repository, which "+
+				"makes a new fork: %s",
+			planned.workspace, planned.repository, failure.Detail(),
+		))
 	}
 
 	return parent.UUID == stated.uuid, nil
@@ -277,7 +278,7 @@ func (r *forkedRepositoryResource) Create(ctx context.Context, req resource.Crea
 
 	settings, diags := r.data.verify.overriddenBy(ctx, plan.Verify)
 	resp.Diagnostics.Append(diags...)
-	ctx, cancel, diags := withTimeout(ctx, "create", plan.Timeouts.Create)
+	ctx, cancel, diags := r.data.withTimeout(ctx, "create", plan.Timeouts.Create)
 	defer cancel()
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {

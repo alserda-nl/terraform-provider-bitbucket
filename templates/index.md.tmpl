@@ -43,7 +43,7 @@ Bitbucket answers 429 to a burst of requests, above about 600 a minute, and once
 - **That costs a small plan time**: 360 requests take at least 45 seconds. Where a plan makes no more than a few hundred, a higher `requests_per_second`, or `0`, is faster, and the provider still waits out a 429.
 - **Where Bitbucket allows you more**, set a higher `requests_per_second`, or `0` for no limit. A larger hourly allowance needs no setting: the provider waits only once Bitbucket answers 429.
 - **It waits a 429 out.** The provider tries the refused request again until Bitbucket answers it: after about 1 second, then after about twice as long each time, up to about a minute. Its other requests wait meanwhile. A plan that needs more of the allowance than is left slows down to the rate at which it refills, about 17 requests a minute at 1,000 an hour. Refreshing a resource takes one request or a few.
-- **It gives up after about 5 minutes in which Bitbucket answers nothing but 429**, and the plan or apply fails with Bitbucket's message. A create, update or delete can end sooner: its `timeouts`, 5 minutes by default, count these waits too, and the error then says so, as in `timeouts.create of 5m0s ran out`.
+- **It gives up after 5 minutes in which Bitbucket answers nothing but 429**, and the plan or apply fails with Bitbucket's message. `rate_limit_timeout` sets another time, such as `30m` for a run that should wait rather than fail. A resource's `timeouts` count these waits too, also those for another resource's request: left out, they are 5 minutes plus `rate_limit_timeout`. When one ends first, the error is such as `timeouts.create of 2m0s ran out`, and a longer one helps.
 
 A plan or apply that seems to hang may be waiting. With `TF_LOG_PROVIDER=WARN` set before the run, each wait shows as a line with its length and the limit that answered:
 
@@ -52,7 +52,7 @@ A plan or apply that seems to hang may be waiting. With `TF_LOG_PROVIDER=WARN` s
 
 ## The log
 
-`TF_LOG_PROVIDER=DEBUG` shows the provider's log. Each attempt of a request to Bitbucket, a token request included, writes a line with its method, path, status, attempt and duration, but never its query, a header or a body; an attempt that got no answer names its error instead of a status. An attempt without an answer, a 429, or a 5xx other than 501 shows at `WARN`, any other at `DEBUG`. One line at `INFO`, `bitbucket client configured`, says which endpoint and OAuth token address the provider calls, how many requests it sends a second at most, and which credential it took from where, never a value.
+`TF_LOG_PROVIDER=DEBUG` shows the provider's log. Each attempt of a request to Bitbucket, a token request included, writes a line with its method, path, status, attempt and duration, but never its query, a header or a body; an attempt that got no answer names its error instead of a status. An attempt without an answer, a 429, or a 5xx other than 501 shows at `WARN`, any other at `DEBUG`. One line at `INFO`, `bitbucket client configured`, says which endpoint and OAuth token address the provider calls, how many requests it sends a second at most, how long it waits a 429 out, and which credential it took from where, never a value.
 
 ## Reads after a write
 

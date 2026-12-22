@@ -15,6 +15,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
@@ -48,10 +49,15 @@ const (
 	envOAuthClientSecret = "BITBUCKET_OAUTH_CLIENT_SECRET" //nolint:gosec // the variable's name, not its value
 	envEndpoint          = "BITBUCKET_ENDPOINT"
 	envRequestsPerSecond = "BITBUCKET_REQUESTS_PER_SECOND"
+	envRateLimitTimeout  = "BITBUCKET_RATE_LIMIT_TIMEOUT"
 )
 
-// defaultRequestsPerSecond stays under Bitbucket's limit on bursts, about 600 requests a minute.
-const defaultRequestsPerSecond = 8
+// How the provider deals with Bitbucket's rate limits unless the configuration says otherwise.
+// 8 requests a second stay under the limit on bursts, about 600 requests a minute.
+const (
+	defaultRequestsPerSecond = 8
+	defaultRateLimitTimeout  = 5 * time.Minute
+)
 
 // noCredential is the error of a resource or data source the configuration gives no credential.
 const noCredential = "Set email and api_token, or oauth_client_id and oauth_client_secret, in the provider block or as " +
@@ -82,6 +88,8 @@ type providerModel struct {
 	Workspace types.String `tfsdk:"workspace"`
 	// RequestsPerSecond is how many requests the provider sends a second at most, 0 for no limit.
 	RequestsPerSecond types.Int64 `tfsdk:"requests_per_second"`
+	// RateLimitTimeout is how long the provider keeps trying while Bitbucket answers nothing but 429.
+	RateLimitTimeout types.String `tfsdk:"rate_limit_timeout"`
 	// Verify is the default of every resource's reads after a create or an update: a verifyModel,
 	// held as an object since Terraform may not know it yet when it configures the provider.
 	Verify types.Object `tfsdk:"verify"`
@@ -97,6 +105,8 @@ type providerData struct {
 	credential string
 	// workspace is the provider block's, "" without one: the default of every type's own.
 	workspace string
+	// rateLimitTimeout is how long the client waits 429s out.
+	rateLimitTimeout time.Duration
 	// verify is the provider's default for the reads after a create or an update.
 	verify verifySettings
 	// commits lets one commit at a time go to each branch.
@@ -169,8 +179,24 @@ func (p *bitbucketProvider) Schema(_ context.Context, _ provider.SchemaRequest, 
 					int64validator.AtMost(math.MaxInt32),
 				},
 			},
-			"verify": providerVerifyAttribute(),
+			"rate_limit_timeout": rateLimitTimeoutAttribute(),
+			"verify":             providerVerifyAttribute(),
 		},
+	}
+}
+
+// rateLimitTimeoutAttribute is the provider block's rate_limit_timeout.
+func rateLimitTimeoutAttribute() schema.Attribute {
+	return schema.StringAttribute{
+		MarkdownDescription: fmt.Sprintf(
+			"How long the provider keeps trying while Bitbucket answers nothing but 429, a duration such as `90s` or `1h`: "+
+				"`%gm` when not set, and `0s` to fail at the first 429. Every resource's `timeouts` count these waits too, and "+
+				"are %g minutes plus this one by default. Read from `BITBUCKET_RATE_LIMIT_TIMEOUT` when not set.",
+			defaultRateLimitTimeout.Minutes(),
+			defaultTimeout.Minutes(),
+		),
+		Optional:   true,
+		Validators: []validator.String{nonNegativeDuration{}},
 	}
 }
 
@@ -193,9 +219,11 @@ func (p *bitbucketProvider) Configure(ctx context.Context, req provider.Configur
 	refuseUnknown(&resp.Diagnostics, endpoint)
 	refuseUnknownSetting(&resp.Diagnostics, "workspace", config.Workspace.IsUnknown())
 	refuseUnknownSetting(&resp.Diagnostics, "requests_per_second", config.RequestsPerSecond.IsUnknown())
+	refuseUnknownSetting(&resp.Diagnostics, "rate_limit_timeout", config.RateLimitTimeout.IsUnknown())
 	refuseUnknownSetting(&resp.Diagnostics, "verify", unknownVerify(config.Verify))
 
 	requestsPerSecond := config.requestsPerSecond(&resp.Diagnostics)
+	rateLimitTimeout := config.rateLimitTimeout(&resp.Diagnostics)
 
 	verify, diags := defaultVerify().overriddenBy(ctx, config.Verify)
 	resp.Diagnostics.Append(diags...)
@@ -209,7 +237,8 @@ func (p *bitbucketProvider) Configure(ctx context.Context, req provider.Configur
 		return
 	}
 
-	apiClient, err := client.New(credential, append(clientOptions(api, token), client.WithRateLimit(requestsPerSecond))...)
+	options := append(clientOptions(api, token), client.WithRateLimit(requestsPerSecond), client.WithRateLimitTimeout(rateLimitTimeout))
+	apiClient, err := client.New(credential, options...)
 	if err != nil {
 		refuseEndpoint(&resp.Diagnostics, endpoint, err)
 		return
@@ -220,14 +249,16 @@ func (p *bitbucketProvider) Configure(ctx context.Context, req provider.Configur
 		"oauth_token_url":     token,
 		"credential":          description,
 		"requests_per_second": requestsPerSecond,
+		"rate_limit_timeout":  rateLimitTimeout.String(),
 	})
 
 	data := &providerData{
-		client:        apiClient,
-		hasCredential: credential != nil,
-		credential:    description,
-		workspace:     config.Workspace.ValueString(),
-		verify:        verify,
+		client:           apiClient,
+		hasCredential:    credential != nil,
+		credential:       description,
+		workspace:        config.Workspace.ValueString(),
+		rateLimitTimeout: rateLimitTimeout,
+		verify:           verify,
 	}
 	resp.DataSourceData = data
 	resp.ResourceData = data
@@ -301,6 +332,32 @@ func (m providerModel) requestsPerSecond(diags *diag.Diagnostics) int {
 	}
 
 	return rate
+}
+
+// rateLimitTimeout returns the time the provider block sets, or else the environment, or else the
+// default, and adds an error for an environment variable it cannot use.
+func (m providerModel) rateLimitTimeout(diags *diag.Diagnostics) time.Duration {
+	if !m.RateLimitTimeout.IsNull() {
+		// The schema's validator has refused a value that does not parse.
+		timeout, _ := time.ParseDuration(m.RateLimitTimeout.ValueString())
+		return timeout
+	}
+
+	value := os.Getenv(envRateLimitTimeout)
+	if value == "" {
+		return defaultRateLimitTimeout
+	}
+
+	timeout, err := time.ParseDuration(value)
+	if err != nil || timeout < 0 {
+		diags.AddError("Invalid rate_limit_timeout", fmt.Sprintf(
+			"rate_limit_timeout comes from %s, which is %q; it takes a duration of 0 or more, such as 10m.",
+			envRateLimitTimeout,
+			value,
+		))
+	}
+
+	return timeout
 }
 
 // checkEndpoint refuses an endpoint at which every call would answer 404, which a resource reads as
@@ -390,15 +447,21 @@ func clientOptions(api, token string) []client.Option {
 	}
 }
 
+// rateLimitWayOut says what to do once the provider gave up on a 429.
+const rateLimitWayOut = "The provider keeps trying after a 429 for as long as rate_limit_timeout sets. Run it again later, or " +
+	"set a longer one in the provider block."
+
 // callError is the error of a call to Bitbucket that summary names, such as "Cannot read workspace
 // \"acme\"". A refused credential adds which one the provider took from where, which only the log shows
-// otherwise; a group write refused as read-only adds what to do instead.
+// otherwise; a 429 and a group write refused as read-only add what to do.
 func callError(summary string, err error, credential string) diag.Diagnostic {
 	detail := err.Error()
 	var apiErr *client.APIError
 	switch {
 	case errors.Is(err, client.ErrLogin) || (errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusUnauthorized):
 		detail = fmt.Sprintf("%s\n\nThe provider logged in with %s.", detail, credential)
+	case errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusTooManyRequests:
+		detail = fmt.Sprintf("%s\n\n%s", detail, rateLimitWayOut)
 	case errors.Is(err, client.ErrGroupsReadOnly):
 		detail = fmt.Sprintf("%s\n\n%s", detail, groupsReadOnlyWayOut)
 	}

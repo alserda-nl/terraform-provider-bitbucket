@@ -8,6 +8,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/alserda-nl/go-bitbucket-cloud/fakebitbucket"
 )
@@ -53,17 +54,39 @@ func TestReadFile_FailsForABranchAnsweredWithoutItsHeadCommit(t *testing.T) {
 	assert.EqualError(t, err, "bitbucket answered branch feature/a without its head commit")
 }
 
-func TestSplitBranch_SaysTheRepositoryReadFailedRatherThanBlameTheID(t *testing.T) {
-	fake := fakebitbucket.New(t)
-	// The fake knows no branch feature, and the read of the repository is refused.
-	answering := clientWithAnswer(t, fake, func(r *http.Request) bool { return r.URL.Path == "/2.0/repositories/acme/website" },
-		http.StatusForbidden, `{"type": "error", "error": {"message": "Your credentials lack one or more required privilege scopes."}}`)
-	resource := &commitFileResource{data: &providerData{client: answering, credential: "the fake's API token"}}
+func TestSplitBranch_SaysWhichReadFailedRatherThanBlameTheID(t *testing.T) {
+	cases := []struct {
+		name     string
+		refused  string
+		expected string
+	}{
+		{
+			name:     "the read of a branch",
+			refused:  "/2.0/repositories/acme/website/refs/branches/feature",
+			expected: "Cannot read branch feature",
+		},
+		{
+			// The fake knows no branch feature, so the read of the repository follows.
+			name:     "the read of the repository",
+			refused:  "/2.0/repositories/acme/website",
+			expected: "Cannot read repository website",
+		},
+	}
 
-	branch, filePath, err := resource.splitBranch(t.Context(), "acme", "website", "feature/README.md")
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			fake := fakebitbucket.New(t)
+			answering := clientWithAnswer(t, fake, func(r *http.Request) bool { return r.URL.Path == testCase.refused },
+				http.StatusUnauthorized, `{"type": "error", "error": {"message": "Unauthorized"}}`)
+			resource := &commitFileResource{data: &providerData{client: answering, credential: "the fake's API token"}}
 
-	assert.Empty(t, branch)
-	assert.Empty(t, filePath)
-	assert.ErrorContains(t, err, "reading repository website: ")
-	assert.ErrorContains(t, err, "403")
+			branch, filePath, failure := resource.splitBranch(t.Context(), "acme", "website", "feature/README.md")
+
+			assert.Empty(t, branch)
+			assert.Empty(t, filePath)
+			require.NotNil(t, failure)
+			assert.Equal(t, testCase.expected, failure.Summary())
+			assert.Contains(t, failure.Detail(), "The provider logged in with the fake's API token.")
+		})
+	}
 }
