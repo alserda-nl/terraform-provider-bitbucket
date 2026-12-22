@@ -305,6 +305,7 @@ func newFake(t *testing.T) *backend {
 	apiClient, err := client.New(
 		client.APIToken{Email: fakebitbucket.Email, Token: fakebitbucket.APIToken},
 		client.WithEndpoint(fake.URL),
+		client.WithRateLimit(0),
 	)
 	require.NoError(t, err)
 
@@ -614,7 +615,12 @@ func (b *backend) removeParents(made *parents) error {
 func (b *backend) providerBlock(arguments ...string) string {
 	block := "provider \"bitbucket\" {\n"
 	if !b.againstTestWorkspace() {
-		block += fmt.Sprintf("  endpoint  = %q\n  email     = %q\n  api_token = %q\n", b.fake.URL, fakebitbucket.Email, fakebitbucket.APIToken)
+		block += fmt.Sprintf(
+			"  endpoint  = %q\n  email     = %q\n  api_token = %q\n  requests_per_second = 0\n",
+			b.fake.URL,
+			fakebitbucket.Email,
+			fakebitbucket.APIToken,
+		)
 	}
 	for _, argument := range arguments {
 		block += "  " + argument + "\n"
