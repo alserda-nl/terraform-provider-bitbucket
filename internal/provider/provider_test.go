@@ -3,12 +3,14 @@ package provider
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/http/httputil"
 	"net/url"
 	"testing"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -176,6 +178,111 @@ func TestProvider_ConfigureRefusesAnEndpointItCannotUse(t *testing.T) {
 			assert.Nil(t, resp.ResourceData)
 		})
 	}
+}
+
+func TestProvider_ConfigureTakesTheRequestRate(t *testing.T) {
+	cases := []struct {
+		name        string
+		block       map[string]tftypes.Value
+		environment string
+		expected    int
+	}{
+		{
+			name:     "set nowhere",
+			expected: 8,
+		},
+		{
+			name:        "in the provider block, over an environment it cannot use",
+			block:       map[string]tftypes.Value{"requests_per_second": tftypes.NewValue(tftypes.Number, 4)},
+			environment: "eight",
+			expected:    4,
+		},
+		{
+			name:        "in the environment",
+			environment: "2",
+			expected:    2,
+		},
+		{
+			name:        "no limit in the provider block, over the environment",
+			block:       map[string]tftypes.Value{"requests_per_second": tftypes.NewValue(tftypes.Number, 0)},
+			environment: "2",
+			expected:    0,
+		},
+		{
+			name:        "no limit in the environment",
+			environment: "0",
+			expected:    0,
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			clearEnvironment(t)
+			t.Setenv("BITBUCKET_REQUESTS_PER_SECOND", testCase.environment)
+
+			var output bytes.Buffer
+			resp := configure(tflogtest.RootLogger(t.Context(), &output), t, testCase.block)
+
+			require.Empty(t, resp.Diagnostics)
+
+			lines, err := tflogtest.MultilineJSONDecode(&output)
+			require.NoError(t, err)
+			require.Len(t, lines, 1)
+			assert.InDelta(t, testCase.expected, lines[0]["requests_per_second"], 0)
+		})
+	}
+}
+
+func TestProvider_ConfigureSpacesTheRequestsAtTheRate(t *testing.T) {
+	clearEnvironment(t)
+	fake := fakebitbucket.New(t)
+	fake.SeedWorkspace(fakebitbucket.NewWorkspace(fakebitbucket.Workspace.WithSlug("acme")))
+	resp := configure(t.Context(), t, map[string]tftypes.Value{
+		"endpoint":            tftypes.NewValue(tftypes.String, fake.URL),
+		"email":               tftypes.NewValue(tftypes.String, fakebitbucket.Email),
+		"api_token":           tftypes.NewValue(tftypes.String, fakebitbucket.APIToken),
+		"requests_per_second": tftypes.NewValue(tftypes.Number, 20),
+	})
+	require.Empty(t, resp.Diagnostics)
+
+	apiClient := resp.ResourceData.(*providerData).client
+	start := time.Now()
+	for range 4 {
+		_, err := apiClient.Workspaces.Get(t.Context(), "acme")
+		require.NoError(t, err)
+	}
+
+	assert.GreaterOrEqual(t, time.Since(start), 150*time.Millisecond, "4 requests at 20 a second have 3 spacings of 50 milliseconds")
+}
+
+func TestProvider_ConfigureRefusesARequestRateItCannotUse(t *testing.T) {
+	for _, value := range []string{"-1", "0.5", "eight"} {
+		t.Run(value, func(t *testing.T) {
+			clearEnvironment(t)
+			t.Setenv("BITBUCKET_REQUESTS_PER_SECOND", value)
+
+			resp := configure(t.Context(), t, nil)
+
+			require.Len(t, resp.Diagnostics, 1)
+			assert.Equal(t, "Invalid requests_per_second", resp.Diagnostics[0].Summary())
+			assert.Equal(t, fmt.Sprintf(
+				"requests_per_second comes from BITBUCKET_REQUESTS_PER_SECOND, which is %q; it takes a whole number, 0 for no limit.", value,
+			), resp.Diagnostics[0].Detail())
+			assert.Nil(t, resp.ResourceData)
+		})
+	}
+}
+
+func TestProvider_ConfigureRefusesARequestRateTerraformDoesNotKnowYet(t *testing.T) {
+	clearEnvironment(t)
+
+	resp := configure(t.Context(), t, map[string]tftypes.Value{
+		"requests_per_second": tftypes.NewValue(tftypes.Number, tftypes.UnknownValue),
+	})
+
+	require.Len(t, resp.Diagnostics, 1)
+	assert.Equal(t, "Unknown requests_per_second", resp.Diagnostics[0].Summary())
+	assert.Equal(t, path.Root("requests_per_second"), pathOf(resp.Diagnostics[0]))
 }
 
 func TestProvider_ConfigureRefusesAVerifyTerraformDoesNotKnowYet(t *testing.T) {
@@ -433,13 +540,14 @@ func pathOf(d diag.Diagnostic) path.Path {
 	return path.Empty()
 }
 
-// fakeClient returns a client with the provider's options that calls fake with fake's API token.
+// fakeClient returns a client with the provider's options but the request rate that calls fake with
+// fake's API token.
 func fakeClient(t *testing.T, fake *fakebitbucket.Server) *client.Client {
 	t.Helper()
 
 	apiClient, err := client.New(
 		client.APIToken{Email: fakebitbucket.Email, Token: fakebitbucket.APIToken},
-		clientOptions(addresses(fake.URL))...,
+		append(clientOptions(addresses(fake.URL)), client.WithRateLimit(0))...,
 	)
 	require.NoError(t, err)
 
@@ -468,7 +576,7 @@ func clientWithAnswer(t *testing.T, fake *fakebitbucket.Server, answers func(*ht
 
 	apiClient, err := client.New(
 		client.APIToken{Email: fakebitbucket.Email, Token: fakebitbucket.APIToken},
-		clientOptions(addresses(server.URL))...,
+		append(clientOptions(addresses(server.URL)), client.WithRateLimit(0))...,
 	)
 	require.NoError(t, err)
 
@@ -480,7 +588,7 @@ func clientWithAnswer(t *testing.T, fake *fakebitbucket.Server, answers func(*ht
 func clearEnvironment(t *testing.T) {
 	t.Helper()
 
-	for _, name := range []string{envEmail, envAPIToken, envOAuthClientID, envOAuthClientSecret, envEndpoint} {
+	for _, name := range []string{envEmail, envAPIToken, envOAuthClientID, envOAuthClientSecret, envEndpoint, envRequestsPerSecond} {
 		t.Setenv(name, "")
 	}
 }
