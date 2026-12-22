@@ -3,12 +3,12 @@
 page_title: "bitbucket_deployment_environment Resource - bitbucket"
 subcategory: ""
 description: |-
-  A repository's deployment environment, which deployments go to and deployment variables belong to. A repository holds at most ten, the hidden ones included. Switching pipelines on in a repository without environments makes Bitbucket add the hidden environments Test, Staging and Production; a create whose name makes the slug of one of them, with its type, takes it over, keeping its UUID, where any other environment of that slug fails the create. An API token needs the scopes read:pipeline:bitbucket and admin:pipeline:bitbucket.
+  A repository's deployment environment, which deployments go to and deployment variables belong to. A repository holds at most ten on the Free plan, the hidden ones included, and more on a paid plan. Switching pipelines on in a repository without environments makes Bitbucket add the hidden environments Test, Staging and Production; a create whose name makes the slug of one of them, with its type, takes it over, keeping its UUID, where any other environment of that slug fails the create. An API token needs the scopes read:pipeline:bitbucket and admin:pipeline:bitbucket.
 ---
 
 # bitbucket_deployment_environment (Resource)
 
-A repository's deployment environment, which deployments go to and deployment variables belong to. A repository holds at most ten, the hidden ones included. Switching pipelines on in a repository without environments makes Bitbucket add the hidden environments Test, Staging and Production; a create whose name makes the slug of one of them, with its type, takes it over, keeping its UUID, where any other environment of that slug fails the create. An API token needs the scopes `read:pipeline:bitbucket` and `admin:pipeline:bitbucket`.
+A repository's deployment environment, which deployments go to and deployment variables belong to. A repository holds at most ten on the Free plan, the hidden ones included, and more on a paid plan. Switching pipelines on in a repository without environments makes Bitbucket add the hidden environments Test, Staging and Production; a create whose name makes the slug of one of them, with its type, takes it over, keeping its UUID, where any other environment of that slug fails the create. An API token needs the scopes `read:pipeline:bitbucket` and `admin:pipeline:bitbucket`.
 
 ## Example Usage
 

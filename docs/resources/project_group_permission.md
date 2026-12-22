@@ -3,12 +3,12 @@
 page_title: "bitbucket_project_group_permission Resource - bitbucket"
 subcategory: ""
 description: |-
-  A group's explicit permission on a project. A create refuses a group that holds an explicit permission there already, granted outside Terraform, and names its import id. Bitbucket answers none for a group without one: an import of such a group is refused, and a permission removed outside Terraform shows in the next plan, which grants it again. An API token needs the scope read:project:bitbucket to read, and admin:project:bitbucket with write:permission:bitbucket to grant or change a permission and with delete:permission:bitbucket to remove one.
+  A group's explicit permission on a project. A create refuses a group that holds an explicit permission there already, granted outside Terraform, and names its import id. Bitbucket answers none for a group without one: an import of such a group is refused, and a permission removed outside Terraform shows in the next plan, which grants it again. Bitbucket lets no OAuth consumer grant or change a permission. An API token needs the scope read:project:bitbucket to read, and admin:project:bitbucket with write:permission:bitbucket to grant or change a permission and with delete:permission:bitbucket to remove one.
 ---
 
 # bitbucket_project_group_permission (Resource)
 
-A group's explicit permission on a project. A create refuses a group that holds an explicit permission there already, granted outside Terraform, and names its import id. Bitbucket answers `none` for a group without one: an import of such a group is refused, and a permission removed outside Terraform shows in the next plan, which grants it again. An API token needs the scope `read:project:bitbucket` to read, and `admin:project:bitbucket` with `write:permission:bitbucket` to grant or change a permission and with `delete:permission:bitbucket` to remove one.
+A group's explicit permission on a project. A create refuses a group that holds an explicit permission there already, granted outside Terraform, and names its import id. Bitbucket answers `none` for a group without one: an import of such a group is refused, and a permission removed outside Terraform shows in the next plan, which grants it again. Bitbucket lets no OAuth consumer grant or change a permission. An API token needs the scope `read:project:bitbucket` to read, and `admin:project:bitbucket` with `write:permission:bitbucket` to grant or change a permission and with `delete:permission:bitbucket` to remove one.
 
 ## Example Usage
 
