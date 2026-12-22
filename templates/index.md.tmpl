@@ -31,7 +31,7 @@ Bitbucket answers 429 to a burst of requests, above about 600 a minute, and once
 
 - **It sends at most 8 requests a second**, however much Terraform does at once, and so stays under the limit on bursts. Each provider block keeps to a rate of its own, so set a lower `requests_per_second` when something else calls Bitbucket as the same account at the same time, a second provider block included.
 - **That costs a small plan time**: 360 requests take at least 45 seconds. Where a plan makes no more than a few hundred, a higher `requests_per_second`, or `0`, is faster, and the provider still waits out a 429.
-- **It waits a 429 out.** Until Bitbucket answers the refused request, the provider sends only that one: after 1 second, then after twice as long each time, up to a minute. A plan that needs more requests than are left of the allowance slows down to the rate at which it refills: at 1,000 an hour, a plan of 1,600 requests takes over half an hour. Refreshing a resource takes one request or a few.
+- **It waits a 429 out.** Until Bitbucket answers the refused request, the provider sends only that one: after 1 second, then after twice as long each time, up to a minute. A plan that needs more of the allowance than is left slows down to the rate at which it refills, about 17 requests a minute at 1,000 an hour. Refreshing a resource takes one request or a few.
 - **It gives up after about 5 minutes in which Bitbucket answers nothing but 429**, and the plan or apply fails with Bitbucket's message.
 
 A plan that seems to hang may be waiting: `TF_LOG_PROVIDER=WARN` shows a line for each wait, with its length and which of the two limits answered.
