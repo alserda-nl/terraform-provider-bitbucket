@@ -33,9 +33,23 @@ Changing the provider block's `workspace` moves nothing: the plan fails for ever
 
 A data source that leaves `workspace` out has one only once Terraform has read it. When Terraform reads it during the apply, as with a `depends_on` on something that changes, the plan replaces every resource that takes its `workspace` from it: leave `workspace` out of those too.
 
+## Bitbucket's rate limits
+
+Bitbucket answers 429 to a burst of requests, above about 600 a minute, and once an account has spent its hourly allowance, 1,000 to 10,000 requests for repository data ([Atlassian's request limits](https://support.atlassian.com/bitbucket-cloud/docs/api-request-limits/)). The provider deals with both, so `-parallelism` can stay at its default:
+
+- **It sends at most 8 requests a second**, however much Terraform does at once, and so stays under the limit on bursts. Each provider block keeps to a rate of its own, so set a lower `requests_per_second` when something else calls Bitbucket as the same account at the same time, a second provider block included.
+- **That costs a small plan time**: 360 requests take at least 45 seconds. Where a plan makes no more than a few hundred, a higher `requests_per_second`, or `0`, is faster, and the provider still waits out a 429.
+- **It waits a 429 out.** The provider tries the refused request again until Bitbucket answers it: after about 1 second, then after about twice as long each time, up to about a minute. Its other requests wait meanwhile. A plan that needs more of the allowance than is left slows down to the rate at which it refills, about 17 requests a minute at 1,000 an hour. Refreshing a resource takes one request or a few.
+- **It gives up after about 5 minutes in which Bitbucket answers nothing but 429**, and the plan or apply fails with Bitbucket's message. A create, update or delete can end sooner: its `timeouts`, 5 minutes by default, count these waits too, and the error then says so, as in `timeouts.create of 5m0s ran out`.
+
+A plan or apply that seems to hang may be waiting. With `TF_LOG_PROVIDER=WARN` set before the run, each wait shows as a line with its length and the limit that answered:
+
+- `burst`: set a lower `requests_per_second`, or find out what else calls Bitbucket as the same account.
+- `hourly`: let the run go on, or stop it and run it again once the allowance has refilled.
+
 ## The log
 
-`TF_LOG_PROVIDER=DEBUG` shows the provider's log. Each attempt of a request to Bitbucket, a token request included, writes a line with its method, path, status, attempt and duration, but never its query, a header or a body; an attempt that got no answer names its error instead of a status. An attempt without an answer, a 429, or a 5xx other than 501 shows at `WARN`, any other at `DEBUG`. One line at `INFO`, `bitbucket client configured`, says which endpoint and OAuth token address the provider calls, and which credential it took from where, never a value.
+`TF_LOG_PROVIDER=DEBUG` shows the provider's log. Each attempt of a request to Bitbucket, a token request included, writes a line with its method, path, status, attempt and duration, but never its query, a header or a body; an attempt that got no answer names its error instead of a status. An attempt without an answer, a 429, or a 5xx other than 501 shows at `WARN`, any other at `DEBUG`. One line at `INFO`, `bitbucket client configured`, says which endpoint and OAuth token address the provider calls, how many requests it sends a second at most, and which credential it took from where, never a value.
 
 ## Reads after a write
 

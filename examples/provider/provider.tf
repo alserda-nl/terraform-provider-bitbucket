@@ -15,6 +15,9 @@ provider "bitbucket" {
   # Optional: the workspace of every resource and data source that leaves its own out.
   workspace = "acme"
 
+  # Optional: how many requests the provider sends Bitbucket in a second at most.
+  requests_per_second = 8
+
   # Optional: how the provider reads an object back after a write.
   verify = {
     interval     = "3s"
