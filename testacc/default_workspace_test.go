@@ -74,7 +74,7 @@ func TestDefaultWorkspace_RefusesToChangeUnderAnObjectThatTakesIt(t *testing.T) 
 			},
 			{
 				Config:      b.defaultWorkspaceBlock("other") + repository(),
-				ExpectError: wrappedMessage(`set workspace = "acme" on the object, or in the provider block it uses`),
+				ExpectError: wrappedMessage(`set workspace = "acme" on the object, or use a provider block with that workspace`),
 			},
 			{
 				// The state holds the slug, so the same workspace's UUID is refused too.
@@ -83,7 +83,7 @@ func TestDefaultWorkspace_RefusesToChangeUnderAnObjectThatTakesIt(t *testing.T) 
 			},
 			{
 				Config:      b.providerBlock(noWaits) + repository(),
-				ExpectError: wrappedMessage("workspace is set neither here nor in the provider block"),
+				ExpectError: wrappedMessage(`set workspace = "acme" on the object, or use a provider block with that workspace`),
 			},
 			{
 				Config: b.defaultWorkspaceBlock("other") + repository(`workspace = "acme"`),
@@ -95,7 +95,7 @@ func TestDefaultWorkspace_RefusesToChangeUnderAnObjectThatTakesIt(t *testing.T) 
 	})
 }
 
-func TestDefaultWorkspace_RefusesCapitals(t *testing.T) {
+func TestDefaultWorkspace_RefusesCapitalsAndAnEmptyOne(t *testing.T) {
 	t.Parallel()
 	b := newFake(t)
 
@@ -105,6 +105,10 @@ func TestDefaultWorkspace_RefusesCapitals(t *testing.T) {
 			{
 				Config:      b.defaultWorkspaceBlock("Acme") + "data \"bitbucket_workspace\" \"test\" {}\n",
 				ExpectError: wrappedMessage(`workspace is "Acme"; a workspace's slug and UUID are lowercase, such as "acme".`),
+			},
+			{
+				Config:      b.defaultWorkspaceBlock("") + "data \"bitbucket_workspace\" \"test\" {}\n",
+				ExpectError: wrappedMessage("workspace is empty: it takes a workspace's slug, such as acme, or its UUID in braces."),
 			},
 		},
 	})

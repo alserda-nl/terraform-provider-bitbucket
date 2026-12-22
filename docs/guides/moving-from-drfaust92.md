@@ -43,7 +43,7 @@ Data sources hold no state: they move with the configuration's other changes. Ni
 - This provider needs Terraform 1.11 or later.
 - Plan with DrFaust92/bitbucket first, and apply until its plan shows no change, so the plan of the move shows only what the move does.
 - Rewrite the provider block and each resource as **Configuration changes from DrFaust92/bitbucket** says. A configuration that logs in with `username` and `password` sets `email` and `api_token`, or `BITBUCKET_EMAIL` and `BITBUCKET_API_TOKEN`; an OAuth consumer keeps its arguments and environment variables.
-- Set `workspace` in the provider block if you like, in the form the `owner` and `workspace` lines have it, slug or UUID: a resource or data source in that workspace then needs none of its own, and those lines can go.
+- Set `workspace` in this provider's block if you like, in the form the `owner` and `workspace` lines have it, slug or UUID: a resource or data source in that workspace then needs none of its own, and those lines can go.
 
 ## Three ways to hand a resource over
 

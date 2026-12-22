@@ -29,6 +29,15 @@ func planWorkspace(ctx context.Context, data *providerData, req resource.ModifyP
 		return
 	}
 
+	if !stated.IsNull() && data.workspace == "" {
+		resp.Diagnostics.AddAttributeError(attribute, "Missing workspace", fmt.Sprintf(
+			"The object is in workspace %[1]s, which neither the object nor its provider block names: set workspace = %[1]q on "+
+				"the object, or use a provider block with that workspace.",
+			stated.ValueString(),
+		))
+		return
+	}
+
 	planned := data.workspaceOr(configured, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
@@ -36,8 +45,8 @@ func planWorkspace(ctx context.Context, data *providerData, req resource.ModifyP
 	if !stated.IsNull() && !stated.Equal(planned) {
 		resp.Diagnostics.AddAttributeError(attribute, "Workspace differs from the provider's", fmt.Sprintf(
 			"The object is in workspace %[1]s and leaves workspace out, so it takes the provider's, which is %[2]s. The "+
-				"provider moves no object to another workspace: set workspace = %[1]q on the object, or in the provider block "+
-				"it uses. Write it as it is here: a workspace's slug and its UUID count as two workspaces.",
+				"provider moves no object to another workspace: set workspace = %[1]q on the object, or use a provider block "+
+				"with that workspace. Write it as it is here: a workspace's slug and its UUID count as two workspaces.",
 			stated.ValueString(), planned.ValueString(),
 		))
 		return

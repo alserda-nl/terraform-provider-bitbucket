@@ -265,6 +265,14 @@ func (lowercaseSlug) ValidateString(_ context.Context, req validator.StringReque
 	}
 
 	value := req.ConfigValue.ValueString()
+	if value == "" {
+		resp.Diagnostics.AddAttributeError(
+			req.Path,
+			"Invalid workspace",
+			fmt.Sprintf("%s is empty: it takes a workspace's slug, such as acme, or its UUID in braces.", req.Path),
+		)
+		return
+	}
 	if hasCapitals(value) {
 		resp.Diagnostics.AddAttributeError(
 			req.Path,

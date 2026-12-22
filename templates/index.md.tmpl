@@ -27,11 +27,13 @@ Without a credential every resource and data source refuses to run. Bitbucket an
 
 ## The workspace
 
-The provider block's `workspace` is the workspace of every resource and data source that leaves its own `workspace` out, so a configuration for one workspace names it once. One that sets its own keeps it, and a fork's `parent` always names its workspace. The plan shows the workspace of each, and fails for one that has it from neither.
+The provider block's `workspace` is the workspace of every resource and data source that leaves its own `workspace` out, so a configuration for one workspace names it once. One that sets its own keeps it, and a fork's `parent` always names its workspace.
 
-Changing the provider block's `workspace` moves nothing: the plan fails for every resource that takes it and is in another workspace, with an error that says what to set. A workspace's slug and its UUID count as two workspaces here, so keep the form the state holds.
+A change of the provider block's `workspace` moves no resource that leaves its own out: the plan fails for each one that is in another workspace, with an error that says what to set. A workspace's slug and its UUID count as two workspaces here, so keep the form the state holds.
 
-A data source that leaves `workspace` out has one only once Terraform has read it. When Terraform reads it during the apply, as with a `depends_on` on something that changes, the plan replaces every resource that takes its `workspace` from it: leave `workspace` out of those too.
+**Give no resource its `workspace` from a data source that leaves its own out.** The plan replaces such a resource, which deletes the object in Bitbucket, once the provider block's `workspace` changes, or when Terraform reads the data source only during the apply, as with a `depends_on` on something that changes. Leave `workspace` out of both instead.
+
+For two workspaces, write two provider blocks, one of them with an `alias`. A resource or data source chooses that one with `provider = bitbucket.other`, and a module with `providers = { bitbucket = bitbucket.other }`. One that chooses none takes the block without an alias, and its new objects are made in that block's workspace.
 
 ## Bitbucket's rate limits
 

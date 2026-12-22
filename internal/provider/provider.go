@@ -152,8 +152,8 @@ func (p *bitbucketProvider) Schema(_ context.Context, _ provider.SchemaRequest, 
 			},
 			"workspace": schema.StringAttribute{
 				MarkdownDescription: "The workspace of every resource and data source that leaves its own `workspace` out: its slug, as " +
-					"in bitbucket.org/acme, or its UUID in braces. Changing it moves nothing: a plan fails for every resource that " +
-					"takes it and is in another workspace.",
+					"in bitbucket.org/acme, or its UUID in braces. A plan fails for every resource that takes it and is in " +
+					"another workspace.",
 				Optional:   true,
 				Validators: []validator.String{lowercaseSlug{}},
 			},
