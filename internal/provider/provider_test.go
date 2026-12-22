@@ -192,9 +192,9 @@ func TestProvider_ConfigureTakesTheRequestRate(t *testing.T) {
 			expected: 8,
 		},
 		{
-			name:        "in the provider block, over the environment",
+			name:        "in the provider block, over an environment it cannot use",
 			block:       map[string]tftypes.Value{"requests_per_second": tftypes.NewValue(tftypes.Number, 4)},
-			environment: "2",
+			environment: "eight",
 			expected:    4,
 		},
 		{

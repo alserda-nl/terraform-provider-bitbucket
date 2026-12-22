@@ -253,6 +253,30 @@ func TestProvider_RefusesARequestRateBelowZero(t *testing.T) {
 	})
 }
 
+func TestProvider_AWaitAfterA429EndsWithTheResourcesTimeout(t *testing.T) {
+	t.Parallel()
+	b := newFake(t)
+	p := b.parents(t)
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(t),
+		Steps: []resource.TestStep{
+			{
+				// The first wait is about 1 second and the second about 2, so the timeout ends the second.
+				PreConfig: func() { b.fake.FailNext(http.StatusTooManyRequests, 2) },
+				Config: b.providerBlock(noWaits) + resourceBlock("bitbucket_repository_variable",
+					fmt.Sprintf("workspace = %q", b.workspace),
+					fmt.Sprintf("repository = %q", p.repository),
+					`key = "LIMITED"`,
+					`value = "x"`,
+					`timeouts = { create = "2s" }`,
+				),
+				ExpectError: wrappedMessage("to send it again after a 429: timeouts.create of 2s ran out"),
+			},
+		},
+	})
+}
+
 func TestProvider_ManyCreatesAtOnceRideOutARateLimit(t *testing.T) {
 	t.Parallel()
 	b := newFake(t)
