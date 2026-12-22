@@ -6,7 +6,7 @@ description: |-
 
 # Configuration changes from DrFaust92/bitbucket
 
-What a configuration written for DrFaust92/bitbucket 2.57.1 changes to run with this provider, compared from both providers' schemas. Most of it keeps working: the changes follow the names Bitbucket's API gives an object or a field. **Moving from DrFaust92/bitbucket** says how the state moves, and each resource's and data source's page has the details.
+What a configuration written for DrFaust92/bitbucket 2.57.1 changes to run with this provider, compared from both providers' schemas. Most of it keeps working: the changes follow the names Bitbucket's API gives an object or a field. **Migrating from DrFaust92/bitbucket** says how the state moves, and each resource's and data source's page has the details.
 
 ## The provider block
 
@@ -52,13 +52,14 @@ What a configuration written for DrFaust92/bitbucket 2.57.1 changes to run with 
 ### `bitbucket_project` and `bitbucket_repository`
 
 - `link { avatar { href = "..." } }` becomes `avatar = "..."`.
-- `bitbucket_repository` has no `mainbranch`. Its `has_issues` and `has_wiki` are accepted, do nothing and warn, as Bitbucket keeps neither, and `scm` takes `git` only.
+- `bitbucket_repository` has no `mainbranch`, and `scm` takes `git` only.
+- Delete `has_issues` and `has_wiki` from a `bitbucket_repository`: they are accepted, do nothing and warn, as Bitbucket keeps neither.
 
 ### `bitbucket_forked_repository`
 
 - `parent = { owner = "acme", slug = "web" }` becomes `parent = { workspace = "acme", repository = "web" }`.
 - `slug` is read-only: Bitbucket makes it from the name.
-- `link { avatar { href = "..." } }` becomes `avatar = "..."`, and `has_issues` and `has_wiki` warn, as on `bitbucket_repository`.
+- `link { avatar { href = "..." } }` becomes `avatar = "..."`, and `has_issues` and `has_wiki` can go, as on `bitbucket_repository`.
 
 ### The variables
 
@@ -75,7 +76,7 @@ What a configuration written for DrFaust92/bitbucket 2.57.1 changes to run with 
 ### `bitbucket_repository_branching_model` and `bitbucket_project_branching_model`
 
 - `development { ... }` and `production { ... }` become `development = { ... }` and `production = { ... }`, and the `branch_type` blocks a set: `branch_type = [{ kind = "feature", prefix = "feature/" }, ...]`.
-- `branch_does_not_exist` is accepted, does nothing and warns, as Bitbucket ignores it, and `is_valid` is not read.
+- Delete `branch_does_not_exist`: it is accepted, does nothing and warns, as Bitbucket ignores it. `is_valid` is not read.
 
 ### `bitbucket_branch_restriction`
 
