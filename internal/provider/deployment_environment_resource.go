@@ -110,10 +110,11 @@ func (r *deploymentEnvironmentResource) Metadata(_ context.Context, _ resource.M
 func (r *deploymentEnvironmentResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "A repository's deployment environment, which deployments go to and deployment variables belong " +
-			"to. A repository holds at most ten, the hidden ones included. Switching pipelines on in a repository without " +
-			"environments makes Bitbucket add the hidden environments Test, Staging and Production; a create whose name makes " +
-			"the slug of one of them, with its type, takes it over, keeping its UUID, where any other environment of that slug " +
-			"fails the create. An API token needs the scopes `read:pipeline:bitbucket` and `admin:pipeline:bitbucket`.",
+			"to. A repository holds at most ten on the Free plan, the hidden ones included, and more on a paid plan. Switching " +
+			"pipelines on in a repository without environments makes Bitbucket add the hidden environments Test, Staging and " +
+			"Production; a create whose name makes the slug of one of them, with its type, takes it over, keeping its UUID, " +
+			"where any other environment of that slug fails the create. An API token needs the scopes " +
+			"`read:pipeline:bitbucket` and `admin:pipeline:bitbucket`.",
 		Version: schemaVersion,
 		Attributes: withSettings(ctx, map[string]schema.Attribute{
 			"workspace":  workspaceAttribute(),

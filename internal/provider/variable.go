@@ -538,7 +538,8 @@ func variableAttributes() map[string]schema.Attribute {
 			"an ephemeral value such as one from Vault; it needs Terraform 1.11 or later. Set this or `value`. The provider "+
 			"sends it with the create and with every update, which a change of `value_wo_version` makes, and compares it "+
 			"with Bitbucket's only in the reads right after a write that sends it: a change made outside Terraform does not "+
-			"show in a plan, and the next update overwrites it.",
+			"show in a plan, and the next update overwrites it. An import of a variable that is not secured still puts its "+
+			"value in the state, as `value`, until the next apply.",
 		stringvalidator.LengthAtLeast(1),
 	))
 
