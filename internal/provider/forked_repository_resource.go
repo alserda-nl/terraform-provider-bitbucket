@@ -166,10 +166,11 @@ func (r *forkedRepositoryResource) ValidateConfig(ctx context.Context, req resou
 	}
 
 	checkForkPolicy(config.repositoryModel, &resp.Diagnostics)
+	checkForkName(config, &resp.Diagnostics)
 }
 
-// checkForkName refuses a planned fork in its parent's workspace whose name makes the parent's slug, which
-// Bitbucket refuses as a name the workspace has.
+// checkForkName refuses a fork in its parent's workspace whose name makes the parent's slug, which Bitbucket
+// refuses as a name the workspace has. A fork that takes the provider's workspace has one in the plan only.
 func checkForkName(fork forkedRepositoryModel, diags *diag.Diagnostics) {
 	parent, known := forkParentOf(fork.Parent)
 	if !known || fork.Workspace.IsUnknown() || fork.Name.IsUnknown() || fork.Workspace.ValueString() != parent.workspace {

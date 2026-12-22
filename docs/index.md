@@ -62,6 +62,8 @@ The provider block's `workspace` is the workspace of every resource and data sou
 
 Changing the provider block's `workspace` moves nothing: the plan fails for every resource that takes it and is in another workspace, with an error that says what to set. A workspace's slug and its UUID count as two workspaces here, so keep the form the state holds.
 
+A data source that leaves `workspace` out has one only once Terraform has read it. When Terraform reads it during the apply, as with a `depends_on` on something that changes, the plan replaces every resource that takes its `workspace` from it: leave `workspace` out of those too.
+
 ## The log
 
 `TF_LOG_PROVIDER=DEBUG` shows the provider's log. Each attempt of a request to Bitbucket, a token request included, writes a line with its method, path, status, attempt and duration, but never its query, a header or a body; an attempt that got no answer names its error instead of a status. An attempt without an answer, a 429, or a 5xx other than 501 shows at `WARN`, any other at `DEBUG`. One line at `INFO`, `bitbucket client configured`, says which endpoint and OAuth token address the provider calls, and which credential it took from where, never a value.

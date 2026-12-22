@@ -74,7 +74,7 @@ func TestDefaultWorkspace_RefusesToChangeUnderAnObjectThatTakesIt(t *testing.T) 
 			},
 			{
 				Config:      b.defaultWorkspaceBlock("other") + repository(),
-				ExpectError: wrappedMessage(`set workspace = "acme" on the object, or put it back in the provider block`),
+				ExpectError: wrappedMessage(`set workspace = "acme" on the object, or in the provider block it uses`),
 			},
 			{
 				// The state holds the slug, so the same workspace's UUID is refused too.
