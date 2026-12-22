@@ -456,7 +456,8 @@ func webhookSettingAttributes(events string) map[string]schema.Attribute {
 	return map[string]schema.Attribute{
 		"url": schema.StringAttribute{
 			MarkdownDescription: "Where Bitbucket sends the requests, over `https` or `http`. Bitbucket refuses an address " +
-				"that is not publicly routable.",
+				"that is not publicly routable, and a host without a DNS record, for an inactive webhook too: where the same " +
+				"configuration makes that record, add a `depends_on` on it.",
 			Required: true,
 		},
 		"description": schema.StringAttribute{

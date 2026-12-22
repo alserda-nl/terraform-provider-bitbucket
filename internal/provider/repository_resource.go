@@ -235,12 +235,10 @@ func repositorySettings() map[string]schema.Attribute {
 		"fork_policy": schema.StringAttribute{
 			MarkdownDescription: "Who may fork the repository: `allow_forks`, the default, `no_public_forks` or `no_forks`. " +
 				"Bitbucket refuses `no_public_forks` for a public repository.",
-			Optional: true,
-			Computed: true,
-			Default:  stringdefault.StaticString(models.ForkPolicyAllowForks),
-			Validators: []validator.String{
-				stringvalidator.OneOf(models.ForkPolicyAllowForks, models.ForkPolicyNoPublicForks, models.ForkPolicyNoForks),
-			},
+			Optional:   true,
+			Computed:   true,
+			Default:    stringdefault.StaticString(models.ForkPolicyAllowForks),
+			Validators: []validator.String{oneForkPolicy()},
 		},
 		"language": schema.StringAttribute{
 			MarkdownDescription: "The repository's programming language, such as `go`; an empty one clears it. Left out, it " +
@@ -270,6 +268,11 @@ func repositorySettings() map[string]schema.Attribute {
 		"inherit_default_merge_strategy": inheritAttribute("default merge strategy"),
 		"avatar":                         avatarAttribute("The repository's picture, as a data URL, such as `data:image/png;base64,...`."),
 	}
+}
+
+// oneForkPolicy refuses a fork policy Bitbucket does not have.
+func oneForkPolicy() validator.String {
+	return stringvalidator.OneOf(models.ForkPolicyAllowForks, models.ForkPolicyNoPublicForks, models.ForkPolicyNoForks)
 }
 
 func (r *repositoryResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
@@ -612,10 +615,12 @@ func (c repositoryCalls) sendUpdate(ctx context.Context, plan, state repositoryM
 		Description: new(plan.Description.ValueString()),
 		Website:     new(plan.Website.ValueString()),
 		IsPrivate:   new(plan.IsPrivate.ValueBool()),
-		ForkPolicy:  new(plan.ForkPolicy.ValueString()),
 	}
-	changed := !plan.Description.Equal(state.Description) || !plan.Website.Equal(state.Website) ||
-		!plan.IsPrivate.Equal(state.IsPrivate) || !plan.ForkPolicy.Equal(state.ForkPolicy)
+	changed := !plan.Description.Equal(state.Description) || !plan.Website.Equal(state.Website) || !plan.IsPrivate.Equal(state.IsPrivate)
+	if !plan.ForkPolicy.IsUnknown() {
+		update.ForkPolicy = new(plan.ForkPolicy.ValueString())
+		changed = changed || !plan.ForkPolicy.Equal(state.ForkPolicy)
+	}
 	if !plan.Name.Equal(state.Name) {
 		update.Name, changed = new(plan.Name.ValueString()), true
 	}
@@ -752,6 +757,7 @@ func (m *repositoryModel) answered(read repositoryRead) {
 
 	m.Slug = knownOr(m.Slug, repository.Slug)
 	m.ProjectKey = knownOr(m.ProjectKey, repository.Project.Key)
+	m.ForkPolicy = knownOr(m.ForkPolicy, repository.ForkPolicy)
 	m.Language = knownOr(m.Language, repository.Language)
 	m.InheritBranchingModel = knownBoolOr(m.InheritBranchingModel, read.overrides.BranchingModel)
 	m.InheritDefaultMergeStrategy = knownBoolOr(m.InheritDefaultMergeStrategy, read.overrides.DefaultMergeStrategy)

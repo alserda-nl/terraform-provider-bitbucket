@@ -83,6 +83,86 @@ func TestForkedRepository_IsForkedImportedRenamedAndKeptForItsParentByUUID(t *te
 	})
 }
 
+func TestForkedRepository_TakesItsParentsForkPolicyUnlessItSetsOne(t *testing.T) {
+	t.Parallel()
+	b := newBackend(t)
+	b.delayNewForks()
+	p := b.parents(t)
+	b.createRepositoryOutside(t, p, "tfacc-fork-policy", "")
+	b.changeRepositoryOutside(t, b.repositoryUUID(t, "tfacc-fork-policy"), models.RepositoryUpdate{
+		ForkPolicy: new(models.ForkPolicyNoPublicForks),
+		Website:    new("https://example.com"),
+	})
+	config := func(arguments ...string) string {
+		return b.forkConfig("tfacc-fork-policy", "TFACC Fork Policy Taken", append(arguments, `description = "A fork"`)...)
+	}
+	holds := func(policy string) resource.TestCheckFunc {
+		return resource.ComposeAggregateTestCheckFunc(
+			resource.TestCheckResourceAttr(forkAddress, "fork_policy", policy),
+			b.repositoryHolds(t, "tfacc-fork-policy-taken", func(held repositoryState) error {
+				return errors.Join(
+					expect(held.repository.ForkPolicy == policy, "the fork policy "+policy),
+					expect(held.repository.Description == "A fork", "the description A fork"),
+					expect(held.repository.Website == "", "no website"),
+				)
+			}),
+		)
+	}
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(t),
+		CheckDestroy:             b.repositoryGone(t, "tfacc-fork-policy-taken"),
+		Steps: []resource.TestStep{
+			{
+				Config: config(),
+				Check:  holds(models.ForkPolicyNoPublicForks),
+			},
+			{
+				// The plan refuses what Bitbucket would refuse only during the apply.
+				Config:      config("is_private = false"),
+				ExpectError: wrappedMessage("Bitbucket refuses the fork policy no_public_forks for a public repository"),
+			},
+			{
+				Config: config(`fork_policy = "allow_forks"`),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(forkAddress, plancheck.ResourceActionUpdate)},
+				},
+				Check: holds(models.ForkPolicyAllowForks),
+			},
+			{
+				// Left out again, the policy stays as Bitbucket has it.
+				Config: config(),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(forkAddress, plancheck.ResourceActionNoop)},
+				},
+				Check: holds(models.ForkPolicyAllowForks),
+			},
+		},
+	})
+}
+
+func TestForkedRepository_SetsItsOwnForkPolicyOnANewFork(t *testing.T) {
+	t.Parallel()
+	b := newBackend(t)
+	b.delayNewForks()
+	p := b.parents(t)
+	b.createRepositoryOutside(t, p, "tfacc-fork-policy-own", "")
+	b.changeRepositoryOutside(t, b.repositoryUUID(t, "tfacc-fork-policy-own"), models.RepositoryUpdate{ForkPolicy: new(models.ForkPolicyNoPublicForks)})
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(t),
+		CheckDestroy:             b.repositoryGone(t, "tfacc-fork-policy-set"),
+		Steps: []resource.TestStep{
+			{
+				Config: b.forkConfig("tfacc-fork-policy-own", "TFACC Fork Policy Set", `fork_policy = "allow_forks"`),
+				Check: b.repositoryHolds(t, "tfacc-fork-policy-set", func(held repositoryState) error {
+					return expect(held.repository.ForkPolicy == models.ForkPolicyAllowForks, "the fork policy allow_forks")
+				}),
+			},
+		},
+	})
+}
+
 func TestForkedRepository_IsMadeAgainForAnotherParent(t *testing.T) {
 	t.Parallel()
 	b := newBackend(t)

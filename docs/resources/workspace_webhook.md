@@ -42,7 +42,7 @@ resource "bitbucket_workspace_webhook" "signed" {
 ### Required
 
 - `events` (Set of String) The events Bitbucket sends a request for, at least one, such as `repo:push`, or one only a workspace's webhooks take: `project:updated`, `repo:created`, `repo:deleted`, `repo:imported` and `repo:transfer`. Bitbucket refuses an event it does not know.
-- `url` (String) Where Bitbucket sends the requests, over `https` or `http`. Bitbucket refuses an address that is not publicly routable.
+- `url` (String) Where Bitbucket sends the requests, over `https` or `http`. Bitbucket refuses an address that is not publicly routable, and a host without a DNS record, for an inactive webhook too: where the same configuration makes that record, add a `depends_on` on it.
 
 ### Optional
 

@@ -3,12 +3,12 @@
 page_title: "bitbucket_forked_repository Resource - bitbucket"
 subcategory: ""
 description: |-
-  A fork of a repository, in the parent's workspace or another one. The fork takes its parent's description, website, fork policy and language, which the create then changes to the configured ones. Once it is in the state the provider addresses it by its UUID, so a rename never loses it. A refresh reads the fork, its Pipelines setting and its override settings: three requests. An API token needs the scopes read:repository:bitbucket, write:repository:bitbucket, admin:repository:bitbucket and delete:repository:bitbucket.
+  A fork of a repository, in the parent's workspace or another one. The fork takes its parent's description, fork policy and language, which the create then changes to the configured ones. Once it is in the state the provider addresses it by its UUID, so a rename never loses it. A refresh reads the fork, its Pipelines setting and its override settings: three requests. An API token needs the scopes read:repository:bitbucket, write:repository:bitbucket, admin:repository:bitbucket and delete:repository:bitbucket.
 ---
 
 # bitbucket_forked_repository (Resource)
 
-A fork of a repository, in the parent's workspace or another one. The fork takes its parent's description, website, fork policy and language, which the create then changes to the configured ones. Once it is in the state the provider addresses it by its UUID, so a rename never loses it. A refresh reads the fork, its Pipelines setting and its override settings: three requests. An API token needs the scopes `read:repository:bitbucket`, `write:repository:bitbucket`, `admin:repository:bitbucket` and `delete:repository:bitbucket`.
+A fork of a repository, in the parent's workspace or another one. The fork takes its parent's description, fork policy and language, which the create then changes to the configured ones. Once it is in the state the provider addresses it by its UUID, so a rename never loses it. A refresh reads the fork, its Pipelines setting and its override settings: three requests. An API token needs the scopes `read:repository:bitbucket`, `write:repository:bitbucket`, `admin:repository:bitbucket` and `delete:repository:bitbucket`.
 
 ## Example Usage
 
@@ -39,7 +39,7 @@ resource "bitbucket_forked_repository" "docs" {
 
 - `avatar` (String) The repository's picture, as a data URL, such as `data:image/png;base64,...`. The provider sends it with the create and whenever it changes, and never compares it, as Bitbucket answers an address of its own instead: a picture changed outside Terraform does not show in a plan.
 - `description` (String) The repository's description, empty by default.
-- `fork_policy` (String) Who may fork the repository: `allow_forks`, the default, `no_public_forks` or `no_forks`. Bitbucket refuses `no_public_forks` for a public repository.
+- `fork_policy` (String) Who may fork the fork: `allow_forks`, `no_public_forks` or `no_forks`. Left out, it stays as Bitbucket has it: a new fork takes its parent's. Bitbucket refuses `no_public_forks` for a public repository.
 - `has_issues` (Boolean, Deprecated) Bitbucket no longer answers whether a repository has an issue tracker. Accepted for configurations written for DrFaust92/bitbucket, it does nothing; a later major version removes it.
 - `has_wiki` (Boolean, Deprecated) Bitbucket no longer answers whether a repository has a wiki. Accepted for configurations written for DrFaust92/bitbucket, it does nothing; a later major version removes it.
 - `inherit_branching_model` (Boolean) Whether the fork follows its project's branching model rather than its own. Left out, it stays as Bitbucket has it: a new fork does not follow it.

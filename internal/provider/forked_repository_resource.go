@@ -94,6 +94,14 @@ func (r *forkedRepositoryResource) Schema(ctx context.Context, _ resource.Schema
 			"rename moves the fork to the slug of its new name.",
 		Computed: true,
 	}
+	attributes["fork_policy"] = schema.StringAttribute{
+		MarkdownDescription: "Who may fork the fork: `allow_forks`, `no_public_forks` or `no_forks`. Left out, it stays as " +
+			"Bitbucket has it: a new fork takes its parent's. Bitbucket refuses `no_public_forks` for a public repository.",
+		Optional:      true,
+		Computed:      true,
+		Validators:    []validator.String{oneForkPolicy()},
+		PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+	}
 	attributes["language"] = schema.StringAttribute{
 		MarkdownDescription: "The fork's programming language, such as `go`; an empty one clears it. Left out, it stays as " +
 			"Bitbucket has it: a new fork takes its parent's.",
@@ -107,8 +115,8 @@ func (r *forkedRepositoryResource) Schema(ctx context.Context, _ resource.Schema
 
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "A fork of a repository, in the parent's workspace or another one. The fork takes its parent's " +
-			"description, website, fork policy and language, which the create then changes to the configured ones. Once it is " +
-			"in the state the provider addresses it by its UUID, so a rename never loses it. A refresh reads the fork, its " +
+			"description, fork policy and language, which the create then changes to the configured ones. Once it is in the " +
+			"state the provider addresses it by its UUID, so a rename never loses it. A refresh reads the fork, its " +
 			"Pipelines setting and its override settings: three requests. An API token needs the scopes " +
 			"`read:repository:bitbucket`, `write:repository:bitbucket`, `admin:repository:bitbucket` and " +
 			"`delete:repository:bitbucket`.",
@@ -229,6 +237,8 @@ func (r *forkedRepositoryResource) ModifyPlan(ctx context.Context, req resource.
 			return
 		}
 		if same {
+			// Left out, the policy is the one the fork has, which ValidateConfig does not know.
+			checkForkPolicy(plan.repositoryModel, &resp.Diagnostics)
 			return
 		}
 	}
