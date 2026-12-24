@@ -78,8 +78,8 @@ func (r *groupMembershipResource) Schema(ctx context.Context, _ resource.SchemaR
 	resp.Schema = schema.Schema{
 		MarkdownDescription: fmt.Sprintf("An account's membership of a group, which Bitbucket's older 1.0 API manages: the "+
 			"current 2.0 API has no call for a group's members. A create refuses an account the group has already, and "+
-			"names the membership's import id; a member removed outside Terraform shows in the next plan, which adds it "+
-			"again. %s %s", groupsReadOnly, groupScopes),
+			"names the membership's import id. A member removed outside Terraform shows in the next plan, which adds it "+
+			"again; one added there shows in no plan, but `bitbucket_groups` lists every member. %s %s", groupsReadOnly, groupScopes),
 		Version: schemaVersion,
 		Attributes: withSettings(ctx, map[string]schema.Attribute{
 			"workspace": workspaceAttribute(),

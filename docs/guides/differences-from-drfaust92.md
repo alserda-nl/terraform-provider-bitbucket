@@ -115,4 +115,5 @@ What this provider does differently from DrFaust92/bitbucket 2.57.1, compared fr
 - **A failed read fails.** DrFaust92/bitbucket's OpenID Connect data sources fail only on a 404 or a server error, and otherwise keep Bitbucket's error document as the configuration or the keys; its current user's email addresses are read without a check of the answer.
 - **Every page is read**: DrFaust92/bitbucket reads one page of webhook events and one of the current user's email addresses.
 - **`data.bitbucket_workspace_members`' `display_name` holds the display name**, which DrFaust92/bitbucket puts in `username`, and `emails` limits the members to the accounts with those addresses.
+- **`data.bitbucket_groups` holds each group's members**, for which DrFaust92/bitbucket reads one group at a time in `data.bitbucket_group_members`.
 - **`data.bitbucket_pipeline_oidc_config` adds `issuer` and `jwks_uri`**, and `data.bitbucket_current_user` and `data.bitbucket_user` add `account_id` and `nickname`.

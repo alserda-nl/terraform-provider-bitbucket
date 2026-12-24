@@ -27,6 +27,14 @@ func accountIDDataAttribute() schema.Attribute {
 	}
 }
 
+// displayNameDataAttribute is an account's display name, as a data source reads it.
+func displayNameDataAttribute() schema.Attribute {
+	return schema.StringAttribute{
+		MarkdownDescription: "The account's name as Bitbucket shows it.",
+		Computed:            true,
+	}
+}
+
 // nicknameDataAttribute is an account's nickname, as a data source reads it.
 func nicknameDataAttribute() schema.Attribute {
 	return schema.StringAttribute{

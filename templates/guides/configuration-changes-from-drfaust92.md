@@ -44,7 +44,7 @@ What a configuration written for DrFaust92/bitbucket 2.57.1 changes to run with 
 - **No `id`**, but on `bitbucket_branch_restriction`, where it is a number, and `data.bitbucket_workspace`. An expression that read another `id` reads the attribute that holds what it held:
   - `uuid` on `bitbucket_deployment_variable`, `bitbucket_webhook`, `bitbucket_workspace_webhook`, `data.bitbucket_current_user` and `data.bitbucket_user`, whose `id` was that UUID, and on `bitbucket_deployment_environment`, `bitbucket_pipeline_schedule`, `bitbucket_pipeline_ssh_known_host`, `bitbucket_repository_pipeline_runner`, `bitbucket_user_ssh_key`, `bitbucket_workspace_pipeline_runner` and `bitbucket_workspace_variable`, whose `id` ended in it;
   - `key` on `bitbucket_repository_variable`, and `key_id` on `bitbucket_deploy_key`;
-  - `workspace` on `data.bitbucket_pipeline_oidc_config`, `data.bitbucket_pipeline_oidc_config_keys` and `data.bitbucket_workspace_members`, and `subject_type` on `data.bitbucket_webhook_events`;
+  - `workspace` on `data.bitbucket_groups`, `data.bitbucket_pipeline_oidc_config`, `data.bitbucket_pipeline_oidc_config_keys` and `data.bitbucket_workspace_members`, and `subject_type` on `data.bitbucket_webhook_events`;
   - the arguments themselves elsewhere, as those `id`s joined them, such as `workspace/slug` for a repository.
 - **DrFaust92/bitbucket's blocks are attributes**, written with `=`, as the types below show.
 
@@ -132,5 +132,7 @@ What a configuration written for DrFaust92/bitbucket 2.57.1 changes to run with 
 - `data.bitbucket_webhook_events`, DrFaust92/bitbucket's `data.bitbucket_hook_types`, lists the events as `events`, not `hook_types`.
 - `data.bitbucket_user` requires `uuid`, and has no `username`. Its `display_name` is read-only, and setting it warns.
 - `data.bitbucket_workspace_members`' members carry `uuid`, `account_id`, `display_name`, `nickname` and `email`, and no `username`.
+- `data.bitbucket_groups`' groups carry their `members` too, and a group without default access has a null `permission`, not an empty one.
+- `data.bitbucket_groups` takes the place of `data.bitbucket_group` and `data.bitbucket_group_members`: pick the group by its `slug`.
 - `data.bitbucket_pipeline_oidc_config_keys`' `keys` are not sensitive, as anyone can read them; an output marked `sensitive` keeps working.
-- No counterpart yet: `data.bitbucket_deployment`, `data.bitbucket_deployments`, `data.bitbucket_file`, `data.bitbucket_group`, `data.bitbucket_group_members`, `data.bitbucket_groups`, `data.bitbucket_ip_ranges`, `data.bitbucket_project` and `data.bitbucket_repository`.
+- No counterpart yet: `data.bitbucket_deployment`, `data.bitbucket_deployments`, `data.bitbucket_file`, `data.bitbucket_ip_ranges`, `data.bitbucket_project` and `data.bitbucket_repository`.

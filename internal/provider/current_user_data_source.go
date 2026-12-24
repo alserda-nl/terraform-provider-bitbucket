@@ -68,11 +68,8 @@ func (d *currentUserDataSource) Schema(_ context.Context, _ datasource.SchemaReq
 					"so `bitbucket_user` and `bitbucket_workspace_members` have none.",
 				Computed: true,
 			},
-			"display_name": schema.StringAttribute{
-				MarkdownDescription: "The account's name as Bitbucket shows it.",
-				Computed:            true,
-			},
-			"nickname": nicknameDataAttribute(),
+			"display_name": displayNameDataAttribute(),
+			"nickname":     nicknameDataAttribute(),
 			"email": schema.SetNestedAttribute{
 				MarkdownDescription: "Every email address of the account.",
 				Computed:            true,
