@@ -82,12 +82,9 @@ func (d *workspaceMembersDataSource) Schema(_ context.Context, _ datasource.Sche
 							MarkdownDescription: "The account's UUID, in braces, which a branch restriction's `users` takes.",
 							Computed:            true,
 						},
-						"account_id": accountIDDataAttribute(),
-						"display_name": schema.StringAttribute{
-							MarkdownDescription: "The account's name as Bitbucket shows it.",
-							Computed:            true,
-						},
-						"nickname": nicknameDataAttribute(),
+						"account_id":   accountIDDataAttribute(),
+						"display_name": displayNameDataAttribute(),
+						"nickname":     nicknameDataAttribute(),
 						"email": schema.StringAttribute{
 							MarkdownDescription: "The account's address as the account has it, which can differ in case from the one in `emails`; null without `emails`.",
 							Computed:            true,

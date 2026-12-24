@@ -45,7 +45,7 @@ These do not move yet:
 
 - **`bitbucket_gpg_key`**: this provider has no such type yet. It stays with DrFaust92/bitbucket, which runs next to this provider.
 
-Data sources hold no state: they move with the configuration's other changes. Nine of DrFaust92/bitbucket's data sources have no counterpart yet; the configuration changes name them.
+Data sources hold no state: they move with the configuration's other changes. Six of DrFaust92/bitbucket's data sources have no counterpart yet; the configuration changes name them.
 
 ## Before the move
 
