@@ -75,6 +75,13 @@ func (m providerModel) credential(diags *diag.Diagnostics) (credential client.Cr
 	return credential, kind.describe()
 }
 
+// isOAuthConsumer reports whether credential is an OAuth consumer; nil is none.
+func isOAuthConsumer(credential client.Credential) bool {
+	_, ok := credential.(client.OAuthConsumer)
+
+	return ok
+}
+
 // chosenKind returns the kind of credential the configuration sets, or nil when it sets none or
 // sets one the rule refuses, with the error that says why.
 func (m providerModel) chosenKind(diags *diag.Diagnostics) *credentialKind {

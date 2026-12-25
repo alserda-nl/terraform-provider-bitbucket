@@ -3,11 +3,14 @@ package testacc
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/stretchr/testify/assert"
 
 	"github.com/alserda-nl/go-bitbucket-cloud/fakebitbucket"
 )
@@ -178,6 +181,47 @@ func (kind permissionKind) parentName(scenario string) string {
 // importID is the permission's import id.
 func (kind permissionKind) importID(b *backend, parent, subject string) string {
 	return strings.Join([]string{b.workspace, parent, subject}, "/")
+}
+
+// named is how the provider's messages name the permission of subject on parent.
+func (kind permissionKind) named(b *backend, parent, subject string) string {
+	of, _, _ := strings.Cut(kind.subjectAttribute, "_")
+	on := "repository"
+	if kind.onProject {
+		on = "project"
+	}
+
+	return fmt.Sprintf("permission of %s %s on %s %s/%s", of, subject, on, b.workspace, parent)
+}
+
+// consumerRefusal matches the error with summary that names the OAuth consumer and then the way out.
+func consumerRefusal(summary, wayOut string) *regexp.Regexp {
+	return regexp.MustCompile(fmt.Sprintf(`(?s)%s.*%s.*%s`,
+		wrappedMessage(summary),
+		wrappedMessage("The provider logs in with an OAuth consumer:"),
+		wrappedMessage(wayOut),
+	))
+}
+
+// cannotSetWithAConsumer matches the refusal to create or change a permission with an OAuth consumer.
+func cannotSetWithAConsumer() *regexp.Regexp {
+	return consumerRefusal(
+		"Cannot set a permission with an OAuth consumer",
+		"Set the resource's provider to a provider block that logs in with an API token",
+	)
+}
+
+// assertConsumerOnlyRead checks that the fake's OAuth consumer read permissions and changed none.
+func assertConsumerOnlyRead(t *testing.T, b *backend) {
+	t.Helper()
+	methods := map[string]bool{}
+	for _, request := range b.fake.Requests() {
+		if request.Credential == fakebitbucket.CredentialBearer && strings.Contains(request.Path, "/permissions-config/") {
+			methods[request.Method] = true
+		}
+	}
+
+	assert.Equal(t, map[string]bool{http.MethodGet: true}, methods, "the methods of the consumer's calls to the permissions")
 }
 
 // config returns the provider block, the test's own repository or project named parent and, given

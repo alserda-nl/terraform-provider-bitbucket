@@ -267,6 +267,8 @@ type backend struct {
 	seeded models.Workspace
 	// client reads the workspace for the check that it is empty and for a test's expected values.
 	client *client.Client
+	// consumer says whether the provider blocks log in to the fake with its OAuth consumer.
+	consumer bool
 }
 
 // newBackend returns the test workspace when BITBUCKET_TEST_WORKSPACE is set, with the credential
@@ -615,18 +617,26 @@ func (b *backend) removeParents(made *parents) error {
 func (b *backend) providerBlock(arguments ...string) string {
 	block := "provider \"bitbucket\" {\n"
 	if !b.againstTestWorkspace() {
-		block += fmt.Sprintf(
-			"  endpoint  = %q\n  email     = %q\n  api_token = %q\n  requests_per_second = 0\n",
-			b.fake.URL,
-			fakebitbucket.Email,
-			fakebitbucket.APIToken,
-		)
+		login := fmt.Sprintf("  email     = %q\n  api_token = %q\n", fakebitbucket.Email, fakebitbucket.APIToken)
+		if b.consumer {
+			login = fmt.Sprintf("  oauth_client_id     = %q\n  oauth_client_secret = %q\n", fakebitbucket.OAuthKey, fakebitbucket.OAuthSecret)
+		}
+
+		block += fmt.Sprintf("  endpoint = %q\n%s  requests_per_second = 0\n", b.fake.URL, login)
 	}
 	for _, argument := range arguments {
 		block += "  " + argument + "\n"
 	}
 
 	return block + "}\n"
+}
+
+// asConsumer returns the backend with provider blocks that log in with the fake's OAuth consumer.
+func (b *backend) asConsumer() *backend {
+	consumer := *b
+	consumer.consumer = true
+
+	return &consumer
 }
 
 // endpointBlock returns a provider block that names only the fake's address, for the tests that take

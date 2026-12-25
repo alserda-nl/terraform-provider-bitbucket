@@ -8,20 +8,25 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
 	"github.com/alserda-nl/go-bitbucket-cloud/client"
 	"github.com/alserda-nl/go-bitbucket-cloud/models"
 )
 
+// permissionsGuide is the address of the guide on managing permissions.
+const permissionsGuide = "https://registry.terraform.io/providers/alserda-nl/bitbucket/latest/docs/guides/managing-permissions"
+
 // needsAPIToken is what the permission resources' descriptions say of the login Bitbucket refuses.
-const needsAPIToken = "Bitbucket lets no OAuth consumer grant, change or remove a permission: the guide " +
-	"[Managing permissions](https://registry.terraform.io/providers/alserda-nl/bitbucket/latest/docs/guides/managing-permissions) " +
+const needsAPIToken = "Bitbucket lets no OAuth consumer grant, change or remove a permission, so the provider refuses " +
+	"that in the plan: the guide [Managing permissions](" + permissionsGuide + ") " +
 	"shows a configuration that keeps its OAuth consumer and has an API token for its permissions. "
 
 // permissionFields are the attributes every permission resource has; its model embeds them next to those
@@ -139,9 +144,63 @@ func (r *permissionResource[M, P]) Configure(_ context.Context, req resource.Con
 	r.data = withCredential(req.ProviderData, &resp.Diagnostics)
 }
 
-// ModifyPlan plans the provider's workspace where the configuration leaves it out.
+// ModifyPlan plans the provider's workspace where the configuration leaves it out, and refuses a change
+// Bitbucket does not take from the provider's login.
 func (r *permissionResource[M, P]) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
 	planWorkspace(ctx, r.data, req, resp)
+	if r.data.oauthConsumer && !resp.Diagnostics.HasError() {
+		resp.Diagnostics.Append(r.refuseChange(ctx, resp.Plan, req.State)...)
+	}
+}
+
+// refuseChange returns an error when the plan creates, changes or deletes the permission. It lets a
+// change of only verify and timeouts through, for which the provider sends Bitbucket nothing.
+func (r *permissionResource[M, P]) refuseChange(ctx context.Context, plan tfsdk.Plan, state tfsdk.State) diag.Diagnostics {
+	if plan.Raw.IsNull() {
+		return r.refuseRemoval(ctx, state)
+	}
+
+	unchanged, diags := settingsOnly(ctx, resource.UpdateRequest{Plan: plan, State: state})
+	var permission types.String
+	diags.Append(plan.GetAttribute(ctx, path.Root("permission"), &permission)...)
+
+	// Terraform plans again in the apply, where a permission known only then is refused if it is a new one.
+	if diags.HasError() || unchanged || (permission.IsUnknown() && !state.Raw.IsNull()) {
+		return diags
+	}
+
+	diags.Append(r.refusal(
+		"Cannot set a permission with an OAuth consumer",
+		"Set the resource's provider to a provider block that logs in with an API token",
+	))
+
+	return diags
+}
+
+// refuseRemoval returns the error for a permission the plan deletes. It names the permission, as
+// Terraform names no resource in the error of one that left the configuration.
+func (r *permissionResource[M, P]) refuseRemoval(ctx context.Context, state tfsdk.State) diag.Diagnostics {
+	var stated M
+	diags := state.Get(ctx, &stated)
+	if diags.HasError() {
+		return diags
+	}
+
+	diags.Append(r.refusal(
+		fmt.Sprintf("Cannot remove the %s with an OAuth consumer", r.name(P(&stated).ids())),
+		"Terraform removes a resource with the provider block of its last apply. Give this one a provider block that logs in "+
+			"with an API token, putting it back into the configuration if it is gone, apply that, and then remove it",
+	))
+
+	return diags
+}
+
+// refusal returns the error of a plan that changes a permission with an OAuth consumer.
+func (r *permissionResource[M, P]) refusal(summary, wayOut string) diag.Diagnostic {
+	return diag.NewErrorDiagnostic(summary, fmt.Sprintf(
+		"Bitbucket lets no OAuth consumer grant, change or remove a permission. The provider logs in with %s.\n\n%s, as the guide shows:\n%s",
+		r.data.credential, wayOut, permissionsGuide,
+	))
 }
 
 // Create grants the permission to a user or group Bitbucket answers none for, and refuses one that holds

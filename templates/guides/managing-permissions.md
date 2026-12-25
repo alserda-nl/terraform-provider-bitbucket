@@ -6,10 +6,10 @@ description: |-
 
 # Managing permissions
 
-Four resources grant permissions: `bitbucket_repository_group_permission` and `bitbucket_repository_user_permission` on a repository, `bitbucket_project_group_permission` and `bitbucket_project_user_permission` on a project. Bitbucket takes a change of a permission only from an API token. With an OAuth consumer the plan succeeds and the apply fails with Bitbucket's answer:
+Four resources grant permissions: `bitbucket_repository_group_permission` and `bitbucket_repository_user_permission` on a repository, `bitbucket_project_group_permission` and `bitbucket_project_user_permission` on a project. Bitbucket takes a change of a permission only from an API token, so the provider refuses one in the plan when its provider block logs in with an OAuth consumer:
 
 ```text
-This API is only accessible with the following authentication types: apppassword, session, api_token
+Error: Cannot set a permission with an OAuth consumer
 ```
 
 By [Bitbucket's API documentation](https://developer.atlassian.com/cloud/bitbucket/rest/), nothing else this provider manages refuses an OAuth consumer, so a configuration can keep its consumer for the rest and add an API token for these four. A configuration that logs in with an API token for everything needs no second login: its token needs the scopes under [The API token](#the-api-token) besides its others.
@@ -88,6 +88,14 @@ import {
   id = "acme/website/developers"
 }
 ```
+
+## Removing a permission
+
+Terraform removes a permission with the provider block of its last apply, and with whatever login that block has by then. A permission last applied with the first block therefore needs an apply with the second one before it can go:
+
+1. Set its `provider` to `bitbucket.permissions`. Put the resource back first if it is gone from the configuration.
+2. Apply. The plan shows no changes, but only an apply writes the new provider block into the state. Atlantis counts such a plan as applied, so comment `atlantis apply` there too; HCP Terraform applies it only in a run of the type [Allow empty apply](https://developer.hashicorp.com/terraform/cloud-docs/workspaces/run/modes-and-options).
+3. Remove the resource from the configuration, and apply.
 
 ## In a module
 

@@ -97,6 +97,7 @@ What this provider does differently from DrFaust92/bitbucket 2.57.1, compared fr
 ### The permissions
 
 - **A create does not take over a permission granted outside Terraform:** it stops with the import id. DrFaust92/bitbucket's create is the same write as its update, which replaces the permission.
+- **A change with an OAuth consumer fails at plan time**, as Bitbucket takes one only from an API token; with DrFaust92/bitbucket the apply fails. The guide [Managing permissions](https://registry.terraform.io/providers/alserda-nl/bitbucket/latest/docs/guides/managing-permissions) has a configuration with both logins.
 
 ### `bitbucket_workspace_pipeline_runner` and `bitbucket_repository_pipeline_runner`
 
