@@ -31,7 +31,7 @@ Without a credential every resource and data source refuses to run. Bitbucket an
 
 A consumer logs in as an account of its own, not as the person who made it. Bitbucket refuses that account:
 
-- **A change of a permission** on a repository or project, and **every account's SSH keys**, `bitbucket_user_ssh_key`. Both take an API token.
+- **A change of a permission** on a repository or project, and **every account's SSH keys**, `bitbucket_user_ssh_key`. Both take an API token; with a consumer the plan fails.
 - **An exception in a branch restriction.** Bitbucket answers `bots do not have access` to a `bitbucket_branch_restriction` whose `users` hold the consumer's account. So a `push` restriction stops the consumer's own `bitbucket_commit_file`, a later change of the file included: commit it before the restriction is made, or with an API token whose account the restriction excepts.
 - **Switching Pipelines on, in some workspaces.** `pipelines_enabled = true` then fails with `Two-step verification must be set up for this user`, which Bitbucket asks of [accounts made since July 2021](https://www.atlassian.com/blog/bitbucket/changes-to-bitbucket-pipelines-due-to-crypto-mining-abuse), existing paid teams aside. An API token can do it when its account is older or has two-step verification.
 
