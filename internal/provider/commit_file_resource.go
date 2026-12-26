@@ -106,7 +106,8 @@ func (r *commitFileResource) Schema(ctx context.Context, _ resource.SchemaReques
 				MarkdownDescription: "The branch the file is committed to. Changing it commits the file to the new branch, " +
 					"and leaves it on the old one. Name a branch that `bitbucket_branch` makes by its `name` attribute, so " +
 					"the branch is made first. A branch restriction of the kind `push` refuses the commit unless its " +
-					"`users` hold the credential's account; a `depends_on` on the restriction has an apply change it first.",
+					"`users` hold the credential's account; a `depends_on` on the restriction has an apply change it first. " +
+					"An OAuth consumer's account cannot be one of them: with a consumer, commit the file before the restriction is made.",
 				Required:      true,
 				Validators:    []validator.String{stringvalidator.LengthAtLeast(1)},
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
