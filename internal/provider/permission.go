@@ -19,6 +19,11 @@ import (
 	"github.com/alserda-nl/go-bitbucket-cloud/models"
 )
 
+// needsAPIToken is what the permission resources' descriptions say of the login Bitbucket refuses.
+const needsAPIToken = "Bitbucket lets no OAuth consumer grant, change or remove a permission: the guide " +
+	"[Managing permissions](https://registry.terraform.io/providers/alserda-nl/bitbucket/latest/docs/guides/managing-permissions) " +
+	"shows a configuration that keeps its OAuth consumer and has an API token for its permissions. "
+
 // permissionFields are the attributes every permission resource has; its model embeds them next to those
 // naming its repository or project and its user or group.
 type permissionFields struct {

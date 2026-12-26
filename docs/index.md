@@ -53,12 +53,14 @@ variable "bitbucket_api_token" {
 
 ## Logging in
 
-The provider logs in with one credential:
+A provider block logs in with one credential:
 
-- **An API token** of an Atlassian account: `email` and `api_token`, or `BITBUCKET_EMAIL` and `BITBUCKET_API_TOKEN`. Create one at <https://id.atlassian.com/manage-profile/security/api-tokens>, with the scopes the configuration's resources and data sources need: each one's page names its scopes, such as `read:workspace:bitbucket` for `bitbucket_workspace`.
-- **An OAuth consumer** of a workspace: `oauth_client_id` and `oauth_client_secret`, or `BITBUCKET_OAUTH_CLIENT_ID` and `BITBUCKET_OAUTH_CLIENT_SECRET`. The provider gets an access token with the client credentials grant, and a new one when it expires. An `endpoint` on this machine, such as a test server's, also serves the token; with any other endpoint the token comes from <https://bitbucket.org>.
+- **An API token** of an Atlassian account: `email` and `api_token`, or `BITBUCKET_EMAIL` and `BITBUCKET_API_TOKEN`. Create one at <https://id.atlassian.com/manage-profile/security/api-tokens>, with the scopes the configuration's resources and data sources need: each one's page names its scopes, such as `read:workspace:bitbucket` for `bitbucket_workspace`. It lasts [a year at most](https://support.atlassian.com/atlassian-account/docs/manage-api-tokens-for-your-atlassian-account/).
+- **An OAuth consumer** of a workspace: `oauth_client_id` and `oauth_client_secret`, or `BITBUCKET_OAUTH_CLIENT_ID` and `BITBUCKET_OAUTH_CLIENT_SECRET`. The provider gets an access token with the client credentials grant, and a new one when it expires. An `endpoint` on this machine, such as a test server's, also serves the token; with any other endpoint the token comes from <https://bitbucket.org>. Bitbucket lets an OAuth consumer change no permission on a repository or project, and [warns](https://developer.atlassian.com/cloud/bitbucket/rest/api-group-deployments/#api-repositories-workspace-repo-slug-deploy-keys-post) that any change to a consumer invalidates the deploy keys added with it.
 
 The provider block decides the kind of credential: when it sets an argument of one kind, the environment fills in only an argument of that kind the block leaves out, and the other kind's variables are ignored. A block that sets no credential argument takes one whole credential from the environment.
+
+A configuration can log in with both: the guide [Managing permissions](https://registry.terraform.io/providers/alserda-nl/bitbucket/latest/docs/guides/managing-permissions) has one provider block for the permissions and one for everything else.
 
 Without a credential every resource and data source refuses to run. Bitbucket answers a read without a credential as it answers anyone, so a private project would read as missing.
 
