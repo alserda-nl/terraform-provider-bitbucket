@@ -14,7 +14,7 @@ Error: Cannot set a permission with an OAuth consumer
 
 Bitbucket's own answer, `This API is only accessible with the following authentication types: apppassword, session, api_token`, names two more logins. Neither is one for Terraform: API tokens have [replaced app passwords](https://www.atlassian.com/blog/bitbucket/bitbucket-cloud-enters-phase-2-of-app-password-deprecation), and a session is a browser logged in to bitbucket.org.
 
-By [Bitbucket's API documentation](https://developer.atlassian.com/cloud/bitbucket/rest/), nothing else this provider manages refuses an OAuth consumer, so a configuration can keep its consumer for the rest and add an API token for these four. A configuration that logs in with an API token for everything needs no second login: its token needs the scopes under [The API token](#the-api-token) besides its others.
+A configuration can keep its OAuth consumer for the rest and add an API token for these four. Of the other resources only `bitbucket_user_ssh_key` needs an API token too; [What an OAuth consumer cannot do](https://registry.terraform.io/providers/alserda-nl/bitbucket/latest/docs#what-an-oauth-consumer-cannot-do) lists the smaller limits. A configuration that logs in with an API token for everything needs no second login: its token needs the scopes under [The API token](#the-api-token) besides its others.
 
 ## Two logins in one configuration
 

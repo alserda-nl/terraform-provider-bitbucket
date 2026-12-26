@@ -3,24 +3,21 @@
 page_title: "bitbucket_user_ssh_key Resource - bitbucket"
 subcategory: ""
 description: |-
-  An SSH key of an account, which reaches every repository the account can reach. Bitbucket compares keys without their comment and refuses a key that an account holds, or a repository as a deploy key. An API token needs the scopes read:ssh-key:bitbucket, write:ssh-key:bitbucket and delete:ssh-key:bitbucket.
+  An SSH key of an account, which reaches every repository the account can reach. Bitbucket lets an API token manage only the SSH keys of its own account, and an OAuth consumer none. It compares keys without their comment and refuses a key that an account holds, or a repository as a deploy key. An API token needs the scopes read:ssh-key:bitbucket, write:ssh-key:bitbucket and delete:ssh-key:bitbucket.
 ---
 
 # bitbucket_user_ssh_key (Resource)
 
-An SSH key of an account, which reaches every repository the account can reach. Bitbucket compares keys without their comment and refuses a key that an account holds, or a repository as a deploy key. An API token needs the scopes `read:ssh-key:bitbucket`, `write:ssh-key:bitbucket` and `delete:ssh-key:bitbucket`.
+An SSH key of an account, which reaches every repository the account can reach. Bitbucket lets an API token manage only the SSH keys of its own account, and an OAuth consumer none. It compares keys without their comment and refuses a key that an account holds, or a repository as a deploy key. An API token needs the scopes `read:ssh-key:bitbucket`, `write:ssh-key:bitbucket` and `delete:ssh-key:bitbucket`.
 
 ## Example Usage
 
 ```terraform
-# A laptop's key for the account of jane.doe@example.com, until the end of January 2027.
-data "bitbucket_workspace_members" "jane" {
-  workspace = "acme"
-  emails    = ["jane.doe@example.com"]
-}
+# A laptop's key for the account whose API token the provider logs in with, until the end of January 2027.
+data "bitbucket_current_user" "me" {}
 
 resource "bitbucket_user_ssh_key" "laptop" {
-  user       = one(data.bitbucket_workspace_members.jane.members)
+  user       = data.bitbucket_current_user.me.uuid
   key        = file("${path.module}/laptop.pub")
   label      = "laptop"
   expires_on = "2027-01-31"
@@ -33,7 +30,7 @@ resource "bitbucket_user_ssh_key" "laptop" {
 ### Required
 
 - `key` (String) The public key as an OpenSSH `.pub` file holds it: its type, its base64 and a comment if any, which Bitbucket keeps apart, in `comment`. An RSA key needs at least 2048 bits. A new key makes a new SSH key; a new comment alone changes nothing in Bitbucket. After an import it is the key without its comment.
-- `user` (String) The UUID, in braces and in lowercase, of the account that holds the key, as Bitbucket answers it. Changing it makes a new key.
+- `user` (String) The UUID, in braces and in lowercase, of the account that holds the key, as Bitbucket answers it: the `uuid` of `data.bitbucket_current_user`. Changing it makes a new key.
 
 ### Optional
 
