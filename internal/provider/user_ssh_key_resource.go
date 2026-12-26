@@ -178,8 +178,8 @@ func (r *userSSHKeyResource) Configure(_ context.Context, req resource.Configure
 	r.data = withCredential(req.ProviderData, &resp.Diagnostics)
 }
 
-// ModifyPlan refuses a new expiry in the past, which Bitbucket refuses, and plans the comment of a key
-// whose label changes as unknown, as Bitbucket empties it.
+// ModifyPlan refuses what Bitbucket refuses: a key that an OAuth consumer adds, and a new expiry in the
+// past. It plans the comment of a key whose label changes as unknown, as Bitbucket empties it.
 func (r *userSSHKeyResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
 	if req.Plan.Raw.IsNull() {
 		return
@@ -191,6 +191,14 @@ func (r *userSSHKeyResource) ModifyPlan(ctx context.Context, req resource.Modify
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
+	}
+
+	if state == nil && r.data.oauthConsumer {
+		resp.Diagnostics.Append(r.data.refuseOAuthConsumer(
+			"Cannot add an SSH key with an OAuth consumer",
+			"add, change or remove an account's SSH keys",
+			"Set the resource's provider to a provider block that logs in with an API token of the key's account",
+		))
 	}
 
 	newExpiry := state == nil || !sameExpiry(plan.ExpiresOn, state.ExpiresOn)

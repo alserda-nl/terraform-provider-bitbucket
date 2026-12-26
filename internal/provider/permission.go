@@ -21,9 +21,6 @@ import (
 	"github.com/alserda-nl/go-bitbucket-cloud/models"
 )
 
-// permissionsGuide is the address of the guide on managing permissions.
-const permissionsGuide = "https://registry.terraform.io/providers/alserda-nl/bitbucket/latest/docs/guides/managing-permissions"
-
 // needsAPIToken is what the permission resources' descriptions say of the login Bitbucket refuses.
 const needsAPIToken = "Bitbucket lets no OAuth consumer grant, change or remove a permission, so the provider refuses " +
 	"that in the plan: the guide [Managing permissions](" + permissionsGuide + ") " +
@@ -197,10 +194,7 @@ func (r *permissionResource[M, P]) refuseRemoval(ctx context.Context, state tfsd
 
 // refusal returns the error of a plan that changes a permission with an OAuth consumer.
 func (r *permissionResource[M, P]) refusal(summary, wayOut string) diag.Diagnostic {
-	return diag.NewErrorDiagnostic(summary, fmt.Sprintf(
-		"Bitbucket lets no OAuth consumer grant, change or remove a permission. The provider logs in with %s.\n\n%s, as the guide shows:\n%s",
-		r.data.credential, wayOut, permissionsGuide,
-	))
+	return r.data.refuseOAuthConsumer(summary, "grant, change or remove a permission", wayOut)
 }
 
 // Create grants the permission to a user or group Bitbucket answers none for, and refuses one that holds

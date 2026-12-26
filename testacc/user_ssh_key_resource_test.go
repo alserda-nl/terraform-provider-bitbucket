@@ -219,6 +219,26 @@ func TestUserSSHKey_RefusesAtPlanTimeWhatBitbucketRefuses(t *testing.T) {
 	})
 }
 
+func TestUserSSHKey_RefusesAtPlanTimeToBeAddedByAnOAuthConsumer(t *testing.T) {
+	t.Parallel()
+	b := newFake(t)
+	user := b.loginAccount(t)
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(t),
+		Steps: []resource.TestStep{
+			{
+				Config:   b.asConsumer().userSSHKeyConfig(user, fakebitbucket.NewEd25519Key()),
+				PlanOnly: true,
+				ExpectError: consumerRefusal(
+					"Cannot add an SSH key with an OAuth consumer",
+					"Set the resource's provider to a provider block that logs in with an API token",
+				),
+			},
+		},
+	})
+}
+
 func TestUserSSHKey_IsAddedWithoutALabel(t *testing.T) {
 	t.Parallel()
 	b := newBackend(t)
