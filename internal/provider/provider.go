@@ -103,6 +103,8 @@ type providerData struct {
 	hasCredential bool
 	// credential says which credential the provider took from where, never a value.
 	credential string
+	// oauthConsumer says whether that credential is an OAuth consumer.
+	oauthConsumer bool
 	// workspace is the provider block's, "" without one: the default of every type's own.
 	workspace string
 	// rateLimitTimeout is how long the client waits 429s out.
@@ -256,6 +258,7 @@ func (p *bitbucketProvider) Configure(ctx context.Context, req provider.Configur
 		client:           apiClient,
 		hasCredential:    credential != nil,
 		credential:       description,
+		oauthConsumer:    isOAuthConsumer(credential),
 		workspace:        config.Workspace.ValueString(),
 		rateLimitTimeout: rateLimitTimeout,
 		verify:           verify,
