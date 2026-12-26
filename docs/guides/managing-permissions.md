@@ -1,16 +1,18 @@
 ---
 page_title: "Managing permissions"
 description: |-
-  How one configuration manages permissions on repositories and projects next to everything else, as Bitbucket takes a change of a permission only from an API token.
+  How one configuration manages permissions on repositories and projects next to everything else, as Bitbucket takes no change of a permission from an OAuth consumer.
 ---
 
 # Managing permissions
 
-Four resources grant permissions: `bitbucket_repository_group_permission` and `bitbucket_repository_user_permission` on a repository, `bitbucket_project_group_permission` and `bitbucket_project_user_permission` on a project. Bitbucket takes a change of a permission only from an API token, so the provider refuses one in the plan when its provider block logs in with an OAuth consumer:
+Four resources grant permissions: `bitbucket_repository_group_permission` and `bitbucket_repository_user_permission` on a repository, `bitbucket_project_group_permission` and `bitbucket_project_user_permission` on a project. Bitbucket takes a change of a permission from an API token but not from an OAuth consumer, so the provider refuses one in the plan when its provider block logs in with a consumer:
 
 ```text
 Error: Cannot set a permission with an OAuth consumer
 ```
+
+Bitbucket's own answer, `This API is only accessible with the following authentication types: apppassword, session, api_token`, names two more logins. Neither is one for Terraform: API tokens have [replaced app passwords](https://www.atlassian.com/blog/bitbucket/bitbucket-cloud-enters-phase-2-of-app-password-deprecation), and a session is a browser logged in to bitbucket.org.
 
 By [Bitbucket's API documentation](https://developer.atlassian.com/cloud/bitbucket/rest/), nothing else this provider manages refuses an OAuth consumer, so a configuration can keep its consumer for the rest and add an API token for these four. A configuration that logs in with an API token for everything needs no second login: its token needs the scopes under [The API token](#the-api-token) besides its others.
 
