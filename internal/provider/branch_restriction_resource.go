@@ -215,8 +215,9 @@ func restrictionRuleAttributes() map[string]schema.Attribute {
 		},
 		"users": schema.SetAttribute{
 			MarkdownDescription: fmt.Sprintf("The UUIDs, in braces and lowercase, of the accounts a %s restriction excepts. "+
-				"Bitbucket ignores an account ID, so a restriction would except nobody. A configuration written for "+
-				"DrFaust92/bitbucket must name its accounts by UUID too.", codeList(exceptingKinds)),
+				"Bitbucket ignores an account ID, so a restriction would except nobody, and refuses an OAuth consumer's "+
+				"account with `bots do not have access`. A configuration written for DrFaust92/bitbucket must name its "+
+				"accounts by UUID too.", codeList(exceptingKinds)),
 			Optional:    true,
 			ElementType: types.StringType,
 			Validators:  []validator.Set{setvalidator.ValueStringsAre(accountUUID())},

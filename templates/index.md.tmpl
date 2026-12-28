@@ -16,14 +16,26 @@ It is for Bitbucket Cloud only, not Bitbucket Data Center or Server, and needs T
 
 ## Logging in
 
-The provider logs in with one credential:
+A provider block logs in with one credential:
 
-- **An API token** of an Atlassian account: `email` and `api_token`, or `BITBUCKET_EMAIL` and `BITBUCKET_API_TOKEN`. Create one at <https://id.atlassian.com/manage-profile/security/api-tokens>, with the scopes the configuration's resources and data sources need: each one's page names its scopes, such as `read:workspace:bitbucket` for `bitbucket_workspace`.
-- **An OAuth consumer** of a workspace: `oauth_client_id` and `oauth_client_secret`, or `BITBUCKET_OAUTH_CLIENT_ID` and `BITBUCKET_OAUTH_CLIENT_SECRET`. The provider gets an access token with the client credentials grant, and a new one when it expires. An `endpoint` on this machine, such as a test server's, also serves the token; with any other endpoint the token comes from <https://bitbucket.org>.
+- **An API token** of an Atlassian account: `email` and `api_token`, or `BITBUCKET_EMAIL` and `BITBUCKET_API_TOKEN`. Create one at <https://id.atlassian.com/manage-profile/security/api-tokens>, with the scopes the configuration's resources and data sources need: each one's page names its scopes, such as `read:workspace:bitbucket` for `bitbucket_workspace`. It lasts [a year at most](https://support.atlassian.com/atlassian-account/docs/manage-api-tokens-for-your-atlassian-account/).
+- **An OAuth consumer** of a workspace, which some of Bitbucket's settings pages call an OAuth client: `oauth_client_id` and `oauth_client_secret`, or `BITBUCKET_OAUTH_CLIENT_ID` and `BITBUCKET_OAUTH_CLIENT_SECRET`. The provider gets an access token with the client credentials grant, and a new one when it expires. An `endpoint` on this machine, such as a test server's, also serves the token; with any other endpoint the token comes from <https://bitbucket.org>. It can do less than an API token: see [What an OAuth consumer cannot do](#what-an-oauth-consumer-cannot-do).
 
 The provider block decides the kind of credential: when it sets an argument of one kind, the environment fills in only an argument of that kind the block leaves out, and the other kind's variables are ignored. A block that sets no credential argument takes one whole credential from the environment.
 
+A configuration can log in with both: the guide [Managing permissions](https://registry.terraform.io/providers/alserda-nl/bitbucket/latest/docs/guides/managing-permissions) has one provider block for the permissions and one for everything else.
+
 Without a credential every resource and data source refuses to run. Bitbucket answers a read without a credential as it answers anyone, so a private project would read as missing.
+
+### What an OAuth consumer cannot do
+
+A consumer logs in as an account of its own, not as the person who made it. Bitbucket refuses that account:
+
+- **A change of a permission** on a repository or project, and **every account's SSH keys**, `bitbucket_user_ssh_key`. Both take an API token.
+- **An exception in a branch restriction.** Bitbucket answers `bots do not have access` to a `bitbucket_branch_restriction` whose `users` hold the consumer's account. So a `push` restriction stops the consumer's own `bitbucket_commit_file`, a later change of the file included: commit it before the restriction is made, or with an API token whose account the restriction excepts.
+- **Switching Pipelines on, in some workspaces.** `pipelines_enabled = true` then fails with `Two-step verification must be set up for this user`, which Bitbucket asks of [accounts made since July 2021](https://www.atlassian.com/blog/bitbucket/changes-to-bitbucket-pipelines-due-to-crypto-mining-abuse), existing paid teams aside. An API token can do it when its account is older or has two-step verification.
+
+Atlassian also [warns](https://developer.atlassian.com/cloud/bitbucket/rest/api-group-deployments/#api-repositories-workspace-repo-slug-deploy-keys-post) that any change to a consumer invalidates the deploy keys added with it.
 
 ## The workspace
 

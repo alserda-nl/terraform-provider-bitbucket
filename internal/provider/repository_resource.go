@@ -259,7 +259,8 @@ func repositorySettings() map[string]schema.Attribute {
 			MarkdownDescription: "Whether Pipelines builds run in the repository. False by default. Switching them on in a " +
 				"repository without deployment environments makes Bitbucket add the hidden environments Test, Staging and " +
 				"Production a few seconds later, which a `bitbucket_deployment_environment` of that name and type takes over, " +
-				"whatever the name's case.",
+				"whatever the name's case. In some workspaces Bitbucket refuses an OAuth consumer that switches " +
+				"them on: `Two-step verification must be set up for this user`.",
 			Optional: true,
 			Computed: true,
 			Default:  booldefault.StaticBool(false),

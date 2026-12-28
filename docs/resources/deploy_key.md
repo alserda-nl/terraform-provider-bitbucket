@@ -3,12 +3,12 @@
 page_title: "bitbucket_deploy_key Resource - bitbucket"
 subcategory: ""
 description: |-
-  An SSH key added to one repository. Bitbucket changes nothing of a deploy key, so a new key or label makes a new one, and it compares keys without their comment: a repository takes a key once. An API token needs the scopes admin:repository:bitbucket, write:ssh-key:bitbucket and delete:ssh-key:bitbucket.
+  An SSH key added to one repository. Bitbucket changes nothing of a deploy key, so a new key or label makes a new one, and it compares keys without their comment: a repository takes a key once. Bitbucket's API documentation https://developer.atlassian.com/cloud/bitbucket/rest/api-group-deployments/#api-repositories-workspace-repo-slug-deploy-keys-post warns that any change to an OAuth consumer invalidates the deploy keys added with it. An API token needs the scopes admin:repository:bitbucket, write:ssh-key:bitbucket and delete:ssh-key:bitbucket.
 ---
 
 # bitbucket_deploy_key (Resource)
 
-An SSH key added to one repository. Bitbucket changes nothing of a deploy key, so a new key or label makes a new one, and it compares keys without their comment: a repository takes a key once. An API token needs the scopes `admin:repository:bitbucket`, `write:ssh-key:bitbucket` and `delete:ssh-key:bitbucket`.
+An SSH key added to one repository. Bitbucket changes nothing of a deploy key, so a new key or label makes a new one, and it compares keys without their comment: a repository takes a key once. [Bitbucket's API documentation](https://developer.atlassian.com/cloud/bitbucket/rest/api-group-deployments/#api-repositories-workspace-repo-slug-deploy-keys-post) warns that any change to an OAuth consumer invalidates the deploy keys added with it. An API token needs the scopes `admin:repository:bitbucket`, `write:ssh-key:bitbucket` and `delete:ssh-key:bitbucket`.
 
 ## Example Usage
 
