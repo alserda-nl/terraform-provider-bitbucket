@@ -8,6 +8,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
+	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 	"github.com/stretchr/testify/require"
 
 	"github.com/alserda-nl/go-bitbucket-cloud/fakebitbucket"
@@ -323,6 +324,149 @@ func TestGroupPermissions_RefuseAGroupThatDoesNotExist(t *testing.T) {
 			})
 		})
 	}
+}
+
+func TestPermissions_RefuseAtPlanTimeToBeChangedByAnOAuthConsumer(t *testing.T) {
+	t.Parallel()
+
+	for _, kind := range permissionKinds() {
+		t.Run(kind.resourceType, func(t *testing.T) {
+			t.Parallel()
+			b := newFake(t)
+			p := b.parents(t)
+			parent := kind.parentName("login")
+			subject, other := kind.subject(t, b), kind.subject(t, b)
+			granted := kind.config(b, p, parent, kind.grant(subject, models.PermissionRead)...)
+			consumerConfig := func(arguments ...string) string {
+				return kind.config(b.asConsumer(), p, parent, arguments...)
+			}
+
+			resource.Test(t, resource.TestCase{
+				ProtoV6ProviderFactories: factories(t),
+				Steps: []resource.TestStep{
+					{
+						Config:      consumerConfig(kind.grant(subject, models.PermissionRead)...),
+						PlanOnly:    true,
+						ExpectError: cannotSetWithAConsumer(),
+					},
+					{
+						Config: granted,
+					},
+					{
+						// The consumer may read the permission, so a plan that changes nothing goes through.
+						Config: consumerConfig(kind.grant(subject, models.PermissionRead)...),
+						ConfigPlanChecks: resource.ConfigPlanChecks{
+							PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
+						},
+					},
+					{
+						// Bitbucket holds no verify, so its change sends nothing.
+						Config: consumerConfig(append(kind.grant(subject, models.PermissionRead), "verify = { max_attempts = 4 }")...),
+						ConfigPlanChecks: resource.ConfigPlanChecks{
+							PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(kind.address(), plancheck.ResourceActionUpdate)},
+						},
+					},
+					{
+						Config:      consumerConfig(kind.grant(subject, models.PermissionAdmin)...),
+						PlanOnly:    true,
+						ExpectError: cannotSetWithAConsumer(),
+					},
+					{
+						Config:      consumerConfig(kind.grant(other, models.PermissionRead)...),
+						PlanOnly:    true,
+						ExpectError: cannotSetWithAConsumer(),
+					},
+					{
+						// Terraform names no resource in the error of one that left the configuration.
+						Config:   consumerConfig(),
+						PlanOnly: true,
+						ExpectError: consumerRefusal(
+							fmt.Sprintf("Cannot remove the %s with an OAuth consumer", kind.named(b, parent, subject)),
+							"Terraform removes a resource with the provider block of its last apply.",
+						),
+					},
+					{
+						Config: granted,
+					},
+				},
+			})
+
+			assertConsumerOnlyRead(t, b)
+		})
+	}
+}
+
+func TestPermissions_RefuseInTheApplyAChangeByAnOAuthConsumerThatThePlanCouldNotSee(t *testing.T) {
+	t.Parallel()
+	b := newFake(t)
+	p := b.parents(t)
+	kind := permissionKinds()[0]
+	parent := kind.parentName("unknown")
+	subject := kind.subject(t, b)
+	// Any change of the input makes terraform_data's whole output unknown until the apply.
+	config := func(b *backend, permission, note string) string {
+		return kind.config(b, p, parent,
+			fmt.Sprintf("%s = %q", kind.subjectAttribute, subject),
+			"permission = terraform_data.level.output.permission",
+		) + namedResourceBlock("terraform_data", "level", fmt.Sprintf("input = { permission = %q, note = %q }", permission, note))
+	}
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(t),
+		Steps: []resource.TestStep{
+			{
+				// A create is a change, whatever the permission turns out to be.
+				Config:      config(b.asConsumer(), models.PermissionRead, "new"),
+				PlanOnly:    true,
+				ExpectError: cannotSetWithAConsumer(),
+			},
+			{
+				Config: config(b, models.PermissionRead, "first"),
+			},
+			{
+				Config: config(b.asConsumer(), models.PermissionRead, "second"),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{plancheck.ExpectUnknownValue(kind.address(), tfjsonpath.New("permission"))},
+				},
+			},
+			{
+				Config:      config(b.asConsumer(), models.PermissionAdmin, "third"),
+				ExpectError: regexp.MustCompile(fmt.Sprintf("(?s)Error running apply:.*%s", cannotSetWithAConsumer())),
+			},
+			{
+				Config: config(b, models.PermissionRead, "fourth"),
+			},
+		},
+	})
+
+	assertConsumerOnlyRead(t, b)
+}
+
+func TestPermissions_RefuseAnOAuthConsumerFromTheEnvironment(t *testing.T) {
+	setEnvironment(t, map[string]string{
+		"BITBUCKET_EMAIL":               "",
+		"BITBUCKET_API_TOKEN":           "",
+		"BITBUCKET_OAUTH_CLIENT_ID":     fakebitbucket.OAuthKey,
+		"BITBUCKET_OAUTH_CLIENT_SECRET": fakebitbucket.OAuthSecret,
+	})
+	b := newFake(t)
+	kind := permissionKinds()[0]
+	arguments := append(
+		[]string{fmt.Sprintf("workspace = %q", b.workspace), `repository = "website"`},
+		kind.grant(kind.subject(t, b), models.PermissionRead)...,
+	)
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(t),
+		Steps: []resource.TestStep{
+			{
+				Config:   b.endpointBlock() + resourceBlock(kind.resourceType, arguments...),
+				PlanOnly: true,
+				ExpectError: wrappedMessage("The provider logs in with an OAuth consumer: oauth_client_id from " +
+					"BITBUCKET_OAUTH_CLIENT_ID, oauth_client_secret from BITBUCKET_OAUTH_CLIENT_SECRET."),
+			},
+		},
+	})
 }
 
 func TestPermissions_RefuseAtPlanTimeWhatBitbucketRefuses(t *testing.T) {

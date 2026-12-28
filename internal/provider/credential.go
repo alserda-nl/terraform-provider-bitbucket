@@ -75,6 +75,26 @@ func (m providerModel) credential(diags *diag.Diagnostics) (credential client.Cr
 	return credential, kind.describe()
 }
 
+// isOAuthConsumer reports whether credential is an OAuth consumer; nil is none.
+func isOAuthConsumer(credential client.Credential) bool {
+	_, ok := credential.(client.OAuthConsumer)
+
+	return ok
+}
+
+// permissionsGuide is the address of the guide on managing permissions, which shows two logins in one
+// configuration.
+const permissionsGuide = "https://registry.terraform.io/providers/alserda-nl/bitbucket/latest/docs/guides/managing-permissions"
+
+// refuseOAuthConsumer returns the error of a plan with something Bitbucket lets no OAuth consumer do,
+// such as "add an SSH key". The way out is a sentence without its period.
+func (d *providerData) refuseOAuthConsumer(summary, refused, wayOut string) diag.Diagnostic {
+	return diag.NewErrorDiagnostic(summary, fmt.Sprintf(
+		"Bitbucket lets no OAuth consumer %s. The provider logs in with %s.\n\n%s, as the guide shows:\n%s",
+		refused, d.credential, wayOut, permissionsGuide,
+	))
+}
+
 // chosenKind returns the kind of credential the configuration sets, or nil when it sets none or
 // sets one the rule refuses, with the error that says why.
 func (m providerModel) chosenKind(diags *diag.Diagnostics) *credentialKind {

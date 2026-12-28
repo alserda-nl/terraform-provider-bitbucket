@@ -3,12 +3,12 @@
 page_title: "bitbucket_user_ssh_key Resource - bitbucket"
 subcategory: ""
 description: |-
-  An SSH key of an account, which reaches every repository the account can reach. Bitbucket lets an API token manage only the SSH keys of its own account, and an OAuth consumer none. It compares keys without their comment and refuses a key that an account holds, or a repository as a deploy key. An API token needs the scopes read:ssh-key:bitbucket, write:ssh-key:bitbucket and delete:ssh-key:bitbucket.
+  An SSH key of an account, which reaches every repository the account can reach. Bitbucket lets an API token manage only the SSH keys of its own account, and an OAuth consumer none: with one the plan fails. It compares keys without their comment and refuses a key that an account holds, or a repository as a deploy key. An API token needs the scopes read:ssh-key:bitbucket, write:ssh-key:bitbucket and delete:ssh-key:bitbucket.
 ---
 
 # bitbucket_user_ssh_key (Resource)
 
-An SSH key of an account, which reaches every repository the account can reach. Bitbucket lets an API token manage only the SSH keys of its own account, and an OAuth consumer none. It compares keys without their comment and refuses a key that an account holds, or a repository as a deploy key. An API token needs the scopes `read:ssh-key:bitbucket`, `write:ssh-key:bitbucket` and `delete:ssh-key:bitbucket`.
+An SSH key of an account, which reaches every repository the account can reach. Bitbucket lets an API token manage only the SSH keys of its own account, and an OAuth consumer none: with one the plan fails. It compares keys without their comment and refuses a key that an account holds, or a repository as a deploy key. An API token needs the scopes `read:ssh-key:bitbucket`, `write:ssh-key:bitbucket` and `delete:ssh-key:bitbucket`.
 
 ## Example Usage
 

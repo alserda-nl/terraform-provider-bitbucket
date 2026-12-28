@@ -94,8 +94,9 @@ func (r *userSSHKeyResource) Metadata(_ context.Context, _ resource.MetadataRequ
 func (r *userSSHKeyResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "An SSH key of an account, which reaches every repository the account can reach. Bitbucket " +
-			"lets an API token manage only the SSH keys of its own account, and an OAuth consumer none. It compares keys " +
-			"without their comment and refuses a key that an account holds, or a repository as a deploy key. " +
+			"lets an API token manage only the SSH keys of its own account, and an OAuth consumer none: with one the plan " +
+			"fails. It compares keys without their comment and refuses a key that an account holds, or a repository as " +
+			"a deploy key. " +
 			"An API token needs the scopes `read:ssh-key:bitbucket`, `write:ssh-key:bitbucket` and `delete:ssh-key:bitbucket`.",
 		Version: schemaVersion,
 		Attributes: withSettings(ctx, map[string]schema.Attribute{
@@ -179,8 +180,8 @@ func (r *userSSHKeyResource) Configure(_ context.Context, req resource.Configure
 	r.data = withCredential(req.ProviderData, &resp.Diagnostics)
 }
 
-// ModifyPlan refuses a new expiry in the past, which Bitbucket refuses, and plans the comment of a key
-// whose label changes as unknown, as Bitbucket empties it.
+// ModifyPlan refuses what Bitbucket refuses: a key that an OAuth consumer adds, and a new expiry in the
+// past. It plans the comment of a key whose label changes as unknown, as Bitbucket empties it.
 func (r *userSSHKeyResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
 	if req.Plan.Raw.IsNull() {
 		return
@@ -192,6 +193,14 @@ func (r *userSSHKeyResource) ModifyPlan(ctx context.Context, req resource.Modify
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
+	}
+
+	if state == nil && r.data.oauthConsumer {
+		resp.Diagnostics.Append(r.data.refuseOAuthConsumer(
+			"Cannot add an SSH key with an OAuth consumer",
+			"add, change or remove an account's SSH keys",
+			"Set the resource's provider to a provider block that logs in with an API token of the key's account",
+		))
 	}
 
 	newExpiry := state == nil || !sameExpiry(plan.ExpiresOn, state.ExpiresOn)
