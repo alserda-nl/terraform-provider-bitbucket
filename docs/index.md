@@ -99,6 +99,14 @@ A plan or apply that seems to hang may be waiting. With `TF_LOG_PROVIDER=WARN` s
 - `burst`: set a lower `requests_per_second`, or find out what else calls Bitbucket as the same account.
 - `hourly`: let the run go on, or stop it and run it again once the allowance has refilled.
 
+## When Bitbucket gives no answer
+
+A plan reads every object, and the connection of one of its many requests can break, with `connection reset by peer` for instance.
+
+- **A read is tried again**, as after a 500, 502, 503 or 504: at most 3 times, about 0.2, 0.4 and 0.8 seconds after the attempt before. So is the request for an OAuth token. When the last attempt gets no answer either, the plan fails with an error such as `attempt 4: read tcp ...: connection reset by peer`, and no other request is tried again after no answer until Bitbucket answers one.
+- **An attempt that gets no answer can take a minute to end**: about 30 seconds when its connection went silent, 60 when Bitbucket keeps the connection but does not answer. A plan that seems to hang may be waiting for one. `TF_LOG_PROVIDER=WARN` shows each such attempt once it ended, also when a later one got its answer.
+- **A create, update or delete is not sent again**, as Bitbucket may have done the work or still be doing it: the apply fails with the error. After a create, look in Bitbucket before the next apply. When the object is there, that apply fails for most types and names the import id to use, but it makes a webhook, a pipeline schedule or a known host a second time.
+
 ## The log
 
 `TF_LOG_PROVIDER=DEBUG` shows the provider's log. Each attempt of a request to Bitbucket, a token request included, writes a line with its method, path, status, attempt and duration, but never its query, a header or a body; an attempt that got no answer names its error instead of a status. An attempt without an answer, a 429, or a 5xx other than 501 shows at `WARN`, any other at `DEBUG`. One line at `INFO`, `bitbucket client configured`, says which endpoint and OAuth token address the provider calls, how many requests it sends a second at most, how long it waits a 429 out, and which credential it took from where, never a value.

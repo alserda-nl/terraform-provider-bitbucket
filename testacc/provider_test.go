@@ -319,6 +319,52 @@ func TestProvider_AWaitAfterA429EndsWithTheResourcesTimeout(t *testing.T) {
 	})
 }
 
+func TestProvider_APlanGetsThroughBrokenConnections(t *testing.T) {
+	t.Parallel()
+	b := newFake(t)
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(t),
+		Steps: []resource.TestStep{
+			{
+				// The read's fourth and last attempt is the first with an answer.
+				PreConfig: func() { b.fake.DropNext(3) },
+				Config:    b.providerBlock(noWaits) + workspaceConfig,
+				Check:     resource.TestCheckResourceAttr("data.bitbucket_workspace.test", "slug", "acme"),
+			},
+			{
+				PreConfig:   func() { b.fake.DropNext(4) },
+				Config:      b.providerBlock(noWaits) + workspaceConfig,
+				ExpectError: wrappedMessage("GET /2.0/workspaces/acme: attempt 4:"),
+			},
+		},
+	})
+}
+
+func TestProvider_ACreateWhoseConnectionBreaksIsNotSentAgain(t *testing.T) {
+	t.Parallel()
+	b := newFake(t)
+	p := b.parents(t)
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(t),
+		Steps: []resource.TestStep{
+			{
+				PreConfig: func() { b.fake.DropNext(1) },
+				Config: b.providerBlock(noWaits) + resourceBlock("bitbucket_repository_variable",
+					fmt.Sprintf("workspace = %q", b.workspace),
+					fmt.Sprintf("repository = %q", p.repository),
+					`key = "SENT_ONCE"`,
+					`value = "x"`,
+				),
+				ExpectError: wrappedMessage("connection reset by peer"),
+			},
+		},
+	})
+
+	assert.Equal(t, 1, b.sentCreates())
+}
+
 func TestProvider_ManyCreatesAtOnceRideOutARateLimit(t *testing.T) {
 	t.Parallel()
 	b := newFake(t)
