@@ -172,11 +172,13 @@ func TestUserPermissions_TakeOverTheCreatorsAdminByImport(t *testing.T) {
 				ProtoV6ProviderFactories: factories(t),
 				Steps: []resource.TestStep{
 					{
-						// The creator holds admin, which a read right after the create can still miss.
 						Config: kind.config(b, p, parent),
-						Check:  kind.holds(b, parent, me, models.PermissionAdmin),
 					},
 					{
+						// Bitbucket leaves a new repository's creator without admin now and then.
+						PreConfig: func() {
+							require.NoError(t, kind.write(t.Context(), b, parent, me, models.PermissionAdmin))
+						},
 						Config:      kind.config(b, p, parent, kind.grant(me, models.PermissionAdmin)...),
 						ExpectError: alreadyGranted(importID, models.PermissionAdmin),
 					},
