@@ -101,10 +101,11 @@ A plan or apply that seems to hang may be waiting. With `TF_LOG_PROVIDER=WARN` s
 
 ## When Bitbucket gives no answer
 
-A plan reads every object, and one of its many requests can break off on its own, with `connection reset by peer` for instance.
+A plan reads every object, and the connection of one of its many requests can break, with `connection reset by peer` for instance.
 
-- **A read is tried again**, as after a 500, 502, 503 or 504: at most 3 times, after about 0.2, 0.4 and 0.8 seconds. So is the request for an OAuth token. When the last attempt gets no answer either, the plan fails with an error such as `attempt 4: read tcp ...: connection reset by peer`.
-- **A create, update or delete is not sent again**, as Bitbucket may have done the work or still be doing it: the apply fails with the error. When it was a create, look in Bitbucket before the next apply. An object that is there is not in the state, so Terraform would create it once more; import it instead.
+- **A read is tried again**, as after a 500, 502, 503 or 504: at most 3 times, about 0.2, 0.4 and 0.8 seconds after the attempt before. So is the request for an OAuth token. When the last attempt gets no answer either, the plan fails with an error such as `attempt 4: read tcp ...: connection reset by peer`, and no other request is tried again after no answer until Bitbucket answers one.
+- **An attempt that gets no answer can take a minute to end**: about 30 seconds when its connection went silent, 60 when Bitbucket keeps the connection but does not answer. A plan that seems to hang may be waiting for one. `TF_LOG_PROVIDER=WARN` shows each such attempt once it ended, also when a later one got its answer.
+- **A create, update or delete is not sent again**, as Bitbucket may have done the work or still be doing it: the apply fails with the error. After a create, look in Bitbucket before the next apply. When the object is there, that apply fails for most types and names the import id to use, but it makes a webhook, a pipeline schedule or a known host a second time.
 
 ## The log
 
