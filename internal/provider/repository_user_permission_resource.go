@@ -43,10 +43,10 @@ func newRepositoryUserPermissionResource() resource.Resource {
 			parent:   "repository",
 			description: "A user's explicit permission on a repository; the user must be a member of the workspace. A create refuses a " +
 				"user who holds an explicit permission there already, granted outside Terraform, and names its import id. " +
-				"Bitbucket gives a repository's creator an explicit `admin` permission on it, so the account that made the " +
-				"repository is imported, not created. Bitbucket answers `none` for a user without an explicit permission: an " +
-				"import of such a user is refused, and a permission removed outside Terraform shows in the next plan, which " +
-				"grants it again. " + needsAPIToken +
+				"Bitbucket usually gives a repository's creator an explicit `admin` permission on it, which is then imported, " +
+				"not created; when Bitbucket leaves it out, a create grants the configured one. Bitbucket answers `none` for a " +
+				"user without an explicit permission: an import of such a user is refused, and a permission removed outside " +
+				"Terraform shows in the next plan, which grants it again. " + needsAPIToken +
 				"An API token needs the scope `read:repository:bitbucket` to read, and " +
 				"`admin:repository:bitbucket` with `write:permission:bitbucket` to grant or change a permission and with " +
 				"`delete:permission:bitbucket` to remove one.",

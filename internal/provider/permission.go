@@ -16,6 +16,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-log/tflog"
 
 	"github.com/alserda-nl/go-bitbucket-cloud/client"
 	"github.com/alserda-nl/go-bitbucket-cloud/models"
@@ -51,6 +52,9 @@ type permissionAnswer struct {
 	permission string
 	// accountID is the user's Atlassian account ID; a group's answer has none.
 	accountID string
+	// equalsDefault says a group's permission on a repository equals its default, which Bitbucket gives it
+	// on each new repository. The answer does not say whether somebody granted it.
+	equalsDefault bool
 }
 
 // userSubject is the user a user permission is of.
@@ -197,8 +201,8 @@ func (r *permissionResource[M, P]) refusal(summary, wayOut string) diag.Diagnost
 	return r.data.refuseOAuthConsumer(summary, "grant, change or remove a permission", wayOut)
 }
 
-// Create grants the permission to a user or group Bitbucket answers none for, and refuses one that holds
-// another, as an object already there.
+// Create grants the permission to a user or group Bitbucket answers none for, and takes over a group's
+// default on a repository. It refuses any other permission, as an object already there.
 func (r *permissionResource[M, P]) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	var plan M
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
@@ -235,15 +239,23 @@ func (r *permissionResource[M, P]) Create(ctx context.Context, req resource.Crea
 	case err != nil:
 		resp.Diagnostics.Append(callError(summary, err, r.data.credential))
 		return
-	case held.permission != models.PermissionNone:
+	case held.permission != models.PermissionNone && !held.equalsDefault:
 		resp.Diagnostics.Append(r.kind.importID.alreadyThere(fmt.Sprintf("%s: %s", r.name(ids), held.permission), ids...))
 		return
 	}
 
-	written, err := r.kind.write(ctx, r.data.client, ids, fields.Permission.ValueString())
+	written, err := r.grant(ctx, ids, held, fields.Permission.ValueString())
 	if err != nil {
 		resp.Diagnostics.Append(callError(summary, err, r.data.credential))
 		return
+	}
+
+	if held.equalsDefault {
+		tflog.Info(ctx, "took over a permission equal to the group's default", map[string]any{
+			"import_id":  r.kind.importID.of(ids...),
+			"held":       held.permission,
+			"configured": fields.Permission.ValueString(),
+		})
 	}
 
 	resp.Diagnostics.Append(r.readBack(ctx, model, written)...)
@@ -359,6 +371,16 @@ func (r *permissionResource[M, P]) importForm() importID {
 	return r.kind.importID
 }
 
+// grant writes permission unless held is that permission already, as a grant can e-mail everyone with
+// access to the repository: https://jira.atlassian.com/browse/BCLOUD-24211.
+func (r *permissionResource[M, P]) grant(ctx context.Context, ids []string, held permissionAnswer, permission string) (permissionAnswer, error) {
+	if held.permission == permission {
+		return held, nil
+	}
+
+	return r.kind.write(ctx, r.data.client, ids, permission)
+}
+
 // readBack reads the permission back after a write until Bitbucket answers it as configured, and takes
 // what the last answer adds, or written's when no read answered.
 func (r *permissionResource[M, P]) readBack(ctx context.Context, model P, written permissionAnswer) diag.Diagnostics {
@@ -449,6 +471,21 @@ func groupAnswer(permission *models.GroupPermission, err error) (permissionAnswe
 	}
 
 	return permissionAnswer{permission: permission.Permission}, nil
+}
+
+// repositoryGroupAnswer is groupAnswer that also compares the permission with the group's default, which
+// Bitbucket gives on a new repository and on no project.
+func repositoryGroupAnswer(permission *models.GroupPermission, err error) (permissionAnswer, error) {
+	answer, err := groupAnswer(permission, err)
+	if err != nil {
+		return permissionAnswer{}, err
+	}
+
+	// Bitbucket answers null for a group without a default, which is empty here.
+	byDefault := permission.Group.DefaultPermission
+	answer.equalsDefault = byDefault != "" && answer.permission == byDefault
+
+	return answer, nil
 }
 
 // repositoryPermissions are the permissions a repository takes.

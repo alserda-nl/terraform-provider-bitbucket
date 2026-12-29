@@ -41,10 +41,13 @@ func newRepositoryGroupPermissionResource() resource.Resource {
 			typeName: repositoryGroupPermissionType,
 			subject:  "group",
 			parent:   "repository",
-			description: "A group's explicit permission on a repository. A create refuses a group that holds an explicit permission " +
-				"there already, granted outside Terraform, and names its import id. Bitbucket answers `none` for a group " +
-				"without one: an import of such a group is refused, and a permission removed outside Terraform shows in the " +
-				"next plan, which grants it again. According to " +
+			description: "A group's explicit permission on a repository. A create takes over a permission equal to the group's " +
+				"default, which Bitbucket gives the group on each new repository, so one apply can make a repository and set " +
+				"a group's permission on it. It refuses a group that holds another explicit permission there already, granted " +
+				"outside Terraform, and names its import id. Bitbucket answers `none` for a group without one: an import of " +
+				"such a group is refused, and a permission removed outside Terraform shows in the next plan, which grants it " +
+				"again. Rename the resource with a `moved` block and leave `create_before_destroy` off it: otherwise the new " +
+				"resource can take over the permission that Terraform then removes with the old one. According to " +
 				"[an open Atlassian issue](https://jira.atlassian.com/browse/BCLOUD-24211), Bitbucket e-mails everyone with " +
 				"access to the repository each time a group's permission is granted or changed. " + needsAPIToken + "An API token needs the scope `read:repository:bitbucket` to read, and " +
 				"`admin:repository:bitbucket` with `write:permission:bitbucket` to grant or change a permission and with " +
@@ -65,10 +68,10 @@ func newRepositoryGroupPermissionResource() resource.Resource {
 				drfaust92: "workspace:repo_slug:group_slug",
 			},
 			read: func(ctx context.Context, c *client.Client, ids []string) (permissionAnswer, error) {
-				return groupAnswer(c.Repositories.GetGroupPermission(ctx, ids[0], ids[1], ids[2]))
+				return repositoryGroupAnswer(c.Repositories.GetGroupPermission(ctx, ids[0], ids[1], ids[2]))
 			},
 			write: func(ctx context.Context, c *client.Client, ids []string, permission string) (permissionAnswer, error) {
-				return groupAnswer(c.Repositories.UpdateGroupPermission(ctx, ids[0], ids[1], ids[2], permission))
+				return repositoryGroupAnswer(c.Repositories.UpdateGroupPermission(ctx, ids[0], ids[1], ids[2], permission))
 			},
 			remove: func(ctx context.Context, c *client.Client, ids []string) error {
 				return c.Repositories.DeleteGroupPermission(ctx, ids[0], ids[1], ids[2])

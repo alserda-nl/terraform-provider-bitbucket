@@ -82,7 +82,11 @@ check "permissions_token" {
 
 ## Permissions that exist already
 
-A create refuses a group or a user that holds an explicit permission there already, and names its import id. An `import` block needs no `provider`, as it takes the login of the resource it imports to:
+Bitbucket gives a group [its default permission](https://support.atlassian.com/bitbucket-cloud/docs/organize-workspace-members-into-groups/) on every new repository by itself. `bitbucket_repository_group_permission` takes that permission over, so one apply can make a repository and set a group's permission on it, a lower one too. It also takes over a permission of that level that somebody granted, as Bitbucket's answer does not say which of the two it is.
+
+That includes a permission the configuration granted itself. So rename a `bitbucket_repository_group_permission` with a `moved` block, and leave `create_before_destroy` off it: otherwise the new resource can take over the permission that Terraform then removes with the old one.
+
+A create refuses a group or a user that holds any other explicit permission there already, and names its import id. An `import` block needs no `provider`, as it takes the login of the resource it imports to:
 
 ```terraform
 import {
@@ -98,6 +102,8 @@ Terraform removes a permission with the provider block of its last apply, and wi
 1. Set its `provider` to `bitbucket.permissions`. Put the resource back first if it is gone from the configuration.
 2. Apply. The plan shows no changes, but only an apply writes the new provider block into the state. Atlantis counts such a plan as applied, so comment `atlantis apply` there too; HCP Terraform applies it only in a run of the type [Allow empty apply](https://developer.hashicorp.com/terraform/cloud-docs/workspaces/run/modes-and-options).
 3. Remove the resource from the configuration, and apply.
+
+The group or the user is left without an explicit permission. A group does not get its default back, as Bitbucket gives that on a new repository only.
 
 ## In a module
 
