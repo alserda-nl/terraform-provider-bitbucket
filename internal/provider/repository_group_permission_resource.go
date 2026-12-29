@@ -46,7 +46,8 @@ func newRepositoryGroupPermissionResource() resource.Resource {
 				"a group's permission on it. It refuses a group that holds another explicit permission there already, granted " +
 				"outside Terraform, and names its import id. Bitbucket answers `none` for a group without one: an import of " +
 				"such a group is refused, and a permission removed outside Terraform shows in the next plan, which grants it " +
-				"again. According to " +
+				"again. Rename the resource with a `moved` block and leave `create_before_destroy` off it: otherwise the new " +
+				"resource can take over the permission that Terraform then removes with the old one. According to " +
 				"[an open Atlassian issue](https://jira.atlassian.com/browse/BCLOUD-24211), Bitbucket e-mails everyone with " +
 				"access to the repository each time a group's permission is granted or changed. " + needsAPIToken + "An API token needs the scope `read:repository:bitbucket` to read, and " +
 				"`admin:repository:bitbucket` with `write:permission:bitbucket` to grant or change a permission and with " +
