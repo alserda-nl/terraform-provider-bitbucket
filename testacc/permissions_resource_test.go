@@ -337,6 +337,29 @@ func TestRepositoryGroupPermission_TakesOverTheGroupsDefaultOnANewRepository(t *
 	}
 }
 
+func TestRepositoryGroupPermission_TakesOverTheGroupsDefaultOnAnExistingRepository(t *testing.T) {
+	t.Parallel()
+	b := newFake(t)
+	p := b.parents(t)
+	kind := permissionKindOf(repositoryGroupPermission)
+	parent := kind.parentName("existing")
+	group := b.groupWithDefault(models.PermissionWrite)
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(t),
+		Steps: []resource.TestStep{
+			{
+				Config: kind.config(b, p, parent),
+				Check:  kind.holds(b, parent, group, models.PermissionWrite),
+			},
+			{
+				Config: kind.config(b, p, parent, kind.grant(group, models.PermissionRead)...),
+				Check:  kind.holds(b, parent, group, models.PermissionRead),
+			},
+		},
+	})
+}
+
 func TestRepositoryGroupPermission_RefusesAPermissionOtherThanTheGroupsDefault(t *testing.T) {
 	t.Parallel()
 	b := newFake(t)
@@ -344,7 +367,6 @@ func TestRepositoryGroupPermission_RefusesAPermissionOtherThanTheGroupsDefault(t
 	kind := permissionKindOf(repositoryGroupPermission)
 	parent := kind.parentName("other")
 	group := b.groupWithDefault(models.PermissionWrite)
-	config := kind.config(b, p, parent, kind.grant(group, models.PermissionAdmin)...)
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: factories(t),
@@ -357,16 +379,8 @@ func TestRepositoryGroupPermission_RefusesAPermissionOtherThanTheGroupsDefault(t
 				PreConfig: func() {
 					require.NoError(t, kind.write(t.Context(), b, parent, group, models.PermissionRead))
 				},
-				Config:      config,
+				Config:      kind.config(b, p, parent, kind.grant(group, models.PermissionAdmin)...),
 				ExpectError: alreadyGranted(kind.importID(b, parent, group), models.PermissionRead),
-			},
-			{
-				// Bitbucket does not say whether it gave a permission equal to the default or a person did.
-				PreConfig: func() {
-					require.NoError(t, kind.write(t.Context(), b, parent, group, models.PermissionWrite))
-				},
-				Config: config,
-				Check:  kind.holds(b, parent, group, models.PermissionAdmin),
 			},
 		},
 	})
