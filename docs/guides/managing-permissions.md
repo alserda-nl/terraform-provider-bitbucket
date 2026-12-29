@@ -82,7 +82,9 @@ check "permissions_token" {
 
 ## Permissions that exist already
 
-A create refuses a group or a user that holds an explicit permission there already, and names its import id. An `import` block needs no `provider`, as it takes the login of the resource it imports to:
+Bitbucket gives a group [its default permission](https://support.atlassian.com/bitbucket-cloud/docs/organize-workspace-members-into-groups/) on every new repository by itself. `bitbucket_repository_group_permission` takes that permission over, so one apply can make a repository and set a group's permission on it, a lower one too. It also takes over a permission of that level that somebody granted, as Bitbucket's answer does not say which of the two it is.
+
+A create refuses a group or a user that holds any other explicit permission there already, and names its import id. An `import` block needs no `provider`, as it takes the login of the resource it imports to:
 
 ```terraform
 import {

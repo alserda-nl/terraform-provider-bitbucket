@@ -13,7 +13,7 @@ What this provider does differently from DrFaust92/bitbucket 2.57.1, compared fr
 - **Each write is read back until Bitbucket shows it**, as `verify` and the resource's `timeouts` set, because Bitbucket can answer with an object's old version for a while after a write. DrFaust92/bitbucket waits a fixed five seconds after making a deployment variable.
 - **Bitbucket's rate limits need no `-parallelism=1`.** The provider sends at most 8 requests a second, as `requests_per_second` sets, and waits out a 429 Bitbucket answers all the same, for as long as `rate_limit_timeout` sets.
 - **Values Bitbucket refuses fail at plan time** where the provider can tell, rather than with Bitbucket's error at apply: names, branch patterns, accounts' UUIDs, key sizes and the like. Each resource's page names its checks.
-- **A create that finds its object there already stops with the import id**, rather than taking the object over or failing on Bitbucket's own error: a permission, a deploy key, a user's SSH key, a Pipelines key pair, a list of default reviewers that holds reviewers.
+- **A create that finds its object there already stops with the import id**, rather than taking the object over or failing on Bitbucket's own error: a permission other than a group's default, a deploy key, a user's SSH key, a Pipelines key pair, a list of default reviewers that holds reviewers.
 - **The provider block can name the workspace**, for every resource and data source that leaves its own `workspace` out. DrFaust92/bitbucket takes it on each of them.
 
 ## Types DrFaust92/bitbucket does not have
@@ -96,7 +96,7 @@ What this provider does differently from DrFaust92/bitbucket 2.57.1, compared fr
 
 ### The permissions
 
-- **A create does not take over a permission granted outside Terraform:** it stops with the import id. DrFaust92/bitbucket's create is the same write as its update, which replaces the permission.
+- **A create does not take over a permission granted outside Terraform:** it stops with the import id, unless the permission equals a group's default, which Bitbucket gives the group on each new repository. DrFaust92/bitbucket's create is the same write as its update, which replaces any permission.
 - **A change with an OAuth consumer fails at plan time**, as Bitbucket refuses it; with DrFaust92/bitbucket the apply fails. The guide [Managing permissions](https://registry.terraform.io/providers/alserda-nl/bitbucket/latest/docs/guides/managing-permissions) has a configuration with both logins.
 
 ### `bitbucket_workspace_pipeline_runner` and `bitbucket_repository_pipeline_runner`

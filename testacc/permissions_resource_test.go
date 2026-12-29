@@ -9,6 +9,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/alserda-nl/go-bitbucket-cloud/fakebitbucket"
@@ -279,6 +280,121 @@ func TestUserPermissions_RefuseAnAccountThatDoesNotExist(t *testing.T) {
 			})
 		})
 	}
+}
+
+func TestRepositoryGroupPermission_TakesOverTheGroupsDefaultOnANewRepository(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name           string
+		permission     string
+		expectedWrites int
+	}{
+		{
+			name:           "lower",
+			permission:     models.PermissionRead,
+			expectedWrites: 1,
+		},
+		{
+			name:           "higher",
+			permission:     models.PermissionAdmin,
+			expectedWrites: 1,
+		},
+		{
+			name:           "same",
+			permission:     models.PermissionWrite,
+			expectedWrites: 0,
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+			b := newFake(t)
+			p := b.parents(t)
+			kind := permissionKindOf(repositoryGroupPermission)
+			parent := kind.parentName(testCase.name)
+			group := b.groupWithDefault(models.PermissionWrite)
+
+			resource.Test(t, resource.TestCase{
+				ProtoV6ProviderFactories: factories(t),
+				Steps: []resource.TestStep{
+					{
+						// One apply makes the repository and the permission.
+						Config: kind.config(b, p, parent, kind.grant(group, testCase.permission)...),
+						Check: resource.ComposeAggregateTestCheckFunc(
+							resource.TestCheckResourceAttr(kind.address(), "permission", testCase.permission),
+							kind.holds(b, parent, group, testCase.permission),
+						),
+					},
+				},
+			})
+
+			assert.Equal(t, testCase.expectedWrites, b.sentPermissions(), "the writes of the permission")
+		})
+	}
+}
+
+func TestRepositoryGroupPermission_RefusesAPermissionOtherThanTheGroupsDefault(t *testing.T) {
+	t.Parallel()
+	b := newFake(t)
+	p := b.parents(t)
+	kind := permissionKindOf(repositoryGroupPermission)
+	parent := kind.parentName("other")
+	group := b.groupWithDefault(models.PermissionWrite)
+	config := kind.config(b, p, parent, kind.grant(group, models.PermissionAdmin)...)
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(t),
+		Steps: []resource.TestStep{
+			{
+				Config: kind.config(b, p, parent),
+				Check:  kind.holds(b, parent, group, models.PermissionWrite),
+			},
+			{
+				PreConfig: func() {
+					require.NoError(t, kind.write(t.Context(), b, parent, group, models.PermissionRead))
+				},
+				Config:      config,
+				ExpectError: alreadyGranted(kind.importID(b, parent, group), models.PermissionRead),
+			},
+			{
+				// Bitbucket does not say whether it gave a permission equal to the default or a person did.
+				PreConfig: func() {
+					require.NoError(t, kind.write(t.Context(), b, parent, group, models.PermissionWrite))
+				},
+				Config: config,
+				Check:  kind.holds(b, parent, group, models.PermissionAdmin),
+			},
+		},
+	})
+}
+
+func TestProjectGroupPermission_RefusesAPermissionEqualToTheGroupsDefault(t *testing.T) {
+	t.Parallel()
+	b := newFake(t)
+	p := b.parents(t)
+	kind := permissionKindOf(projectGroupPermission)
+	parent := kind.parentName("default")
+	group := b.groupWithDefault(models.PermissionWrite)
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(t),
+		Steps: []resource.TestStep{
+			{
+				// Bitbucket gives a group its default on a repository only.
+				Config: kind.config(b, p, parent),
+				Check:  kind.holds(b, parent, group, models.PermissionNone),
+			},
+			{
+				PreConfig: func() {
+					require.NoError(t, kind.write(t.Context(), b, parent, group, models.PermissionWrite))
+				},
+				Config:      kind.config(b, p, parent, kind.grant(group, models.PermissionRead)...),
+				ExpectError: alreadyGranted(kind.importID(b, parent, group), models.PermissionWrite),
+			},
+		},
+	})
 }
 
 func TestGroupPermissions_PassOnTheRefusalOfAGroupNamedOtherwiseThanByItsUUID(t *testing.T) {

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -162,6 +163,12 @@ func permissionKindsOf(attribute string) []permissionKind {
 	return kinds
 }
 
+// permissionKindOf returns the permission kind whose type is resourceType.
+func permissionKindOf(resourceType string) permissionKind {
+	kinds := permissionKinds()
+	return kinds[slices.IndexFunc(kinds, func(kind permissionKind) bool { return kind.resourceType == resourceType })]
+}
+
 // address is the test permission's address in the configuration.
 func (kind permissionKind) address() string {
 	return kind.resourceType + ".test"
@@ -224,6 +231,18 @@ func assertConsumerOnlyRead(t *testing.T, b *backend) {
 	assert.Equal(t, map[string]bool{http.MethodGet: true}, methods, "the methods of the consumer's calls to the permissions")
 }
 
+// sentPermissions counts the permissions the fake was sent to grant or change.
+func (b *backend) sentPermissions() int {
+	writes := 0
+	for _, request := range b.fake.Requests() {
+		if request.Method == http.MethodPut && strings.Contains(request.Path, "/permissions-config/") {
+			writes++
+		}
+	}
+
+	return writes
+}
+
 // config returns the provider block, the test's own repository or project named parent and, given
 // arguments, the test permission on it with the arguments added one a line.
 func (kind permissionKind) config(b *backend, p parents, parent string, arguments ...string) string {
@@ -263,6 +282,15 @@ func (kind permissionKind) holds(b *backend, parent, subject, permission string)
 
 		return expect(answered == permission, fmt.Sprintf("the permission %s of %s, but %s", permission, subject, answered))
 	})
+}
+
+// groupWithDefault returns the slug of a group the fake seeds, which gets permission on each repository
+// made after it.
+func (b *backend) groupWithDefault(permission string) string {
+	return b.fake.SeedGroup(fakebitbucket.NewGroup(
+		fakebitbucket.Group.WithWorkspace(b.seeded),
+		fakebitbucket.Group.WithDefaultPermission(permission),
+	)).Slug
 }
 
 // testGroup returns the slug of a group in the backend's workspace: one the fake seeds, or the test

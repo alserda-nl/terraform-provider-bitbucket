@@ -16,6 +16,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-log/tflog"
 
 	"github.com/alserda-nl/go-bitbucket-cloud/client"
 	"github.com/alserda-nl/go-bitbucket-cloud/models"
@@ -51,6 +52,8 @@ type permissionAnswer struct {
 	permission string
 	// accountID is the user's Atlassian account ID; a group's answer has none.
 	accountID string
+	// isDefault says the permission equals the one Bitbucket gives the group on each new repository.
+	isDefault bool
 }
 
 // userSubject is the user a user permission is of.
@@ -197,8 +200,8 @@ func (r *permissionResource[M, P]) refusal(summary, wayOut string) diag.Diagnost
 	return r.data.refuseOAuthConsumer(summary, "grant, change or remove a permission", wayOut)
 }
 
-// Create grants the permission to a user or group Bitbucket answers none for, and refuses one that holds
-// another, as an object already there.
+// Create grants the permission to a user or group Bitbucket answers none for, and takes over a group's
+// default on a repository. It refuses any other permission, as an object already there.
 func (r *permissionResource[M, P]) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	var plan M
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
@@ -235,15 +238,26 @@ func (r *permissionResource[M, P]) Create(ctx context.Context, req resource.Crea
 	case err != nil:
 		resp.Diagnostics.Append(callError(summary, err, r.data.credential))
 		return
-	case held.permission != models.PermissionNone:
+	case held.permission != models.PermissionNone && !held.isDefault:
 		resp.Diagnostics.Append(r.kind.importID.alreadyThere(fmt.Sprintf("%s: %s", r.name(ids), held.permission), ids...))
 		return
 	}
 
-	written, err := r.kind.write(ctx, r.data.client, ids, fields.Permission.ValueString())
-	if err != nil {
-		resp.Diagnostics.Append(callError(summary, err, r.data.credential))
-		return
+	// A group's default can be the configured permission, which leaves nothing to write.
+	written := held
+	if held.permission != fields.Permission.ValueString() {
+		written, err = r.kind.write(ctx, r.data.client, ids, fields.Permission.ValueString())
+		if err != nil {
+			resp.Diagnostics.Append(callError(summary, err, r.data.credential))
+			return
+		}
+	}
+
+	if held.isDefault {
+		tflog.Info(ctx, "took over the group's default permission", map[string]any{
+			"import_id":  r.kind.importID.of(ids...),
+			"permission": held.permission,
+		})
 	}
 
 	resp.Diagnostics.Append(r.readBack(ctx, model, written)...)
@@ -449,6 +463,18 @@ func groupAnswer(permission *models.GroupPermission, err error) (permissionAnswe
 	}
 
 	return permissionAnswer{permission: permission.Permission}, nil
+}
+
+// repositoryGroupAnswer returns what a group's permission on a repository says, or err.
+func repositoryGroupAnswer(permission *models.GroupPermission, err error) (permissionAnswer, error) {
+	answer, err := groupAnswer(permission, err)
+	if err != nil {
+		return permissionAnswer{}, err
+	}
+
+	answer.isDefault = answer.permission == permission.Group.DefaultPermission
+
+	return answer, nil
 }
 
 // repositoryPermissions are the permissions a repository takes.
